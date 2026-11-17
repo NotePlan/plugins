@@ -1,10 +1,27 @@
 # What's changed in Filer plugin?
 Please see the [Readme for this plugin](https://noteplan.co/plugins/jgclark.Filer) for more details, including the available settings.
 
+## [1.8.0] - 2026-11-???
+### Added
+New **/smart duplicate note** command (alias **/sdn**) designed to help me create new **Areas of responsibility** for the next year, rather than have one ever-growing note. When run there are some options presented before it creates a new note:
+- the new note's title (updated to the next period)
+- whether to keep only open items or reopen completed ones
+- how to sort each section (if wanted)
+- whether to archive the source or open it in a split.
+
+This is 'smart' because the new note will be different. It:
+- It doesn't carry over completed tasks or checklists;
+- It doesn't carry over the previous `Done` and/or `Cancelled` sections;
+- strips block IDs;
+- runs Tidy Up's "Remove empty elements", keeping the heading structure, so an empty section heading stays. Whether every blank line is removed still follows that plugin's setting;
+- any Project metadata is updated too: `reviewed` is set to today, and existing `start` and `due` fields move to the next period.
+
+Note: There is an existing "/duplicate note" command in Note Helpers plugin which doesn't have the smart features.
+
 ## [1.7.0] - 2026-11-12
-- new quick move commands for the current and next monthly notes, and the current and next quarterly notes. Aliases: **/qmmo**, **/qmnm**, **/qmq**, **/qmnq**.
+- New quick move commands for the current and next monthly notes, and the current and next quarterly notes. Aliases: **/qmmo**, **/qmnm**, **/qmq**, **/qmnq**.
 - **/move paragraph block** (and a quick move that is moving a block) checks with user before moving the note's title line.
-- all commands can now be run via x-callback (or a template) -- see README for full details, but in summary:
+- All commands can now be run via x-callback (or a template) -- see README for full details, but in summary:
   - can pass a destination note and heading to **/move paragraph or selection**, **/move paragraph block**, and **/add sync'd copy to note**. 
   - **/archive note keeping folder structure** takes the note and an archive folder; **/unarchive note keeping folder structure** takes the note. 
   - **/copy note links** and **/move note links** take the note to file from as `arg0` (empty means the open note) and optional JSON settings as `arg1`. **/move completed items to done section** uses the same shape. If "when to move" is still "ask each time", that x-callback stops instead of asking.
@@ -12,7 +29,7 @@ Please see the [Readme for this plugin](https://noteplan.co/plugins/jgclark.File
 - Note: x-callback calls now skip the usual dialogs and writes the result to the plugin log. Running the command from the command bar, with no arguments, still asks as before.
 
 ## [1.6.4] - 2026-11-12
-- fixes to **/move note links** and **/copy note links** (and the recently-changed variants):
+- Fixes to **/move note links** and **/copy note links** (and the recently-changed variants):
   - a block is the link line plus more-indented lines under it, or, when the link line is a heading, the following lines until a blank line, a separator, or a heading of the same level or higher. A later link inside that block is filed with the block, not again on its own.
   - a missing destination note is skipped, and the rest of the note is still filed. The result dialog says how many were skipped.
   - the recently-changed commands report how many note links were filed, not how many calendar notes were visited.

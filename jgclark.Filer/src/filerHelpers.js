@@ -34,6 +34,7 @@ export type FilerConfig = {
   ignoreNoteLinkFilerTag: string,
   copyOrMove: string, // 'copy' or 'move'. Note: not set in plugin settings, but in object to send from wrappers to main functions
   recentDays: number,
+  smartDuplicateDefaultSort: string, // 'priority' (default), 'date', or 'none'
   _logLevel: string,
   _logTimer: boolean,
 }

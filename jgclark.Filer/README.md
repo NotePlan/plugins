@@ -13,6 +13,15 @@ For example, `Projects/ClientA/Plan.md` becomes `@Archive/Projects/ClientA/Plan.
 ## /unarchive note keeping folder structure
 This command is the inverse of the above. For example the filename changes from `@Archive/Projects/ClientA/Plan.md` to `Projects/ClientA/Plan.md`.
 
+## /smart duplicate note
+This command (alias **/sdn**) makes the next quarter or year copy of the regular note open in the editor. It does not run on a calendar note. It starts by asking the user for:
+- the title of the new note. If the current title already contains a quarter (`2025-Q4`) or a year (`2025`), the suggested title is the next period. Otherwise you also pick the period this note covered, and the source note is renamed to include that period.
+- what to copy: only open items, or completed items marked open again. Completed items in a `## Done`, `## Completed`, or `## Cancelled` section are left behind either way. A completed item with no block ID is kept when an open task is indented under it. Quotes and bullets under a completed item are dropped unless they sit under that open task. Block IDs are removed from every copied line.
+- how to sort tasks inside each section: priority, due date, or no sorting. The pre-selected choice is the setting "Default sort for the new note".
+- whether to archive the source note, and whether to open it in a new split.
+
+The new note is created in the same folder. Tidy Up's "Remove empty elements" then runs with heading structure kept, so an empty section heading stays. Whether it removes every blank line still follows the Tidy Up setting. A project-metadata line in the body is moved into frontmatter. `reviewed` is set to today. `start` and `due` are moved to the new period only when those fields already exist. A `completed` field is removed. If the source note has a `triggers` field, that value is written onto the new note last, and the source keeps its own trigger.
+
 ## /move paragraph or selection
 The **/move paragraph** command (aliased to **/mp** and **/fp**) quickly **files** (moves) lines to different notes in NotePlan, without having to lose your flow by switching to the other note. It works on any sort of lines, not just tasks.
 
