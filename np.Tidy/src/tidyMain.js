@@ -226,7 +226,7 @@ export async function removeDoneMarkers(params: string = ''): Promise<void> {
     const recentMatchedNotes = recentMatchedParas.map((p) => p.note)
     const dedupedMatchedNotes = [...new Set(recentMatchedNotes)]
     const numToRemove = recentMatchedParas.length
-    logDebug('removeDoneMarkers', `- ${String(numToRemove)} @done(...) matches from ${String(dedupedMatchedNotes.length)} recent notes`)
+    logDebug('removeDoneMarkers', `- ${String(numToRemove)} @done(...) matches from ${String(dedupedMatchedNotes.length)} recently changed notes`)
     logDebug('removeDoneMarkers', `Search took ${timer(start)}s`)
 
     if (numToRemove > 0) {
@@ -325,7 +325,7 @@ export async function removeDoneTimeParts(params: string = ''): Promise<void> {
     const recentMatchedNotes = recentMatchedParas.map((p) => p.note)
     const dedupedMatchedNotes = [...new Set(recentMatchedNotes)]
     const numToRemove = recentMatchedParas.length
-    logDebug('removeDoneTimeParts', `- ${String(numToRemove)} @done(...) matches from ${String(dedupedMatchedNotes.length)} recent notes`)
+    logDebug('removeDoneTimeParts', `- ${String(numToRemove)} @done(...) matches from ${String(dedupedMatchedNotes.length)} recently changed notes`)
 
     // // Now keep only those changed recently (or all if numDays === 0)
     // // $FlowFixMe[incompatible-type]
@@ -493,7 +493,7 @@ export async function removeOrphanedBlockIDs(params: string = ''): Promise<void>
     let parasWithBlockID = DataStore.referencedBlocks()
     logDebug('removeOrphanedBlockIDs', `Starting with ${String(parasWithBlockID.length)} total blockIDs. runSilently? ${String(runSilently)}`)
 
-    // Use numDays to limit to recent notes, if > 0
+    // Use numDays to limit to recently changed notes, if > 0
     if (config.numDays > 0) {
       const allMatchedNotes = parasWithBlockID.map((p) => p.note)
       // logDebug('allMatchedNotes', String(allMatchedNotes.length))

@@ -471,7 +471,7 @@ export async function removeEmptyElementsFromRecentNotes(params: string = ''): P
 
     const startTime = new Date()
     if (!runSilently) {
-      CommandBar.showLoading(true, `Finding recent notes`)
+      CommandBar.showLoading(true, `Finding recently changed notes`)
     }
     // Stays on onAsyncThread: the loop awaits note updates and may prompt, which runOnAsyncThread rejects.
     // showLoading is allowed on the async thread -- do not switch to main for progress updates, or the
@@ -549,9 +549,9 @@ export async function removeEmptyElementsFromRecentNotes(params: string = ''): P
       CommandBar.showLoading(false)
     }
 
-    logInfo('removeEmptyElementsFromRecentNotes', `Removed empty elements in ${String(numChanged)} of ${String(recentNotes.length)} recent notes, in ${timer(startTime)}`)
+    logInfo('removeEmptyElementsFromRecentNotes', `Removed empty elements in ${String(numChanged)} of ${String(recentNotes.length)} recently changed notes, in ${timer(startTime)}`)
     if (!runSilently) {
-      await showMessage(`Removed empty elements in ${String(numChanged)} of ${String(recentNotes.length)} recent notes`)
+      await showMessage(`Removed empty elements in ${String(numChanged)} of ${String(recentNotes.length)} recently changed notes`)
     }
   } catch (error) {
     try {

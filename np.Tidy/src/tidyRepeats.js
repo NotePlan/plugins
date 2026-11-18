@@ -1,6 +1,6 @@
 // @flow
 //-----------------------------------------------------------------------------
-// Generate @repeat()s for recent notes
+// Generate @repeat()s for recently changed notes
 // Jonathan Clark
 // Last updated 2025-02-16 for v0.14.7, @jgclark
 //-----------------------------------------------------------------------------
@@ -87,9 +87,9 @@ export async function generateRepeatsFromRecentNotes(params: string = ''): Promi
       CommandBar.showLoading(false)
     }
 
-    logInfo('generateRepeatsFromRecentNotes', `Generated ${String(numGenerated)} new @repeats from ${String(recentNotes.length)} recent notes, in ${timer(startTime)}`)
+    logInfo('generateRepeatsFromRecentNotes', `Generated ${String(numGenerated)} new @repeats from ${String(recentNotes.length)} recently changed notes, in ${timer(startTime)}`)
     if (!runSilently) {
-      await showMessage(`Generated ${String(numGenerated)} new @repeats from ${String(recentNotes.length)} recent notes`, 'OK', 'Tidy: Generate Repeats')
+      await showMessage(`Generated ${String(numGenerated)} new @repeats from ${String(recentNotes.length)} recently changed notes`, 'OK', 'Tidy: Generate Repeats')
     }
     return
   } catch (error) {
