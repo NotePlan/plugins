@@ -1,6 +1,10 @@
 # What's changed in 🔁 Repeat Extensions plugin?
 Please see the [Readme for this plugin](https://github.com/NotePlan/plugins/tree/main/jgclark.RepeatExtensions) for more details, including the available settings. For this plugin to work, **you need to have the 'Append Completion Date' setting turned on in Preferences > Todo**.
 
+## [1.2.2] - 2026-11-18
+- Fix: with "Delete completed item?" on, the completed repeat is removed again, including from Tidy's `/Generate @repeats in recent notes` and from `/generate repeats` on the open note. dev: The delete uses the line index from before the insert (one line lower when the new task was inserted in that same note). Removing the old paragraph object was leaving the completed line in place. A repeat written to another note still does not delete the following line.
+- Fix: Tidy's `/Generate @repeats in recent notes` no longer runs Task Sorting while it is on the background thread, to avoid possible hangs. dev: That call to `Editor.save()` never returned, so the progress dialog stayed up.
+
 ## [1.2.1] - 2026-10-19
 - Fix: with "Delete completed item?" on, the completed repeat is removed. A repeat written to a future calendar note, or into a synced source note, no longer deletes the following line instead. Background runs (such as Tidy) do not touch the Editor.
 - Fix: several completed `@repeat` tasks in one `/generate repeats` run, or in one save with the trigger, each get a next task. The plugin walks from the bottom of the note so an insert does not skip or misplace the later lines.
