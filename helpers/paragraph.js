@@ -3,12 +3,12 @@
 // Paragraph and block-level helpers functions
 //-----------------------------------------------------------------------------
 
-import { getDateStringFromCalendarFilename } from '@helpers/dateTime'
+import { getDateStringFromCalendarFilename, RE_DONE_DATE_OPT_TIME } from '@helpers/dateTime'
 import { clo, logDebug, logError, logInfo, logWarn } from '@helpers/dev'
 import { endOfFrontmatterLineIndex } from '@helpers/NPFrontMatter'
 import { isParaAMatchForHeading, stripFoldedHeadingEllipsis } from '@helpers/headings'
 import {
-  RE_DONE_MENTION,
+  RE_DONE_MENTION_G,
   RE_EVENT_LINK,
   RE_MARKDOWN_LINK_PATH_CAPTURE,
   RE_MARKDOWN_LINK_PATH_CAPTURE_G,
@@ -65,7 +65,7 @@ export function stripAllURIsAndNoteLinks(input: string): string {
 }
 
 /**
- * Remove (first) @done(YYYY-MM-DD HH:MM[AM|PM]) mention from a string
+ * Remove all @done(YYYY-MM-DD HH:MM[AM|PM]) mentions from a string, and then remove any trailing whitespace, and collapse multiple spaces into one.
  * @author @jgclark
  *
  * @tests available in jest file
@@ -73,8 +73,19 @@ export function stripAllURIsAndNoteLinks(input: string): string {
  * @returns {string}
  */
 export function stripDoneDateTimeMentions(input: string): string {
-  // logDebug('stripDoneMentions', `input: ${input} / ${String(RE_DONE_MENTION)}`)
-  return input.replace(RE_DONE_MENTION, '')
+  return input.replace(RE_DONE_MENTION_G, '').replace(/[ \t]+$/g, '').replace(/[ \t]+/g, ' ')
+}
+
+/**
+ * Remove every `@done`, `@done(YYYY-MM-DD)`, or `@done(YYYY-MM-DD time)` mention from a line. Also remove any trailing whitespace, and collapse multiple spaces into one.
+ * Note: Date-only `@done(...)` or bare `@done` is left in place by stripDoneDateTimeMentions().
+ * The dated form is matched first so a bare `@done` does not leave the parentheses behind.
+ * @param {string} input
+ * @returns {string}
+ */
+export function stripDoneMentions(input: string): string {
+  const re = new RegExp(`\\s*(?:${RE_DONE_DATE_OPT_TIME.source}|@done\\b)`, 'gi')
+  return input.replace(re, '').replace(/[ \t]+$/g, '').replace(/[ \t]+/g, ' ')
 }
 
 /**
