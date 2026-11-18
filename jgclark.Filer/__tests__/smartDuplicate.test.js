@@ -103,10 +103,10 @@ describe('smartDuplicate', () => {
     }
 
     test('only keep open items drops closed lines, including a closed line with a block ID, and keeps an open child', () => {
-      const built = buildDuplicateLines(sample(), 'open', 'New')
+      const built = buildDuplicateLines(sample(), 'open', 'New', 'Goals 2025', 'quarter')
       const text = built.rawLines.join('\n')
       expect(text).toContain('title: New')
-      expect(text).toContain('# New')
+      expect(text).toContain('# New\nNote: _This has been smart duplicated from [[Goals 2025]] carrying over its notes and open items_.')
       expect(text).not.toContain('triggers:')
       expect(text).toContain('* [x] Finished parent')
       expect(text).toContain('* [ ] Still open')
@@ -129,10 +129,42 @@ describe('smartDuplicate', () => {
         ],
         'reopen',
         'New',
+        'Goals 2025',
+        'year',
       )
-      expect(built.rawLines).toEqual(['New', '* [ ] Finished', '+ [ ] Box', '* [ ] Stopped'])
-      expect(built.needsFrontmatterTitle).toBe(true)
+      expect(built.rawLines).toEqual([
+        '---',
+        'title: New',
+        '---',
+        'New',
+        'Note: _This has been smart duplicated from [[Goals 2025]] carrying over its notes and re-opened all tasks/checklists._ You will want to check any dated items.',
+        '* [ ] Finished',
+        '+ [ ] Box',
+        '* [ ] Stopped',
+      ])
+      expect(built.needsFrontmatterTitle).toBe(false)
       expect(built.rawLines.join('\n')).not.toContain('^abc123')
+    })
+
+    test('reopening removes @done and shifts scheduled dates by the note period', () => {
+      const lines = [
+        line({ type: 'title', content: 'Old', rawContent: '# Old', headingLevel: 1, lineIndex: 0 }),
+        line({
+          type: 'done',
+          content: 'Call @done(2026-05-03)',
+          rawContent: '* [x] Call @done(2026-05-03 10:30 AM) >2025-11-17',
+          lineIndex: 1,
+        }),
+        line({ type: 'open', content: 'Plan', rawContent: '* [ ] Plan >2025-Q4', lineIndex: 2 }),
+        line({ type: 'open', content: 'This year', rawContent: '* [ ] This year >2025', lineIndex: 3 }),
+      ]
+      const quarter = buildDuplicateLines(lines, 'reopen', 'New', 'Goals 2025-Q4', 'quarter')
+      expect(quarter.rawLines).toContain('* [ ] Call >2026-02-17')
+      expect(quarter.rawLines.join('\n')).not.toContain('@done')
+      expect(quarter.rawLines).toContain('* [ ] Plan >2026-Q1')
+      const year = buildDuplicateLines(lines, 'open', 'New', 'Goals 2025', 'year')
+      expect(year.rawLines).toContain('* [ ] Plan >2026-Q4')
+      expect(year.rawLines).toContain('* [ ] This year >2026')
     })
   })
 })

@@ -17,14 +17,15 @@ import {
   MOMENT_FORMAT_NP_YEAR,
   RE_NP_QUARTER_SPEC,
   RE_NP_YEAR_SPEC,
+  RE_SCHEDULED_DATES_G,
 } from '@helpers/dateTime'
 import { JSP, logDebug, logError, logInfo, logWarn } from '@helpers/dev'
 import { getFolderFromFilename } from '@helpers/folders'
 import { displayTitle } from '@helpers/general'
 import { endOfFrontmatterLineIndex, getFrontmatterAttributes, noteHasFrontMatter, removeFrontMatterField, updateFrontMatterVars } from '@helpers/NPFrontMatter'
+import { calcOffsetDateStr } from '@helpers/NPdateTime'
 import { archiveNoteUsingFolder } from '@helpers/NPnote'
-import { openNoteInNewSplitIfNeeded } from '@helpers/NPWindows'
-import { findEndOfActivePartOfNote } from '@helpers/paragraph'
+import { findEndOfActivePartOfNote, stripDoneMentions } from '@helpers/paragraph'
 import { stripBlockIDsFromString } from '@helpers/stringTransforms'
 import { showMessage } from '@helpers/userInput'
 
@@ -268,18 +269,34 @@ function selectLines(lines: $ReadOnlyArray<DuplicateLine>, mode: CopyMode): Arra
 }
 
 function reopenRawLine(raw: string, type: string): string {
+  let opened = raw
   if (type === 'done' || type === 'cancelled') {
-    return raw.replace(/^(\s*)([*\-])\s+\[[xX\-]\]/, '$1$2 [ ]')
+    opened = raw.replace(/^(\s*)([*\-])\s+\[[xX\-]\]/, '$1$2 [ ]')
+  } else if (type === 'checklistDone' || type === 'checklistCancelled') {
+    opened = raw.replace(/^(\s*)\+\s+\[[xX\-]\]/, '$1+ [ ]')
   }
-  if (type === 'checklistDone' || type === 'checklistCancelled') {
-    return raw.replace(/^(\s*)\+\s+\[[xX\-]\]/, '$1+ [ ]')
-  }
-  return raw
+  return stripDoneMentions(opened)
 }
 
-function renderLine(line: DuplicateLine, mode: CopyMode): DuplicateLine {
-  const reopened = mode === 'reopen' ? reopenRawLine(line.rawContent, line.type) : line.rawContent
-  const rawContent = stripBlockIDsFromString(reopened)
+function isTaskLine(line: DuplicateLine): boolean {
+  return isOpenTaskLine(line) || isClosedTaskLine(line)
+}
+
+function shiftScheduledDates(raw: string, interval: string): string {
+  const re = new RegExp(RE_SCHEDULED_DATES_G.source, 'g')
+  return raw.replace(re, (match, datePart, offset, whole) => {
+    if (datePart === 'today') return match
+    if (String(whole).charAt(offset + match.length) === '<') return match
+    const next = calcOffsetDateStr(String(datePart), interval)
+    if (next === '' || next === '(error)') return match
+    return `>${next}`
+  })
+}
+
+function renderLine(line: DuplicateLine, mode: CopyMode, interval: string): DuplicateLine {
+  const reopened = mode === 'reopen' && isClosedTaskLine(line) ? reopenRawLine(line.rawContent, line.type) : line.rawContent
+  let rawContent = stripBlockIDsFromString(reopened)
+  if (isTaskLine(line)) rawContent = shiftScheduledDates(rawContent, interval)
   return {
     type: line.type,
     content: line.content,
@@ -348,11 +365,25 @@ function h1Line(title: string): DuplicateLine {
   }
 }
 
+function separatorLine(): DuplicateLine {
+  return {
+    type: 'separator',
+    content: '---',
+    rawContent: '---',
+    indents: 0,
+    headingLevel: 0,
+    blockId: '',
+    lineIndex: -1,
+  }
+}
+
 function applyTitles(linesIn: $ReadOnlyArray<DuplicateLine>, newTitle: string): {| lines: Array<DuplicateLine>, needsFrontmatterTitle: boolean |} {
   const lines = linesIn.map((line) => ({ ...line }))
   let fmEnd = frontmatterEndIndex(lines)
-  const needsFrontmatterTitle = fmEnd < 0
-  if (fmEnd > 0) {
+  if (fmEnd < 0) {
+    lines.unshift(separatorLine(), titleFieldLine(newTitle), separatorLine())
+    fmEnd = frontmatterEndIndex(lines)
+  } else if (fmEnd > 0) {
     let titleIdx = -1
     for (let i = 1; i < fmEnd; i++) {
       if (/^title\s*:/i.test(lines[i].rawContent)) {
@@ -386,23 +417,71 @@ function applyTitles(linesIn: $ReadOnlyArray<DuplicateLine>, newTitle: string): 
   } else {
     lines.splice(insertAt, 0, h1Line(newTitle))
   }
-  return { lines, needsFrontmatterTitle }
+  return { lines, needsFrontmatterTitle: false }
+}
+
+function duplicationNoteText(mode: CopyMode, sourceTitle: string): string {
+  const link = `[[${sourceTitle}]]`
+  if (mode === 'reopen') {
+    return `Note: _This has been smart duplicated from ${link} carrying over its notes and re-opened all tasks/checklists._ You will want to check any dated items.`
+  }
+  return `Note: _This has been smart duplicated from ${link} carrying over its notes and open items_.`
+}
+
+function findH1Index(lines: $ReadOnlyArray<DuplicateLine>): number {
+  const fmEnd = frontmatterEndIndex(lines)
+  const start = fmEnd >= 0 ? fmEnd + 1 : 0
+  for (let i = start; i < lines.length; i++) {
+    const line = lines[i]
+    if (line.type === 'empty' || line.type === 'separator' || line.rawContent.trim() === '') continue
+    if (isHashH1(line.rawContent) || (line.type === 'title' && line.headingLevel === 1)) return i
+    return -1
+  }
+  return -1
+}
+
+function insertDuplicationNote(linesIn: $ReadOnlyArray<DuplicateLine>, mode: CopyMode, sourceTitle: string): Array<DuplicateLine> {
+  const lines = linesIn.map((line) => line)
+  const h1Index = findH1Index(lines)
+  const raw = duplicationNoteText(mode, sourceTitle)
+  const noteLine: DuplicateLine = {
+    type: 'text',
+    content: raw,
+    rawContent: raw,
+    indents: 0,
+    headingLevel: 0,
+    blockId: '',
+    lineIndex: -1,
+  }
+  const insertAt = h1Index >= 0 ? h1Index + 1 : 0
+  lines.splice(insertAt, 0, noteLine)
+  return lines
 }
 
 /**
- * Filter, reopen, strip block IDs, set both titles, and drop triggers.
+ * Filter, reopen, strip block IDs, set both titles, drop triggers, and add the duplication note under the H1.
  * Does not mutate the input lines.
  * @param {Array<DuplicateLine>} lines active paragraphs only
  * @param {CopyMode} mode
  * @param {string} newTitle
+ * @param {string} sourceTitle title of the note this copy came from, used in the [[note link]]
+ * @param {string} notePeriod 'quarter' or 'year': scheduled dates on copied tasks move forward by that much
  * @returns {DuplicateBuild}
  */
-export function buildDuplicateLines(lines: $ReadOnlyArray<DuplicateLine>, mode: CopyMode, newTitle: string): DuplicateBuild {
-  const selected = selectLines(lines, mode).map((line) => renderLine(line, mode))
+export function buildDuplicateLines(
+  lines: $ReadOnlyArray<DuplicateLine>,
+  mode: CopyMode,
+  newTitle: string,
+  sourceTitle: string,
+  notePeriod: 'quarter' | 'year',
+): DuplicateBuild {
+  const interval = notePeriod === 'quarter' ? '+1q' : '+1y'
+  const selected = selectLines(lines, mode).map((line) => renderLine(line, mode, interval))
   const withoutTriggers = omitTriggers(selected)
   const titled = applyTitles(withoutTriggers, newTitle)
+  const withNote = insertDuplicationNote(titled.lines, mode, sourceTitle)
   return {
-    rawLines: titled.lines.map((line) => line.rawContent),
+    rawLines: withNote.map((line) => line.rawContent),
     needsFrontmatterTitle: titled.needsFrontmatterTitle,
   }
 }
@@ -545,7 +624,7 @@ export async function smartDuplicateRegularNote(): Promise<void> {
       {
         type: 'bool',
         key: 'openSplit',
-        title: 'Open the source note in a new split',
+        title: 'Open the new note in a split to the right of the source',
         default: false,
       },
     )
@@ -592,7 +671,7 @@ export async function smartDuplicateRegularNote(): Promise<void> {
     }
     const active = paragraphsInActivePart(sourceNote.paragraphs || [], endIndex).map(duplicateLineFromParagraph)
     const mode: CopyMode = values.copyMode === COPY_REOPEN ? 'reopen' : 'open'
-    const built = buildDuplicateLines(active, mode, newTitle)
+    const built = buildDuplicateLines(active, mode, newTitle, period.datedSourceTitle, period.notePeriod)
     const content = built.rawLines.join('\n')
     const currentFolder = getFolderFromFilename(sourceNote.filename)
     const newFilename = (await DataStore.newNoteWithContent(content, currentFolder)) ?? ''
@@ -601,7 +680,9 @@ export async function smartDuplicateRegularNote(): Promise<void> {
     }
     logInfo('smartDuplicateRegularNote', `-> NEW note with filename: ${newFilename}`)
 
-    const opened = await Editor.openNoteByFilename(newFilename)
+    // A new split is added to the right of the note already open, so the source stays on the left.
+    const openInSplit = values.openSplit === true
+    const opened = await Editor.openNoteByFilename(newFilename, false, 0, 0, openInSplit)
     if (!opened) {
       throw new Error(`Error trying to open new note with filename ${newFilename}`)
     }
@@ -634,15 +715,9 @@ export async function smartDuplicateRegularNote(): Promise<void> {
     }
 
     // TODO(later): Allow a different archive root folder, as in Reviews.
-    let sourceFilename = sourceNote.filename
     if (values.archiveSource === true) {
       const archived = archiveNoteUsingFolder(sourceNote)
-      if (typeof archived === 'string' && archived !== '') sourceFilename = archived
       logDebug('smartDuplicateRegularNote', `result of archiving '${displayTitle(sourceNote)}': ${String(archived)}`)
-    }
-    if (values.openSplit === true) {
-      const openedSplit = await openNoteInNewSplitIfNeeded(sourceFilename)
-      logDebug('smartDuplicateRegularNote', `result of opening source note in new split: ${String(openedSplit)}`)
     }
 
     if (triggerKey !== '') {
