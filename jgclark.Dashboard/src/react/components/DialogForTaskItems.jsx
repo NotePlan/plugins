@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for tasks
 // Called by TaskItem component
-// Last updated 2026-10-10 for v2.5.2 by @CursorAI
+// Last updated 2026-11-19 for v2.6.x by @dwertheimer & @Claude (responsive IP layout)
 //--------------------------------------------------------------------------
 // Notes:
 // - onClose & detailsMessageObject are passed down from Dashboard.jsx::handleDialogClose
@@ -12,11 +12,14 @@ import { validateAndFlattenMessageObject } from '../../shared'
 import type { MessageDataObject, TSectionCode, TSectionCodeOrLogical } from '../../types'
 import { useAppContext } from './AppContext.jsx'
 import CalendarPicker from './CalendarPicker.jsx'
+import DialogMenuButton from './DialogMenuButton.jsx'
 import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
 import ItemNoteLink from './ItemNoteLink.jsx'
 import { buildReactSettingsAfterIPAdvance, ipItemsHaveBeenSkipped } from './interactiveProcessingHelpers.js'
+import { getCompleteThenLabel, getDueStatus } from './taskDialogHelpers.js'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
-import { hyphenatedDateString } from '@helpers/dateTime'
+import { getTodaysDateHyphenated, hyphenatedDateString } from '@helpers/dateTime'
+import { daysBeforeDueDate } from '@helpers/dueStartDates'
 import { clo, clof, JSP, logDebug, logInfo, logWarn } from '@helpers/dev'
 import EditableInput from '@helpers/react/EditableInput.jsx'
 import { extractModifierKeys } from '@helpers/react/reactMouseKeyboard.js'
@@ -37,6 +40,8 @@ type DialogButtonProps = {
   description?: string,
   icons?: Array<{ className: string, position: 'left' | 'right' }>,
   sectionCodesToRefresh?: Array<TSectionCodeOrLogical>,
+  /** Reschedule buttons: 'day' ones are always shown; 'later' (week/month/quarter) ones go in the 'Later' menu */
+  group?: 'day' | 'later',
 }
 
 type EditableInputHandle = { getValue: () => string }
@@ -63,7 +68,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   // Note: typed as ?HTMLElement (not ?HTMLDivElement) because flowlib types <dialog>'s ref instance as HTMLElement,
   // and React$RefObject is invariant in its type argument.
   const dialogRef: React$RefObject<?HTMLElement> = useRef <? HTMLElement > (null)
-  const changeTypeMenuRef: React$RefObject<?HTMLDivElement> = useRef <? HTMLDivElement > (null)
+  // Pending 'stop editing' timer: collapse is delayed after blur so a tap on a quick-strip button lands before the layout changes
+  const editBlurTimerRef: { current: ?TimeoutID } = useRef(null)
 
   //----------------------------------------------------------------------
   // State
@@ -72,7 +78,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const [animationClass, setAnimationClass] = useState('')
   const [resetCalendar, setResetCalendar] = useState(false) // used to reset the calendar during IP processing if the date picker is open
   const [contentHasChanged, setContentHasChanged] = useState(false) // used to track if the content has changed
-  const [typeMenuOpen, setTypeMenuOpen] = useState(false)
+  const [isEditing, setIsEditing] = useState(false) // touch devices: user tapped into the editor, so the keyboard is (probably) up
+  const [editorKey, setEditorKey] = useState(0) // bumped to remount the editor (Revert)
 
   //----------------------------------------------------------------------
   // Context (before validate / early return - Rules of Hooks)
@@ -108,26 +115,10 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     }
   }, [showAnimations])
 
-  // Close the type menu on outside tap or Escape. Listener is only attached while the menu is open.
-  useEffect(() => {
-    if (!typeMenuOpen) return undefined
-    function handlePointerDown(event: MouseEvent) {
-      const root = changeTypeMenuRef.current
-      const target = event.target
-      if (root && target instanceof Node && !root.contains(target)) {
-        setTypeMenuOpen(false)
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setTypeMenuOpen(false)
-    }
-    document.addEventListener('pointerdown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [typeMenuOpen])
+  // Clear any pending editing-collapse timer on unmount
+  useEffect(() => () => {
+    if (editBlurTimerRef.current) clearTimeout(editBlurTimerRef.current)
+  }, [])
 
   //----------------------------------------------------------------------
   // Constants (validated message / derived UI)
@@ -156,6 +147,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   logDebug('DialogForTaskItems', `thisSectionCode=${String(thisSectionCode)}`)
 
   const isDesktop = pluginData.platform === 'macOS'
+  // Keyboard-aware collapse is only for touch devices, where the on-screen keyboard covers the lower part of the dialog
+  const isTouchDevice = pluginData.platform === 'iOS' || pluginData.platform === 'iPadOS'
   const monthsToShow = (pluginData.platform === 'iOS') ? 1 : 2
 
   const resched = dashboardSettings?.rescheduleNotMove || pluginData?.dashboardSettings.rescheduleNotMove || false
@@ -174,41 +167,51 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   // Set standard list of buttons to render.
   // ITEM_ORIG_SECTION resolves at click time to the open item's sectionCode (source section to refresh).
   const buttons: Array<DialogButtonProps> = [
-    { label: 'today', controlStr: 't', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT'], description: 'Re-schedule to today' },
-    { label: '+1d', controlStr: '+1d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], description: 'Re-schedule to tomorrow' },
-    { label: '+1b', controlStr: '+1b', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], description: 'Re-schedule to next business day' },
-    { label: '+2d', controlStr: '+2d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 2 days later' },
-    { label: 'this week', controlStr: '+0w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'W'], description: 'Re-schedule to this week' },
-    { label: '+1w', controlStr: '+1w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next week' },
-    { label: '+2w', controlStr: '+2w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 2 weeks later' },
-    { label: 'this month', controlStr: '+0m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'M'], description: 'Re-schedule to this month' },
-    { label: '+1m', controlStr: '+1m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next month' },
-    { label: 'this quarter', controlStr: '+0q', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'Q'], description: 'Re-schedule to this quarter' },
+    { label: 'today', group: 'day', controlStr: 't', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT'], description: 'Re-schedule to today' },
+    { label: '+1d', group: 'day', controlStr: '+1d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], description: 'Re-schedule to tomorrow' },
+    { label: '+1b', group: 'day', controlStr: '+1b', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], description: 'Re-schedule to next business day' },
+    { label: '+2d', group: 'day', controlStr: '+2d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 2 days later' },
+    { label: 'this week', group: 'later', controlStr: '+0w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'W'], description: 'Re-schedule to this week' },
+    { label: '+1w', group: 'later', controlStr: '+1w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next week' },
+    { label: '+2w', group: 'later', controlStr: '+2w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 2 weeks later' },
+    { label: 'this month', group: 'later', controlStr: '+0m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'M'], description: 'Re-schedule to this month' },
+    { label: '+1m', group: 'later', controlStr: '+1m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next month' },
+    { label: 'this quarter', group: 'later', controlStr: '+0q', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'Q'], description: 'Re-schedule to this quarter' },
   ]
 
   // Now tweak this list if buttons slightly if we're on a weekly or monthly note etc.
   if (sectionCodes) {
     if (sectionCodes.includes('DT')) {
       buttons.splice(0, 1) // remove the 'today' item, as its redundant
-      buttons.splice(3, 0, { label: '+3d', controlStr: '+3d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 3 days later' }) // add another one instead
+      buttons.splice(3, 0, { label: '+3d', group: 'day', controlStr: '+3d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 3 days later' }) // add another one instead
     }
     if (sectionCodes.includes('W')) {
       buttons.splice(4, 1) // remove the 'this week' item, as its redundant
     }
     if (sectionCodes.includes('M')) {
-      buttons.splice(7, 1, { label: 'next month', controlStr: '+1m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next month' }) // Replace the 'this month' item
+      buttons.splice(7, 1, { label: 'next month', group: 'later', controlStr: '+1m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next month' }) // Replace the 'this month' item
     }
     if (sectionCodes.includes('Q')) {
-      buttons.splice(8, 1, { label: 'next quarter', controlStr: '+1q', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next quarter' }) // Replace the 'this quarter' item
+      buttons.splice(8, 1, { label: 'next quarter', group: 'later', controlStr: '+1q', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next quarter' }) // Replace the 'this quarter' item
     }
   }
 
+  // Day buttons are always visible; the rarer week/month/quarter ones live in the 'Later' menu
+  const dayButtons = buttons.filter((b) => b.group !== 'later')
+  const laterButtons = buttons.filter((b) => b.group === 'later')
+
+  // 'Complete then' completes on para.dueDate, so name that date on the button. Also show a due/overdue status line.
+  const todayISO = getTodaysDateHyphenated()
+  const completeThenLabel = getCompleteThenLabel(para?.dueDate, todayISO)
+  const itemContent = String(para?.content ?? content ?? '')
+  const dueStatus = getDueStatus(para?.dueDate, itemContent, filename, todayISO, undefined, daysBeforeDueDate(itemContent))
+
   // Note: Extra setup is required for certain buttons:
   // - Cancel button icon circle or square, and function
-  // - Change type is a native <select> rendered after the priority buttons, not one of these buttons
+  // - Change type is a DialogMenuButton rendered with the edit buttons, not one of these buttons
   const initialOtherControlButtons: Array<DialogButtonProps> = [
     {
-      label: '',
+      label: 'Complete',
       controlStr: 'completetask',
       description: 'Complete item',
       handlingFunction: itemType === 'checklist' ? 'completeChecklist' : 'completeTask',
@@ -216,7 +219,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
     },
     {
-      label: 'then',
+      label: completeThenLabel,
       controlStr: 'commpletethen',
       description: 'Mark the item as completed on the date it was scheduled for',
       handlingFunction: 'completeTaskThen',
@@ -224,7 +227,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
     },
     {
-      label: '',
+      label: 'Cancel',
       controlStr: 'canceltask',
       description: 'Cancel item',
       handlingFunction: itemType === 'checklist' ? 'cancelChecklist' : 'cancelTask',
@@ -236,7 +239,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       controlStr: 'movetonote',
       description: 'Move item to a different note',
       handlingFunction: 'moveToNote',
-      icons: [{ className: 'fa-regular fa-file-lines', position: 'right' }],
+      icons: [{ className: 'fa-regular fa-file-export', position: 'left' }],
       sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
     },
     {
@@ -248,7 +251,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
     },
     {
-      label: 'Priority',
+      label: '',
       controlStr: 'pridown',
       description: 'Decrease priority of item',
       handlingFunction: 'cyclePriorityStateDown',
@@ -260,6 +263,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       controlStr: 'unsched',
       description: 'Remove date from this item',
       handlingFunction: 'unscheduleItem',
+      icons: [{ className: 'fa-regular fa-calendar-xmark', position: 'left' }],
       sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
     },
     {
@@ -301,6 +305,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     logDebug(`DialogForTaskItems`, `handleIPItemProcessed called with skippedItem=${String(skippedItem)}, skipForward=${String(skipForward)}`)
     // Dialog stays mounted across IP items; clear dirty flag so it does not leak to the next item
     setContentHasChanged(false)
+    stopEditing(true)
     setReactSettings((prevSettings) =>
       buildReactSettingsAfterIPAdvance(prevSettings, {
         skippedItem,
@@ -312,7 +317,6 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
 
   // Apply a paragraph type from the Change type menu, then close like the other action buttons.
   function handleParagraphTypeChoice(event: MouseEvent, nextType: string) {
-    setTypeMenuOpen(false)
     if (!nextType || nextType === String(para?.type || '')) return
     handleButtonClick(event, nextType, 'changeParagraphType', ['ITEM_ORIG_SECTION'])
   }
@@ -329,6 +333,49 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     setContentHasChanged(true)
   }
 
+  // Touch devices: a tap in the editor brings up the keyboard, so collapse the dialog to the editor + quick strip.
+  // (We key off the tap rather than focus, because the editor is autofocused when the dialog opens, which on iOS
+  // doesn't show the keyboard.)
+  function handleEditorPointerDown() {
+    if (!isTouchDevice) return
+    if (editBlurTimerRef.current) {
+      clearTimeout(editBlurTimerRef.current)
+      editBlurTimerRef.current = null
+    }
+    setIsEditing(true)
+  }
+
+  // Leave editing mode. Normally delayed, so that the tap which caused the blur still lands on the button under it.
+  function stopEditing(immediately: boolean = false) {
+    if (editBlurTimerRef.current) clearTimeout(editBlurTimerRef.current)
+    editBlurTimerRef.current = null
+    if (immediately) {
+      setIsEditing(false)
+      return
+    }
+    editBlurTimerRef.current = setTimeout(() => {
+      editBlurTimerRef.current = null
+      setIsEditing(false)
+    }, 250)
+  }
+
+  function handleEditorBlur() {
+    if (isEditing) stopEditing()
+  }
+
+  // Quick strip 'Done' button: dismiss the keyboard. iOS doesn't move focus off a contenteditable when a button is tapped.
+  function dismissKeyboard() {
+    const active = document.activeElement
+    if (active instanceof HTMLElement) active.blur()
+    stopEditing(true)
+  }
+
+  // Throw away edits by remounting the editor with the original content
+  function handleRevert() {
+    setEditorKey((k) => k + 1)
+    setContentHasChanged(false)
+  }
+
   // Handle button clicks to trigger its handler, and generally close the dialog
   function handleButtonClick(event: MouseEvent, controlStr: string, handlingFunction: string, sectionCodesToRefresh: Array<TSectionCodeOrLogical>) {
     const { metaKey } = extractModifierKeys(event) // Indicates whether ⌘-key was pressed
@@ -343,6 +390,9 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     logDebug('DialogForTaskItems/handleButtonClick', `sectionCodesToSend=${String(sectionCodesToSend)}`)
 
     const isExplicitContentUpdate = controlStr === 'updateItemContent'
+
+    // Any action ends editing on touch devices (and dismisses the keyboard), unless it's just an Update
+    if (isEditing && !isExplicitContentUpdate) dismissKeyboard()
 
     if (isExplicitContentUpdate) {
       // Update / Enter: only call the plugin when content actually changed (avoids #778 empty updatedContent error)
@@ -497,12 +547,56 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   // Render
   //----------------------------------------------------------------------
 
+  // Render one action button from its config (icons left/right of the label)
+  const renderActionButton = (button: DialogButtonProps, extraClassName: string = ''): React.Node => (
+    <button
+      key={button.controlStr}
+      className={`PCButton ${extraClassName}`}
+      title={button.description ?? ''}
+      onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction ?? '', button.sectionCodesToRefresh ?? [])}
+    >
+      {button.icons
+        ?.filter((icon) => icon.position === 'left')
+        .map((icon) => (
+          <i key={icon.className} className={`${icon.className} ${button.label !== '' ? 'pad-right' : ''}`}></i>
+        ))}
+      {button.label !== '' ? <span className="buttonLabel">{button.label}</span> : null}
+      {button.icons
+        ?.filter((icon) => icon.position === 'right')
+        .map((icon) => (
+          <i key={icon.className} className={`${icon.className} ${button.label !== '' ? 'pad-left' : ''}`}></i>
+        ))}
+    </button>
+  )
+
+  const renderDateButton = (button: DialogButtonProps): React.Node => (
+    <button
+      key={button.controlStr}
+      className="PCButton"
+      title={button.description ?? ''}
+      onClick={(e) => handleButtonClick(e, button.controlStr, dateChangeFunctionToUse, button.sectionCodesToRefresh ?? [])}
+    >
+      {button.label}
+    </button>
+  )
+
+  // Split the 'other' buttons into outcomes (finish the item) and edits (change it but keep it)
+  const outcomeControlStrs = ['completetask', 'commpletethen', 'canceltask', 'movetonote']
+  const outcomeButtons = otherControlButtons.filter((b) => outcomeControlStrs.includes(b.controlStr))
+  const priorityButtons = otherControlButtons.filter((b) => b.controlStr === 'priup' || b.controlStr === 'pridown')
+  const otherEditButtons = otherControlButtons.filter((b) => !outcomeControlStrs.includes(b.controlStr) && !b.controlStr.startsWith('pri'))
+  const completeButton = outcomeButtons.find((b) => b.controlStr === 'completetask')
+
+  const ipPosition = typeof currentIPIndex === 'number' ? currentIPIndex + 1 : 0 // 1-based position of this item in IP
+  const showIPStatus = Boolean(interactiveProcessing) && ipPosition > 0
+  const ipProgressPercent = showIPStatus && totalTasks ? Math.min(100, Math.round((ipPosition / totalTasks) * 1000) / 10) : 0
+
   return (
     <>
       {/* CSS for this part is in DashboardDialog.css */}
       {/*----------- Dialog that can be shown for any task-based item -----------*/}
       <dialog
-        className={`itemControlDialog ${animationClass}`}
+        className={`itemControlDialog taskControlDialog ${isEditing ? 'isEditing' : ''} ${animationClass}`}
         aria-labelledby="Actions Dialog"
         aria-describedby="Actions that can be taken on items"
         ref={dialogRef}
@@ -524,72 +618,109 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
             </div>
           </TooltipOnKeyPress>
           <div className="dialog-top-right">
-            {interactiveProcessing && currentIPIndex !== undefined && (
-              <>
-                <span className="interactive-processing-status">
-                  {itemsHaveBeenSkipped() && (
-                    <button className="skip-button" onClick={() => handleSkipClick(false)} title="Skip this item">
-                      <i className="fa-solid fa-backward"></i>
-                    </button>
-                  )}
-                  {/* <i className="fa-solid fa-arrows-rotate" style={{ opacity: 0.7 }}></i> */}
-                  {/* <span className="fa-layers-text" data-fa-transform="shrink-8" style={{ fontWeight: 500, paddingLeft: "3px" }}> */}
-                  <span>{currentIPIndex + 1}</span>/{/* <span className="fa-layers-text" data-fa-transform="shrink-8" style={{ fontWeight: 500, paddingLeft: "3px" }}> */}
-                  <span>{totalTasks}</span>
-                  <button className="skip-button" onClick={() => handleSkipClick(true)} title="Skip this item">
-                    <i className="fa-solid fa-forward"></i>
+            {showIPStatus && (
+              <span className="interactive-processing-status">
+                {itemsHaveBeenSkipped() && (
+                  <button className="skip-button" onClick={() => handleSkipClick(false)} title="Back to skipped item">
+                    <i className="fa-solid fa-backward"></i>
                   </button>
+                )}
+                <span className="ipCount">
+                  <b>{ipPosition}</b> of {totalTasks}
                 </span>
-              </>
+                <button className="skip-button" onClick={() => handleSkipClick(true)} title="Skip this item">
+                  <i className="fa-solid fa-forward"></i>
+                </button>
+              </span>
             )}
-            <button className="closeButton" onClick={() => closeDialog(true)}>
+            <button className="closeButton" onClick={() => closeDialog(true)} title="Close">
               <i className="fa-solid fa-circle-xmark"></i>
             </button>
           </div>
         </div>
+        {showIPStatus ? (
+          <div className="ipProgress" role="progressbar" aria-valuemin={0} aria-valuemax={totalTasks} aria-valuenow={ipPosition}>
+            <span style={{ width: `${ipProgressPercent}%` }}></span>
+          </div>
+        ) : null}
 
-        <div className="dialogBody">
-          <div className="buttonGrid taskButtonGrid">
-
-            {/* Item content line ---------------- */}
-            <div className="preText">For:</div>
-            <div id="taskControlLine1" style={{ display: 'inline-flex', alignItems: 'center' }}>
-              {/* Note: 'autofocusMe' attribute does not work */}
+        <div className="dialogBody taskDialogBody">
+          {/* Item content editor, with status + Update in its footer ---------------- */}
+          <div className={`taskEditor ${contentHasChanged ? 'isDirty' : ''}`}>
+            <div className="taskEditorText" onPointerDown={handleEditorPointerDown}>
               {/* $FlowFixMe[incompatible-type] */}
               <EditableInput
+                key={editorKey}
                 ref={inputRef}
                 initialValue={content}
                 className="fullTextInput dialogItemContent"
-                useTextArea={pluginData.platform === 'iOS'}
+                useTextArea={true}
                 onEnterPress={handleEnterPress}
                 onChange={handleContentChange}
+                onBlur={handleEditorBlur}
                 autofocusMe={true}
               />
+            </div>
+            <div className="taskEditorFooter">
+              <span className={`taskEditorStatus ${dueStatus?.isUrgent ? 'isUrgent' : ''}`}>
+                {contentHasChanged ? 'Edited' : dueStatus?.text ?? ''}
+                {isDesktop ? (
+                  <span className="taskEditorHint">
+                    <kbd>↩</kbd> to update
+                  </span>
+                ) : null}
+              </span>
+              {contentHasChanged ? (
+                <button className="PCButton taskRevertButton" title="Discard your edits" onPointerDown={(e) => e.preventDefault()} onClick={handleRevert}>
+                  Revert
+                </button>
+              ) : null}
               <button
                 className="updateItemContentButton PCButton"
                 title={'Update the content of this item'}
+                onPointerDown={(e) => e.preventDefault()}
                 onClick={(e) => handleButtonClick(e, 'updateItemContent', 'updateItemContent', ['ITEM_ORIG_SECTION'])}
               >
                 Update
               </button>
             </div>
+          </div>
 
-            {/* Child indicator line */}
-            {para?.hasChild ? (
-              <>
-                <div></div>
-                <div className="childDetails">(Has children)</div>
-              </>
-            ) : null}
+          {/* Child indicator line */}
+          {para?.hasChild ? <div className="childDetails">(Has children)</div> : null}
 
-            {/* Move controls line ---------------- */}
-            <div className="preText">{resched ? 'Reschedule to' : 'Move to'}:</div>
-            <div id="itemControlDialogMoveControls">
-              {buttons.map((button, index) => (
-                <button key={index} className="PCButton" title={button.description ?? ''} onClick={(e) => handleButtonClick(e, button.controlStr, dateChangeFunctionToUse, button.sectionCodesToRefresh ?? [])}>
-                  {button.label}
-                </button>
-              ))}
+          {/* Quick strip: only shown while editing on a touch device (keyboard up) ---------------- */}
+          {isEditing ? (
+            <div className="taskQuickStrip">
+              {completeButton ? renderActionButton(completeButton, 'quickComplete') : null}
+              {dayButtons.slice(0, 2).map(renderDateButton)}
+              <button className="PCButton" title="Hide the keyboard and show all actions" onClick={dismissKeyboard}>
+                <i className="fa-regular fa-keyboard-down pad-right"></i>
+                <span className="buttonLabel">More</span>
+              </button>
+            </div>
+          ) : null}
+
+          {/* Reschedule / Move controls ---------------- */}
+          <div className="taskDialogSection">
+            <div className="taskDialogLabel">{resched ? 'Reschedule' : 'Move to'}</div>
+            <div id="itemControlDialogMoveControls" className="taskDialogControls taskRescheduleControls">
+              <div className="buttonSegment daySegment">{dayButtons.map(renderDateButton)}</div>
+              {laterButtons.length > 0 ? (
+                <DialogMenuButton
+                  className="laterMenu"
+                  label="Later"
+                  ariaLabel="Later dates"
+                  title="Re-schedule to a later week, month or quarter"
+                  align="end"
+                  items={laterButtons.map((button) => ({
+                    key: button.controlStr,
+                    label: button.label,
+                    title: button.description,
+                    onSelect: (e) => handleButtonClick(e, button.controlStr, dateChangeFunctionToUse, button.sectionCodesToRefresh ?? []),
+                  }))}
+                />
+              ) : null}
               <CalendarPicker
                 onSelectDate={handleDateSelect}
                 positionFunction={repositionCalendarForPicker}
@@ -600,54 +731,35 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
               />
               {/* TODO: when this does work, it needs copying to DialogForProjectItems as well */}
             </div>
+          </div>
 
-            {/* Other actions line ---------------- */}
-            <div className="preText">Other actions:</div>
-            <div>
-              {otherControlButtons.map((button) => (
-                <React.Fragment key={button.controlStr}>
-                  <button className="PCButton" title={button.description ?? ''} onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction ?? '', button.sectionCodesToRefresh ?? [])}>
-                    {button.icons
-                      ?.filter((icon) => icon.position === 'left')
-                      .map((icon) => (
-                        <i key={icon.className} className={`${icon.className} ${button.label !== '' ? 'pad-right' : ''}`}></i>
-                      ))}
-                    {button.label}
-                    {button.icons
-                      ?.filter((icon) => icon.position === 'right')
-                      .map((icon) => (
-                        <i key={icon.className} className={`${icon.className} ${button.label !== '' ? 'pad-left' : ''}`}></i>
-                      ))}
-                  </button>
-                  {button.controlStr === 'pridown' ? (
-                    <div className="changeTypeControl" ref={changeTypeMenuRef}>
-                      <button
-                        type="button"
-                        className="PCButton changeTypeSelect"
-                        aria-label="Change type"
-                        aria-haspopup="listbox"
-                        aria-expanded={typeMenuOpen}
-                        title="Change the paragraph type of this item"
-                        onClick={() => setTypeMenuOpen((open) => !open)}
-                      >
-                        Change type
-                      </button>
-                      {typeMenuOpen ? (
-                        <div className="changeTypeMenu" role="listbox" aria-label="Change type">
-                          {PARAGRAPH_TYPE_CHOICES.map((choice) => (
-                            <button type="button" key={choice.value} role="option" className="changeTypeMenuItem" onClick={(event) => handleParagraphTypeChoice(event, choice.value)}>
-                              <span className="changeTypeMenuIcon" aria-hidden="true">
-                                {choice.iconClass ? <i className={choice.iconClass} /> : choice.iconText ? <kbd>{choice.iconText}</kbd> : null}
-                              </span>
-                              {choice.label}
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </React.Fragment>
-              ))}
+          {/* Actions: outcomes, then edits ---------------- */}
+          <div className="taskDialogSection">
+            <div className="taskDialogLabel">Actions</div>
+            <div className="taskDialogControls taskActionControls">
+              <div className="taskOutcomeButtons">
+                {outcomeButtons.map((button) => renderActionButton(button, button.controlStr === 'completetask' ? 'primaryAction' : ''))}
+              </div>
+              <div className="taskEditButtons">
+                {priorityButtons.length > 0 ? (
+                  <div className="buttonSegment prioritySegment" role="group" aria-label="Priority">
+                    {priorityButtons.map((button) => renderActionButton(button))}
+                  </div>
+                ) : null}
+                <DialogMenuButton
+                  className="changeTypeControl"
+                  label="Type"
+                  ariaLabel="Change type"
+                  title="Change the paragraph type of this item"
+                  items={PARAGRAPH_TYPE_CHOICES.map((choice) => ({
+                    key: choice.value,
+                    label: choice.label,
+                    icon: choice.iconClass ? <i className={choice.iconClass} /> : choice.iconText ? <kbd>{choice.iconText}</kbd> : null,
+                    onSelect: (event) => handleParagraphTypeChoice(event, choice.value),
+                  }))}
+                />
+                {otherEditButtons.map((button) => renderActionButton(button))}
+              </div>
             </div>
           </div>
         </div>

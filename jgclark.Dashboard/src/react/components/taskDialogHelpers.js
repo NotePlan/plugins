@@ -1,0 +1,161 @@
+// @flow
+//--------------------------------------------------------------------------
+// Pure helpers for the task actions / Interactive Processing dialog (DialogForTaskItems).
+// Kept free of NotePlan API calls so they run in the WebView and in jest.
+// Last updated 2026-11-19 for v2.6.x by @dwertheimer & @Claude
+//--------------------------------------------------------------------------
+
+import { RE_FIRST_SCHEDULED_DATE_CAPTURE } from '@helpers/regex'
+
+const RE_ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+// Daily calendar note filenames are YYYYMMDD.(md|txt), optionally inside a teamspace folder
+const RE_DAILY_CALENDAR_FILENAME = /(^|\/)\d{8}\.(md|txt)$/
+const RELATIVE_DAY_WORDS = ['today', 'tomorrow', 'yesterday']
+
+export type TDueStatus = {
+  text: string,
+  /** overdue, or due today: show in the overdue colour */
+  isUrgent: boolean,
+}
+
+/**
+ * Parse an ISO 'YYYY-MM-DD' string as a local-time Date (avoids the UTC shift of `new Date('YYYY-MM-DD')`).
+ * @param {?string} isoDate
+ * @returns {?Date} null if not a valid ISO day string
+ */
+export function parseISODateLocal(isoDate: ?string): ?Date {
+  if (!isoDate || !RE_ISO_DAY.test(isoDate)) return null
+  const [y, m, d] = isoDate.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  // Reject impossible dates like 2026-02-31, which Date would silently roll over
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null
+  return date
+}
+
+/**
+ * Whole calendar days from todayISO to isoDate (positive = isoDate is in the future).
+ * @param {string} isoDate
+ * @param {string} todayISO
+ * @returns {?number} null if either date is invalid
+ */
+export function daysFromToday(isoDate: string, todayISO: string): ?number {
+  const target = parseISODateLocal(isoDate)
+  const today = parseISODateLocal(todayISO)
+  if (!target || !today) return null
+  // Use UTC midnights so DST changes don't produce fractional days
+  const msPerDay = 24 * 60 * 60 * 1000
+  const targetUTC = Date.UTC(target.getFullYear(), target.getMonth(), target.getDate())
+  const todayUTC = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  return Math.round((targetUTC - todayUTC) / msPerDay)
+}
+
+/**
+ * Short display date, e.g. 'Jul 15', adding the year when it differs from today's year ('Jul 15, 2025').
+ * @param {string} isoDate
+ * @param {string} todayISO
+ * @param {string?} locale - defaults to the WebView's locale
+ * @returns {string} '' if isoDate is invalid
+ */
+export function formatShortDate(isoDate: string, todayISO: string, locale?: string): string {
+  const date = parseISODateLocal(isoDate)
+  if (!date) return ''
+  const today = parseISODateLocal(todayISO)
+  const sameYear = today ? today.getFullYear() === date.getFullYear() : true
+  const options: Intl$DateTimeFormatOptions = sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }
+  return date.toLocaleDateString(locale, options)
+}
+
+/**
+ * Label for the 'complete then' button. 'Complete then' marks the item done on para.dueDate
+ * (the first scheduled date, or the calendar note's date; see getDueDateOrStartOfCalendarDate()),
+ * so show that date when we know it.
+ * @param {?string} dueDate - para.dueDate (ISO date, '' or 'none')
+ * @param {string} todayISO
+ * @param {string?} locale
+ * @returns {string} e.g. 'Done Jul 15', or 'Done then' if there's no usable date
+ */
+export function getCompleteThenLabel(dueDate: ?string, todayISO: string, locale?: string): string {
+  const shortDate = dueDate ? formatShortDate(dueDate, todayISO, locale) : ''
+  return shortDate ? `Done ${shortDate}` : 'Done then'
+}
+
+/**
+ * Find a non-day scheduled period (e.g. '2026-W45', '2026-11', '2026-Q4', '2026') in content or the calendar note it lives in.
+ * Overdue days aren't meaningful for these, and working out the period end needs the NotePlan week settings.
+ * @param {string} content
+ * @param {?string} filename
+ * @returns {?string} the period string, or null if the item is day-scheduled or not scheduled
+ */
+function getNonDayScheduledPeriod(content: string, filename: ?string): ?string {
+  const match = content.match(RE_FIRST_SCHEDULED_DATE_CAPTURE)
+  if (match) {
+    const dateStr = match[1]
+    if (RELATIVE_DAY_WORDS.includes(dateStr) || RE_ISO_DAY.test(dateStr)) return null
+    return dateStr
+  }
+  // Not scheduled in the content: then the due date comes from the calendar note (if any)
+  if (filename && !RE_DAILY_CALENDAR_FILENAME.test(filename)) {
+    const periodMatch = filename.match(/(^|\/)(\d{4}(-(W\d{2}|Q[1-4]|\d{2}))?)\.(md|txt)$/)
+    if (periodMatch) return periodMatch[2]
+  }
+  return null
+}
+
+/**
+ * ISO date that is `days` after todayISO (negative for earlier).
+ * @param {string} todayISO
+ * @param {number} days
+ * @returns {string} '' if todayISO is invalid
+ */
+export function addDaysISO(todayISO: string, days: number): string {
+  const today = parseISODateLocal(todayISO)
+  if (!today) return ''
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function pluralDays(n: number): string {
+  return `${n} ${n === 1 ? 'day' : 'days'}`
+}
+
+/**
+ * Short status line for the dialog's editor footer.
+ * A due date / deadline (`!YYYY-MM-DD`, `!>YYYY-MM-DD`, week forms) wins over a scheduled (start) date, matching how the
+ * Dashboard decides what is overdue (v2.6.0). Examples:
+ * - deadline: 'Due Dec 2', 'Due today', '3 days overdue · due Nov 16'
+ * - scheduled only: '127 days overdue · scheduled Jul 15', 'Scheduled for today', 'Scheduled Dec 2', 'Scheduled for 2026-W45'
+ * @param {?string} dueDate - para.dueDate: first scheduled date, or the calendar note's date (ISO date, '' or 'none')
+ * @param {string} content - the item's content
+ * @param {?string} filename - the item's note filename
+ * @param {string} todayISO
+ * @param {string?} locale
+ * @param {?number} daysToDeadline - from daysBeforeDueDate(content) in @helpers/dueStartDates; null/undefined when there's no deadline
+ * @returns {?TDueStatus} null when there's nothing useful to say
+ */
+export function getDueStatus(
+  dueDate: ?string,
+  content: string,
+  filename: ?string,
+  todayISO: string,
+  locale?: string,
+  daysToDeadline?: ?number,
+): ?TDueStatus {
+  if (daysToDeadline != null) {
+    const deadlineShort = formatShortDate(addDaysISO(todayISO, daysToDeadline), todayISO, locale)
+    if (daysToDeadline < 0) return { text: `${pluralDays(-daysToDeadline)} overdue · due ${deadlineShort}`, isUrgent: true }
+    if (daysToDeadline === 0) return { text: 'Due today', isUrgent: true }
+    return { text: `Due ${deadlineShort}`, isUrgent: false }
+  }
+
+  const period = getNonDayScheduledPeriod(content ?? '', filename)
+  if (period) return { text: `Scheduled for ${period}`, isUrgent: false }
+
+  if (!dueDate) return null
+  const diff = daysFromToday(dueDate, todayISO)
+  if (diff == null) return null
+  const shortDate = formatShortDate(dueDate, todayISO, locale)
+  if (diff < 0) return { text: `${pluralDays(-diff)} overdue · scheduled ${shortDate}`, isUrgent: true }
+  if (diff === 0) return { text: 'Scheduled for today', isUrgent: false }
+  return { text: `Scheduled ${shortDate}`, isUrgent: false }
+}
