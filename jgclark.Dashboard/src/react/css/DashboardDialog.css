@@ -380,7 +380,7 @@ dialog:modal {
   --td-section-gap: 0.65rem;/* gap between sections */
   --td-pad: 0.75rem;        /* dialog body padding */
   --td-radius: 6px;
-  --td-line: rgb(from var(--fg-main-color) r g b / 0.3);
+  --td-line: rgb(from var(--fg-main-color) r g b / 0.45); /* strong enough that outlined buttons read the same size as the filled one */
   --td-font: 0.85rem;
   width: min(38rem, calc(100vw - 1.5rem));
   box-sizing: border-box;
@@ -486,7 +486,7 @@ dialog:modal {
   padding: 0 0.25rem 0.25rem 0.65rem;
 }
 .taskEditorStatus {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   font-size: 0.78rem;
   color: var(--fg-placeholder-color);
@@ -499,7 +499,12 @@ dialog:modal {
   font-weight: 600;
 }
 .taskEditorHint {
-  margin-inline-start: 0.75rem;
+  /* takes the space between status and buttons, centred in it */
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 0.75rem;
   font-weight: 400;
   color: var(--fg-placeholder-color);
 }
@@ -523,13 +528,15 @@ dialog:modal {
   font-size: var(--td-font);
   line-height: 1;
 }
-.taskControlDialog .dialogBody .updateItemContentButton {
-  color: var(--tint-color);
-  font-weight: 600;
+.taskControlDialog .dialogBody .taskEditorFooter button {
+  flex: none;
 }
-.taskControlDialog .dialogBody .taskEditor.isDirty .updateItemContentButton {
+/* Update only exists while the text is changed, so it is always the solid primary
+   (selector must outrank the transparent '.taskEditorFooter button' rule above) */
+.taskControlDialog .dialogBody .taskEditorFooter button.updateItemContentButton {
   background: var(--tint-color);
   color: var(--bg-main-color);
+  font-weight: 600;
 }
 .taskControlDialog .dialogBody .taskRevertButton {
   color: var(--fg-placeholder-color);
@@ -599,15 +606,31 @@ dialog:modal {
 .taskControlDialog .taskQuickStrip i {
   padding: 0;
   margin: 0;
+  line-height: 1;
+}
+/* Trim each label's line box to cap height + baseline, so the visible letters (not the font's
+   ascender/descender space) are what gets centred against the icon, whatever the theme font */
+.taskControlDialog button .buttonLabel {
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
+/* Optical nudge: icon glyphs sit ~0.07em high against cap-trimmed text in side-by-side buttons
+   (measured from rendered pixels). Not applied to the phone's stacked tiles. */
+.taskControlDialog .taskDialogControls button:has(.buttonLabel) > i,
+.taskControlDialog .taskQuickStrip button:has(.buttonLabel) > i {
+  position: relative;
+  top: 0.07em;
 }
 /* Calendar picker trigger: square icon button */
 .taskControlDialog .taskRescheduleControls > button.PCButton {
   width: var(--td-h);
   padding: 0;
 }
-/* Menu triggers keep room for the chevron */
+/* Menu triggers keep room for the chevron, with the same space outside the chevron as before the label */
 .taskControlDialog .dialogMenuControl > button.dialogMenuTrigger {
-  padding-inline-end: 1.3rem;
+  padding-inline-start: 0.5rem;
+  padding-inline-end: 1.35rem;
+  background-position: calc(100% - 0.72rem) center, calc(100% - 0.5rem) center;
 }
 
 /* Segmented group: one border, dividers between, children fill its height */
@@ -826,11 +849,15 @@ dialog:modal {
   }
   .taskControlDialog .taskOutcomeButtons > button i {
     font-size: 1.15rem;
+    top: 0;
   }
-  .taskOutcomeButtons .buttonLabel {
+  .taskControlDialog .taskOutcomeButtons .buttonLabel {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
+    /* stacked under the icon, so no cap-height trim: it would clip descenders inside the hidden overflow */
+    text-box: normal;
+    line-height: 1.25;
   }
   /* Edits: 2 equal columns, every control fills its cell; an odd last one spans the row */
   .taskEditButtons {

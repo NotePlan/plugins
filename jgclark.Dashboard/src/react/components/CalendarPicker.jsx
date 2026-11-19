@@ -18,9 +18,18 @@ type Props = {
   positionFunction?: () => void, // Function to call to reposition the dialog because it will be taller when calendar is open
   resetDateToDefault?: boolean,
   shouldStartOpen?: boolean, // Default is false, so the calendar is closed when it is first rendered
+  iconClassName?: string, // Icon classes for the trigger button (callers that space icons themselves can drop the pad-* classes)
 }
 
-const CalendarPicker = ({ onSelectDate, numberOfMonths = 2, startingSelectedDate, positionFunction, resetDateToDefault, shouldStartOpen = false }: Props): React.Node => {
+const CalendarPicker = ({
+  onSelectDate,
+  numberOfMonths = 2,
+  startingSelectedDate,
+  positionFunction,
+  resetDateToDefault,
+  shouldStartOpen = false,
+  iconClassName = 'fa-regular fa-calendar-plus pad-left pad-right',
+}: Props): React.Node => {
   const [selectedDate, setSelectedDate] = useState <? Date > (startingSelectedDate)
   const [isOpen, setIsOpen] = useState(shouldStartOpen)
 
@@ -50,7 +59,7 @@ const CalendarPicker = ({ onSelectDate, numberOfMonths = 2, startingSelectedDate
   return (
     <>
       <button className="PCButton" title="Open calendar to pick a specific day" onClick={toggleDatePicker}>
-        <i className="fa-regular fa-calendar-plus pad-left pad-right"></i>
+        <i className={iconClassName}></i>
       </button>
       {isOpen && (
         <div className="dayPicker-container">

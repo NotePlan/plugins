@@ -84,7 +84,7 @@ const DialogMenuButton = ({ label, ariaLabel, title, items, className = '', alig
         title={title ?? ''}
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
-        {label}
+        <span className="buttonLabel">{label}</span>
       </button>
       {open ? (
         <div ref={menuRef} className={`dialogMenu dialogMenu-${align} ${openUpward ? 'dialogMenu-up' : ''}`} role="menu" aria-label={ariaLabel}>

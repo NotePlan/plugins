@@ -372,8 +372,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   }
 
   // Handle the content change (from the editable input box) to set a flag that the content has changed
-  function handleContentChange(_updatedContent: string) {
-    setContentHasChanged(true)
+  function handleContentChange(updatedContent: string) {
+    setContentHasChanged(updatedContent !== String(para?.content ?? content ?? ''))
   }
 
   // Leave editing mode. Normally delayed, so that the tap which caused the blur still lands on the button under it.
@@ -595,13 +595,13 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       {button.icons
         ?.filter((icon) => icon.position === 'left')
         .map((icon) => (
-          <i key={icon.className} className={`${icon.className} ${button.label !== '' ? 'pad-right' : ''}`}></i>
+          <i key={icon.className} className={icon.className}></i>
         ))}
       {button.label !== '' ? <span className="buttonLabel">{button.label}</span> : null}
       {button.icons
         ?.filter((icon) => icon.position === 'right')
         .map((icon) => (
-          <i key={icon.className} className={`${icon.className} ${button.label !== '' ? 'pad-left' : ''}`}></i>
+          <i key={icon.className} className={icon.className}></i>
         ))}
     </button>
   )
@@ -613,7 +613,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       title={button.description ?? ''}
       onClick={(e) => handleButtonClick(e, button.controlStr, dateChangeFunctionToUse, button.sectionCodesToRefresh ?? [])}
     >
-      {button.label}
+      <span className="buttonLabel">{button.label}</span>
     </button>
   )
 
@@ -700,27 +700,24 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
               />
             </div>
             <div className="taskEditorFooter">
-              <span className={`taskEditorStatus ${dueStatus?.isUrgent ? 'isUrgent' : ''}`}>
-                {contentHasChanged ? 'Edited' : dueStatus?.text ?? ''}
-                {isDesktop ? (
-                  <span className="taskEditorHint">
-                    <kbd>↩</kbd> to update
-                  </span>
-                ) : null}
-              </span>
+              <span className={`taskEditorStatus ${dueStatus?.isUrgent ? 'isUrgent' : ''}`}>{dueStatus?.text ?? ''}</span>
+              {/* Revert / Update (and the Return hint) only appear once the text has been changed */}
               {contentHasChanged ? (
-                <button className="PCButton taskRevertButton" title="Discard your edits" onPointerDown={(e) => e.preventDefault()} onClick={handleRevert}>
-                  Revert
-                </button>
+                <>
+                  <span className="taskEditorHint">{isDesktop ? <><kbd>↩</kbd> to update</> : null}</span>
+                  <button className="PCButton taskRevertButton" title="Discard your edits" onPointerDown={(e) => e.preventDefault()} onClick={handleRevert}>
+                    Revert
+                  </button>
+                  <button
+                    className="updateItemContentButton PCButton"
+                    title={'Update the content of this item'}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={(e) => handleButtonClick(e, 'updateItemContent', 'updateItemContent', ['ITEM_ORIG_SECTION'])}
+                  >
+                    Update
+                  </button>
+                </>
               ) : null}
-              <button
-                className="updateItemContentButton PCButton"
-                title={'Update the content of this item'}
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={(e) => handleButtonClick(e, 'updateItemContent', 'updateItemContent', ['ITEM_ORIG_SECTION'])}
-              >
-                Update
-              </button>
             </div>
           </div>
 
@@ -765,6 +762,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                 resetDateToDefault={resetCalendar}
                 startingSelectedDate={new Date()}
                 shouldStartOpen={shouldStartCalendarOpen}
+                iconClassName="fa-regular fa-calendar-plus"
               />
               {/* TODO: when this does work, it needs copying to DialogForProjectItems as well */}
             </div>

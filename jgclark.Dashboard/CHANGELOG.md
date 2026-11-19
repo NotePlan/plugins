@@ -19,7 +19,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
   - On iPhone/iPad the dialog no longer opens with the keyboard up. While you type with the on-screen keyboard showing, it shrinks to the editor plus Complete, the first two date buttons and a hide-keyboard button.
   - The date picker shows two months on phones too, with arrows on the month line, and its day cells no longer pick up the dialog's button borders.
   - The 'Type' and 'Later' menus open upward when there isn't room below.
-  - The editor footer shows when the item is due or how overdue it is, using the due date (`!date`) when there is one. Update stays quiet until you change the text; Revert discards your edits.
+  - The editor footer shows when the item is due or how overdue it is, using the due date (`!date`) when there is one. Update and Revert only appear once you change the text (with a Return hint on macOS); undoing your edits by hand hides them again.
   - 'Complete' is now the primary button, and 'then' shows the date it will complete on (e.g. 'Done Jul 15').
   - Interactive Processing shows 'N of M' with a progress bar.
 - 'Reminder Lists to Use' also sets the order those lists appear in the add-reminder dialog. Adding a reminder shows a toast.
