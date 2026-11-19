@@ -16,7 +16,9 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 - Redesigned task actions / Interactive Processing dialog:
   - The item text now wraps and grows on macOS too, instead of being cut off in a one-line box.
   - Phones: full-width sheet near the top, one column, bigger buttons. Week/month/quarter reschedule options move into a 'Later' menu so nothing runs off the edge.
-  - While you edit the text on iPhone/iPad, the dialog shrinks to the editor plus Complete, the first two date buttons and 'More', leaving room for the keyboard.
+  - On iPhone/iPad the dialog no longer opens with the keyboard up. While you type with the on-screen keyboard showing, it shrinks to the editor plus Complete, the first two date buttons and a hide-keyboard button.
+  - The date picker shows two months on phones too, with arrows on the month line, and its day cells no longer pick up the dialog's button borders.
+  - The 'Type' and 'Later' menus open upward when there isn't room below.
   - The editor footer shows when the item is due or how overdue it is, using the due date (`!date`) when there is one. Update stays quiet until you change the text; Revert discards your edits.
   - 'Complete' is now the primary button, and 'then' shows the date it will complete on (e.g. 'Done Jul 15').
   - Interactive Processing shows 'N of M' with a progress bar.

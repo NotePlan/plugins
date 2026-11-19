@@ -57,6 +57,46 @@ const PARAGRAPH_TYPE_CHOICES: Array<ParagraphTypeChoice> = [
   { value: 'text', label: 'Text' },
 ]
 
+// Once we've seen the visual viewport shrink for an on-screen keyboard, we can trust it to tell us when the keyboard is up.
+// Until then (or on devices where it never changes, e.g. iPad with a hardware keyboard) we fall back to editor focus alone.
+let viewportReportsKeyboard = false
+const KEYBOARD_MIN_HEIGHT_PX = 150
+
+/**
+ * Is the on-screen keyboard (probably) showing? Compares the visual viewport height with the tallest seen at this width.
+ * @param {boolean} enabled - only listen on touch devices
+ * @returns {boolean}
+ */
+function useOnScreenKeyboardVisible(enabled: boolean): boolean {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    if (!enabled) return undefined
+    const vv = window.visualViewport
+    let lastWidth = window.innerWidth
+    let tallest = Math.max(window.innerHeight, vv?.height ?? 0)
+    const update = () => {
+      const height = vv ? vv.height : window.innerHeight
+      if (window.innerWidth !== lastWidth) {
+        // rotation: start again with the new orientation's height
+        lastWidth = window.innerWidth
+        tallest = height
+      }
+      tallest = Math.max(tallest, height)
+      const keyboardUp = tallest - height > KEYBOARD_MIN_HEIGHT_PX
+      if (keyboardUp) viewportReportsKeyboard = true
+      setVisible(keyboardUp)
+    }
+    update()
+    vv?.addEventListener('resize', update)
+    window.addEventListener('resize', update)
+    return () => {
+      vv?.removeEventListener('resize', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [enabled])
+  return visible
+}
+
 const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDialog }: Props): React.Node => {
   //----------------------------------------------------------------------
   // Refs
@@ -78,7 +118,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const [animationClass, setAnimationClass] = useState('')
   const [resetCalendar, setResetCalendar] = useState(false) // used to reset the calendar during IP processing if the date picker is open
   const [contentHasChanged, setContentHasChanged] = useState(false) // used to track if the content has changed
-  const [isEditing, setIsEditing] = useState(false) // touch devices: user tapped into the editor, so the keyboard is (probably) up
+  const [editorFocused, setEditorFocused] = useState(false)
   const [editorKey, setEditorKey] = useState(0) // bumped to remount the editor (Revert)
 
   //----------------------------------------------------------------------
@@ -90,6 +130,11 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const { currentIPIndex, totalTasks } = interactiveProcessing || {}
   const { enableInteractiveProcessing, enableInteractiveProcessingTransitions } = dashboardSettings || {}
   const showAnimations = interactiveProcessing && enableInteractiveProcessing && enableInteractiveProcessingTransitions
+
+  // Touch devices: collapse to the editor + quick strip while the user is typing with the on-screen keyboard up
+  const isTouchDevice = pluginData?.platform === 'iOS' || pluginData?.platform === 'iPadOS'
+  const keyboardVisible = useOnScreenKeyboardVisible(isTouchDevice)
+  const isEditing = isTouchDevice && editorFocused && (keyboardVisible || !viewportReportsKeyboard)
 
   //----------------------------------------------------------------------
   // Effects (before validate / early return - Rules of Hooks)
@@ -147,9 +192,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   logDebug('DialogForTaskItems', `thisSectionCode=${String(thisSectionCode)}`)
 
   const isDesktop = pluginData.platform === 'macOS'
-  // Keyboard-aware collapse is only for touch devices, where the on-screen keyboard covers the lower part of the dialog
-  const isTouchDevice = pluginData.platform === 'iOS' || pluginData.platform === 'iPadOS'
-  const monthsToShow = (pluginData.platform === 'iOS') ? 1 : 2
+  const monthsToShow = 2 // fits on phones too, with the smaller cells set in DashboardDialog.css
 
   const resched = dashboardSettings?.rescheduleNotMove || pluginData?.dashboardSettings.rescheduleNotMove || false
   // logDebug('DialogForTaskItems', `- rescheduleNotMove: dashboardSettings = ${String(dashboardSettings?.rescheduleNotMove)} / settings = ${String(pluginData?.dashboardSettings.rescheduleNotMove)}`)
@@ -333,34 +376,28 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     setContentHasChanged(true)
   }
 
-  // Touch devices: a tap in the editor brings up the keyboard, so collapse the dialog to the editor + quick strip.
-  // (We key off the tap rather than focus, because the editor is autofocused when the dialog opens, which on iOS
-  // doesn't show the keyboard.)
-  function handleEditorPointerDown() {
-    if (!isTouchDevice) return
-    if (editBlurTimerRef.current) {
-      clearTimeout(editBlurTimerRef.current)
-      editBlurTimerRef.current = null
-    }
-    setIsEditing(true)
-  }
-
   // Leave editing mode. Normally delayed, so that the tap which caused the blur still lands on the button under it.
   function stopEditing(immediately: boolean = false) {
     if (editBlurTimerRef.current) clearTimeout(editBlurTimerRef.current)
     editBlurTimerRef.current = null
     if (immediately) {
-      setIsEditing(false)
+      setEditorFocused(false)
       return
     }
     editBlurTimerRef.current = setTimeout(() => {
       editBlurTimerRef.current = null
-      setIsEditing(false)
+      setEditorFocused(false)
     }, 250)
   }
 
+  function handleEditorFocus() {
+    if (editBlurTimerRef.current) clearTimeout(editBlurTimerRef.current)
+    editBlurTimerRef.current = null
+    setEditorFocused(true)
+  }
+
   function handleEditorBlur() {
-    if (isEditing) stopEditing()
+    stopEditing()
   }
 
   // Quick strip 'Done' button: dismiss the keyboard. iOS doesn't move focus off a contenteditable when a button is tapped.
@@ -647,7 +684,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
         <div className="dialogBody taskDialogBody">
           {/* Item content editor, with status + Update in its footer ---------------- */}
           <div className={`taskEditor ${contentHasChanged ? 'isDirty' : ''}`}>
-            <div className="taskEditorText" onPointerDown={handleEditorPointerDown}>
+            <div className="taskEditorText">
               {/* $FlowFixMe[incompatible-type] */}
               <EditableInput
                 key={editorKey}
@@ -657,8 +694,9 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                 useTextArea={true}
                 onEnterPress={handleEnterPress}
                 onChange={handleContentChange}
+                onFocus={handleEditorFocus}
                 onBlur={handleEditorBlur}
-                autofocusMe={true}
+                autofocusMe={!isTouchDevice /* on iOS, focusing brings up the keyboard, hiding most of the dialog */}
               />
             </div>
             <div className="taskEditorFooter">
@@ -689,14 +727,13 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
           {/* Child indicator line */}
           {para?.hasChild ? <div className="childDetails">(Has children)</div> : null}
 
-          {/* Quick strip: only shown while editing on a touch device (keyboard up) ---------------- */}
-          {isEditing ? (
+          {/* Quick strip: only shown (by CSS) while editing on a touch device with the keyboard up ---------------- */}
+          {isTouchDevice ? (
             <div className="taskQuickStrip">
               {completeButton ? renderActionButton(completeButton, 'quickComplete') : null}
               {dayButtons.slice(0, 2).map(renderDateButton)}
-              <button className="PCButton" title="Hide the keyboard and show all actions" onClick={dismissKeyboard}>
-                <i className="fa-regular fa-keyboard-down pad-right"></i>
-                <span className="buttonLabel">More</span>
+              <button className="PCButton keyboardButton" title="Hide the keyboard and show all actions" aria-label="Hide keyboard and show all actions" onClick={dismissKeyboard}>
+                <i className="fa-regular fa-keyboard-down"></i>
               </button>
             </div>
           ) : null}
