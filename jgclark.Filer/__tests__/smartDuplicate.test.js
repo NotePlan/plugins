@@ -166,5 +166,65 @@ describe('smartDuplicate', () => {
       expect(year.rawLines).toContain('* [ ] Plan >2026-Q4')
       expect(year.rawLines).toContain('* [ ] This year >2026')
     })
+
+    test('wraps date tokens in headings under the H1 and leaves the H1 title plain', () => {
+      const built = buildDuplicateLines(
+        [
+          line({ type: 'title', content: 'Old 2025-Q4', rawContent: '# Old 2025-Q4', headingLevel: 1, lineIndex: 0 }),
+          line({
+            type: 'title',
+            content: 'Dates 2026-Q4 2026-W50 @2026-05 @2026',
+            rawContent: '## Dates 2026-Q4 2026-W50 @2026-05 @2026',
+            headingLevel: 2,
+            lineIndex: 1,
+          }),
+          line({ type: 'title', content: 'Day @2026-05-03', rawContent: '### Day @2026-05-03', headingLevel: 3, lineIndex: 2 }),
+        ],
+        'open',
+        'Goals 2027-Q1',
+        'Old 2025-Q4',
+        'quarter',
+      )
+      const text = built.rawLines.join('\n')
+      expect(text).toContain('# Goals 2027-Q1')
+      expect(text).not.toContain('# [?')
+      expect(text).toContain('## Dates [? 2026-Q4 ?] [? 2026-W50 ?] [? @2026-05 ?] [? @2026 ?]')
+      expect(text).toContain('### Day [? @2026-05-03 ?]')
+    })
+
+    test('prepends the source onto an existing Previous line', () => {
+      const built = buildDuplicateLines(
+        [
+          line({ type: 'title', content: 'Area 2026', rawContent: '# Area 2026', headingLevel: 1, lineIndex: 0 }),
+          line({ content: 'Previous: [[Area 2025]]', rawContent: 'Previous: [[Area 2025]]', lineIndex: 1 }),
+          line({ content: 'Aim', rawContent: 'Aim', lineIndex: 2 }),
+        ],
+        'open',
+        'Area 2027',
+        'Area 2026',
+        'year',
+        true,
+      )
+      expect(built.rawLines).toContain('Previous: [[Area 2026]]・[[Area 2025]]')
+      const h1 = built.rawLines.indexOf('# Area 2027')
+      expect(built.rawLines[h1 + 1].startsWith('Note:')).toBe(true)
+    })
+
+    test('adds a Previous line directly under the H1 when the source has none', () => {
+      const built = buildDuplicateLines(
+        [
+          line({ type: 'title', content: 'Area 2026', rawContent: '# Area 2026', headingLevel: 1, lineIndex: 0 }),
+          line({ content: 'Aim', rawContent: 'Aim', lineIndex: 1 }),
+        ],
+        'open',
+        'Area 2027',
+        'Area 2026',
+        'year',
+        true,
+      )
+      const h1 = built.rawLines.indexOf('# Area 2027')
+      expect(built.rawLines[h1 + 1]).toBe('Previous: [[Area 2026]]')
+      expect(built.rawLines[h1 + 2].startsWith('Note:')).toBe(true)
+    })
   })
 })

@@ -15,7 +15,10 @@ import {
   calcOffsetDate,
   MOMENT_FORMAT_NP_QUARTER,
   MOMENT_FORMAT_NP_YEAR,
+  RE_DATE,
+  RE_NP_MONTH_SPEC,
   RE_NP_QUARTER_SPEC,
+  RE_NP_WEEK_SPEC,
   RE_NP_YEAR_SPEC,
   RE_SCHEDULED_DATES_G,
 } from '@helpers/dateTime'
@@ -440,6 +443,67 @@ function findH1Index(lines: $ReadOnlyArray<DuplicateLine>): number {
   return -1
 }
 
+function wrapHeadingDateTokens(text: string): string {
+  const re = new RegExp(`@${RE_DATE}|@${RE_NP_MONTH_SPEC}|${RE_NP_QUARTER_SPEC}|${RE_NP_WEEK_SPEC}|@${RE_NP_YEAR_SPEC}`, 'g')
+  return text.replace(re, (token) => `[? ${token} ?]`)
+}
+
+function markDatesInHeadings(linesIn: $ReadOnlyArray<DuplicateLine>): Array<DuplicateLine> {
+  const h1Index = findH1Index(linesIn)
+  return linesIn.map((line, i) => {
+    if (line.type !== 'title' || i === h1Index) return line
+    const rawContent = wrapHeadingDateTokens(line.rawContent)
+    if (rawContent === line.rawContent) return line
+    return {
+      ...line,
+      rawContent,
+      content: wrapHeadingDateTokens(line.content),
+    }
+  })
+}
+
+const LINK_JOIN = '・'
+
+function textLine(raw: string): DuplicateLine {
+  return {
+    type: 'text',
+    content: raw,
+    rawContent: raw,
+    indents: 0,
+    headingLevel: 0,
+    blockId: '',
+    lineIndex: -1,
+  }
+}
+
+function isSequenceLinkLine(raw: string, label: string): boolean {
+  return new RegExp(`^\\s*${label}\\s*:`, 'i').test(raw)
+}
+
+function prependNoteLink(raw: string, label: string, title: string): string {
+  const link = `[[${title}]]`
+  const match = raw.match(new RegExp(`^(\\s*)(${label})(\\s*:\\s*)(.*)$`, 'i'))
+  if (!match) return `${label}: ${link}`
+  const rest = match[4].trim()
+  if (rest === link || rest.startsWith(`${link}${LINK_JOIN}`)) return raw
+  const body = rest === '' ? link : `${link}${LINK_JOIN}${rest}`
+  return `${match[1]}${match[2]}: ${body}`
+}
+
+function applySequenceLink(linesIn: $ReadOnlyArray<DuplicateLine>, label: string, title: string): Array<DuplicateLine> {
+  const lines = linesIn.map((line) => ({ ...line }))
+  const existing = lines.findIndex((line) => isSequenceLinkLine(line.rawContent, label))
+  if (existing >= 0) {
+    const raw = prependNoteLink(lines[existing].rawContent, label, title)
+    lines[existing] = { ...lines[existing], rawContent: raw, content: raw }
+    return lines
+  }
+  const h1Index = findH1Index(lines)
+  const insertAt = h1Index >= 0 ? h1Index + 1 : 0
+  lines.splice(insertAt, 0, textLine(`${label}: [[${title}]]`))
+  return lines
+}
+
 function insertDuplicationNote(linesIn: $ReadOnlyArray<DuplicateLine>, mode: CopyMode, sourceTitle: string): Array<DuplicateLine> {
   const lines = linesIn.map((line) => line)
   const h1Index = findH1Index(lines)
@@ -466,6 +530,7 @@ function insertDuplicationNote(linesIn: $ReadOnlyArray<DuplicateLine>, mode: Cop
  * @param {string} newTitle
  * @param {string} sourceTitle title of the note this copy came from, used in the [[note link]]
  * @param {string} notePeriod 'quarter' or 'year': scheduled dates on copied tasks move forward by that much
+ * @param {boolean} linkNotes when true, prepend [[sourceTitle]] onto the copy's Previous: line
  * @returns {DuplicateBuild}
  */
 export function buildDuplicateLines(
@@ -474,14 +539,17 @@ export function buildDuplicateLines(
   newTitle: string,
   sourceTitle: string,
   notePeriod: 'quarter' | 'year',
+  linkNotes: boolean = false,
 ): DuplicateBuild {
   const interval = notePeriod === 'quarter' ? '+1q' : '+1y'
   const selected = selectLines(lines, mode).map((line) => renderLine(line, mode, interval))
   const withoutTriggers = omitTriggers(selected)
   const titled = applyTitles(withoutTriggers, newTitle)
-  const withNote = insertDuplicationNote(titled.lines, mode, sourceTitle)
+  const marked = markDatesInHeadings(titled.lines)
+  const withNote = insertDuplicationNote(marked, mode, sourceTitle)
+  const linked = linkNotes ? applySequenceLink(withNote, 'Previous', sourceTitle) : withNote
   return {
-    rawLines: withNote.map((line) => line.rawContent),
+    rawLines: linked.map((line) => line.rawContent),
     needsFrontmatterTitle: titled.needsFrontmatterTitle,
   }
 }
@@ -520,6 +588,29 @@ function defaultSortLabel(settings: any): string {
 function attributeKey(attrs: { [string]: string }, name: string): string {
   const found = Object.keys(attrs).find((key) => key.toLowerCase() === name)
   return found || ''
+}
+
+function prependSequenceLinkOnNote(note: TNote, label: string, title: string): void {
+  const paras = note.paragraphs || []
+  const existing = paras.find((para) => isSequenceLinkLine(para.rawContent || para.content || '', label))
+  if (existing) {
+    const raw = prependNoteLink(existing.rawContent || existing.content || '', label, title)
+    if (raw === (existing.rawContent || existing.content || '')) return
+    existing.content = raw
+    existing.rawContent = raw
+    note.updateParagraph(existing)
+    return
+  }
+  const hasFm = noteHasFrontMatter(note)
+  const fmEnd = hasFm ? endOfFrontmatterLineIndex(note) : -1
+  let insertAt = hasFm ? fmEnd + 1 : 0
+  for (let i = insertAt; i < paras.length; i++) {
+    const para = paras[i]
+    if (para.type === 'empty' || para.type === 'separator') continue
+    if (para.type === 'title' && para.headingLevel === 1) insertAt = para.lineIndex + 1
+    break
+  }
+  note.insertParagraph(`${label}: [[${title}]]`, insertAt, 'text')
 }
 
 function syncH1(note: TNote, newTitle: string): void {
@@ -617,6 +708,18 @@ export async function smartDuplicateRegularNote(): Promise<void> {
       },
       {
         type: 'bool',
+        key: 'preserveHeadings',
+        title: 'Preserve structure of headings?',
+        default: false,
+      },
+      {
+        type: 'bool',
+        key: 'linkNotes',
+        title: 'Link notes together with Previous: and Next: note links?',
+        default: false,
+      },
+      {
+        type: 'bool',
         key: 'archiveSource',
         title: 'Archive the source note',
         default: false,
@@ -671,7 +774,9 @@ export async function smartDuplicateRegularNote(): Promise<void> {
     }
     const active = paragraphsInActivePart(sourceNote.paragraphs || [], endIndex).map(duplicateLineFromParagraph)
     const mode: CopyMode = values.copyMode === COPY_REOPEN ? 'reopen' : 'open'
-    const built = buildDuplicateLines(active, mode, newTitle, period.datedSourceTitle, period.notePeriod)
+    const linkNotes = values.linkNotes === true
+    const built = buildDuplicateLines(active, mode, newTitle, period.datedSourceTitle, period.notePeriod, linkNotes)
+    if (linkNotes) prependSequenceLinkOnNote(sourceNote, 'Next', newTitle)
     const content = built.rawLines.join('\n')
     const currentFolder = getFolderFromFilename(sourceNote.filename)
     const newFilename = (await DataStore.newNoteWithContent(content, currentFolder)) ?? ''
@@ -687,8 +792,8 @@ export async function smartDuplicateRegularNote(): Promise<void> {
       throw new Error(`Error trying to open new note with filename ${newFilename}`)
     }
 
-    // null keeps the user's "strip all empty lines" setting. true keeps headings, including empty ones.
-    await removeEmptyElements(newFilename, null, true)
+    // null keeps the user's "strip all empty lines" setting. The checkbox keeps headings that have no content.
+    await removeEmptyElements(newFilename, null, values.preserveHeadings === true)
     let dest: TNote = DataStore.noteByFilename(newFilename, 'Notes') ?? opened
 
     migrateProjectMetadataLineInNote(dest)

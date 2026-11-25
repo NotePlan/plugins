@@ -5,24 +5,24 @@ Please see the [Readme for this plugin](https://noteplan.co/plugins/jgclark.File
 ## [1.8.0] - 2026-11-???
 
 ### Added
-
 New **/smart duplicate note** command (alias **/sdn**) designed to help me create new **Areas of responsibility** for the next year, rather than have one ever-growing note. When run there are some options presented before it creates a new note:
-
 - the new note's title (updated to the next period)
 - whether to keep only open items or reopen completed ones
 - how to sort each section (if wanted)
+- whether to preserve the structure of headings (off by default, so an empty heading is removed)
+- whether to link the notes with `Previous:` and `Next:` lines (the new note points back at the source, and the source points on to the new note)
 - whether to archive the source or open the new note in a split to the right of the source.
 
 This is 'smart' because the new note will be different. It:
-
-- It doesn't carry over completed tasks or checklists;
-- It doesn't carry over the previous `Done` and/or `Cancelled` sections;
+- doesn't carry over completed tasks or checklists;
+- doesn't carry over the previous `Done` and/or `Cancelled` sections;
 - strips block IDs;
 - adds a line under the H1 linking back to the source note (the wording depends on whether open items were kept or completed items were reopened);
-- closed tasks are reopened (if wanted); 
+- re-opens closed tasks (if wanted); 
 - scheduled dates on copied tasks move forward by the same quarter or year;
-- runs Tidy Up's "Remove empty elements", keeping the heading structure, so an empty section heading stays. Whether every blank line is removed still follows that plugin's setting;
-- any Project metadata is updated too: `reviewed` is set to today, and existing `start` and `due` fields move to the next period.
+- wraps dates in a section heading under the H1 is wrapped as `[? ... ?]`. The H1 itself is left plain;
+- runs Tidy Up's "Remove empty elements". With "Preserve structure of headings?" off, a heading with no remaining content is removed. With it on, every heading stays. Whether every blank line is removed still follows that plugin's setting;
+- updates any Project metadata too: `reviewed` is set to today, and existing `start` and `due` fields move to the next period.
 
 Note: There is an existing "/duplicate note" command in Note Helpers plugin which doesn't have the smart features.
 
