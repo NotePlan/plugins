@@ -597,7 +597,6 @@ function prependSequenceLinkOnNote(note: TNote, label: string, title: string): v
     const raw = prependNoteLink(existing.rawContent || existing.content || '', label, title)
     if (raw === (existing.rawContent || existing.content || '')) return
     existing.content = raw
-    existing.rawContent = raw
     note.updateParagraph(existing)
     return
   }
