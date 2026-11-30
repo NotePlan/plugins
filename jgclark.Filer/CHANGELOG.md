@@ -26,6 +26,9 @@ This is 'smart' because the new note will be different. It:
 
 Note: There is an existing "/duplicate note" command in Note Helpers plugin which doesn't have the smart features.
 
+### Fixed
+- **/add sync'd copy to note** keeps the cursor on the synced line after the brief highlight.
+
 ## [1.7.0] - 2026-11-12
 
 - New quick move commands for the current and next monthly notes, and the current and next quarterly notes. Aliases: **/qmmo**, **/qmnm**, **/qmq**, **/qmnq**.
