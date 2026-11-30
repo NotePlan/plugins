@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Tidy plugin
 // Jonathan Clark
-// Last updated 2026-11-03 for v1.22.0, @jgclark + @CursorAI
+// Last updated 2026-11-30 for v1.23.0, @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 
 // allow changes in plugin.json to trigger recompilation
@@ -32,6 +32,7 @@ export { cancelIncompleteTasksInFolder, cancelIncompleteTasksInPastYear } from '
 export { cleanUpNoteFilenames } from './cleanFilenames'
 export { listConflicts, openConflictSideBySide, resolveConflictWithCurrentVersion, resolveConflictWithOtherVersion } from './conflicts'
 export { listPotentialDoubles } from './doubledNotes'
+export { combineDuplicateHeading, listDuplicateHeadings, openDuplicateHeading } from './duplicateHeadings'
 export { listDuplicates } from './duplicates'
 export { fixAllTitlePipes, fixTitlePipes, listTitleProblems, useFrontmatterTitle, useH1Title } from './titleProblems'
 export {

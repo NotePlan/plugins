@@ -2,12 +2,13 @@
 //-----------------------------------------------------------------------------
 // Main functions for Tidy plugin
 // Jonathan Clark
-// Last updated 2026-10-16 for v1.21.0, @jgclark
+// Last updated 2026-11-30 for v1.23.0, @jgclark
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
 import pluginJson from '../plugin.json'
 import { listConflicts } from './conflicts'
+import { listDuplicateHeadings } from './duplicateHeadings'
 import { listDuplicates } from './duplicates'
 import { listTitleProblems } from './titleProblems'
 import { listEmbeddedMediaProblems } from './embeddedMedia'
@@ -114,6 +115,14 @@ export async function tidyUpAll(): Promise<void> {
       }
       logDebug('tidyUpAll', `Starting listDuplicates ...`)
       await listDuplicates(param)
+    }
+
+    if (config.runDuplicateHeadingsCommand) {
+      if (!runSilently) {
+        CommandBar.showLoading(true, `Making list of duplicate headings ...`, 0.72)
+      }
+      logDebug('tidyUpAll', `Starting listDuplicateHeadings ...`)
+      await listDuplicateHeadings(param)
     }
 
     if (config.runTitleProblemsCommand) {

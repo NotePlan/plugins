@@ -2,6 +2,10 @@
 
 See Plugin [README](https://noteplan.co/plugins/np.Tidy) for full details on the available commands and use from callbacks and templates.
 
+## [1.23.0] - 2026-11-30 @jgclark
+
+- new **/List duplicate headings** command: creates/updates a note listing notes that repeat a heading inside the same section. (Two identical H2s under the same parent count. Two identical H3s count only when they sit under the same H2. The same heading under two different parents does not count, including when those parents share a name. Blank headings are skipped. Headings after `## Done` or `## Cancelled` are ignored.) For each duplicate pseudo-buttons are given to **Open** or **Combine here.** Master command "/Tidy Up" can run it when "Run '/List duplicate headings' command?" is turned on.
+
 ## [1.22.1] - 2026-11-18 @jgclark
 
 - fix: regression in `/Generate @repeats in recent notes` where Repeat Extensions was not honouring "Delete completed item?" when on.
@@ -18,7 +22,7 @@ See Plugin [README](https://noteplan.co/plugins/np.Tidy) for full details on the
 
 ## [1.21.0] - 2026-10-17 @jgclark
 
-- new **/List title problems** command: creates/updates a note listing notes whose title is ``---`` (often from invalid frontmatter) and notes whose frontmatter `title:` does not match the H1 on the first line of the body. An H1 that contains a template tag (for example `<%- prompt(...) %>`) is not reported. Notes whose title contains `|` are listed separately, with **Open note** and **Fix** buttons, plus a **Fix all** button under the explanation. Fix replaces each `|` with `-`, including when the first H1 is not the first line of the body. **/Tidy Up** can run it when "Run '/List title problems' command?" is turned on. 
+- new **/List title problems** command: creates/updates a note listing notes whose title is `---` (often from invalid frontmatter) and notes whose frontmatter `title:` does not match the H1 on the first line of the body. An H1 that contains a template tag (for example `<%- prompt(...) %>`) is not reported. Notes whose title contains `|` are listed separately, with **Open note** and **Fix** buttons, plus a **Fix all** button under the explanation. Fix replaces each `|` with `-`, including when the first H1 is not the first line of the body. **/Tidy Up** can run it when "Run '/List title problems' command?" is turned on. 
 - change: Longer clean-ups keep the app more responsive on NotePlan 3.21.3+. dev: Heavy scans run on a background thread. Earlier versions keep the previous background behavior.
 - change: '/Remove empty elements' removes a blank line between frontmatter and the H1.
 - fix: '/Clean up note filenames' could not be called, because `cleanUpNoteFilenames` was not exported from the plugin entry point.
@@ -133,8 +137,6 @@ See Plugin [README](https://noteplan.co/plugins/np.Tidy) for full details on the
 - new setting 'Ignore future calendar notes?' for **/Remove section from all notes** command
 - improvements to **/List Doubled Notes** command
 
-
-
 ## [0.14.12] - 2025-10-12 @jgclark (unreleased)
 
 - '/List duplicates' command now has better display of Teamspace notes, and checks against the special Archive and Template folders.
@@ -163,8 +165,6 @@ See Plugin [README](https://noteplan.co/plugins/np.Tidy) for full details on the
 - Stop lots of popups appearing when running **/Generate @repeats in recent notes** command (thanks, @kanera).
 - The **/List stubs** command now understands line links (and so ignores the part of the link after the `^` character) (thanks, @ChrisMetcalf).
 - Improved descriptions of some settings.
-
-
 
 ## [0.14.6] - 2025-02-16 @dwertheimer
 

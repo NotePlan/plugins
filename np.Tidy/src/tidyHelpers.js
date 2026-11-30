@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Helper functions for Tidy plugin
 // Jonathan Clark
-// Last updated 2026-10-16 for v1.21.0, @jgclark
+// Last updated 2026-11-30 for v1.23.0, @jgclark
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -29,6 +29,7 @@ export type TidyConfig = {
   conflictedNoteFilename: string,
   doubledNoteFilename: string,
   duplicateNoteFilename: string,
+  duplicateHeadingsNoteFilename: string,
   titleProblemsNoteFilename: string,
   embeddedMediaProblemsNoteFilename: string,
   missingDailyNotesNoteFilename: string,
@@ -39,6 +40,7 @@ export type TidyConfig = {
   runGenerateRepeatsCommand: boolean,
   savePreviousVersion: boolean,
   runDuplicateFinderCommand: boolean,
+  runDuplicateHeadingsCommand: boolean,
   runTitleProblemsCommand: boolean,
   runEmbeddedMediaProblemsCommand: boolean,
   runFileRootNotesCommand: boolean,
