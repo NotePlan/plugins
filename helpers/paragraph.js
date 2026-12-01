@@ -16,9 +16,9 @@ import {
   RE_SIMPLE_URI_MATCH,
   RE_SIMPLE_URI_MATCH_G,
 } from '@helpers/regex'
+import { collapseRepeatedSpaces, stripBlockIDsFromString, stripDateRefsFromString, stripAllTagssFromString, stripLinksFromString } from '@helpers/stringTransforms'
 import { getLineMainContentPos } from '@helpers/search'
 import { getElementsFromTask } from '@helpers/sorting'
-import { stripBlockIDsFromString, stripDateRefsFromString, stripAllTagssFromString, stripLinksFromString } from '@helpers/stringTransforms'
 import { parseTeamspaceFilename } from '@helpers/teamspace'
 
 //-----------------------------------------------------------------------------
@@ -65,7 +65,7 @@ export function stripAllURIsAndNoteLinks(input: string): string {
 }
 
 /**
- * Remove all @done(YYYY-MM-DD HH:MM[AM|PM]) mentions from a string, and then remove any trailing whitespace, and collapse multiple spaces into one.
+ * Remove all @done(YYYY-MM-DD HH:MM[AM|PM]) mentions from a string, then tidy spacing.
  * @author @jgclark
  *
  * @tests available in jest file
@@ -73,11 +73,11 @@ export function stripAllURIsAndNoteLinks(input: string): string {
  * @returns {string}
  */
 export function stripDoneDateTimeMentions(input: string): string {
-  return input.replace(RE_DONE_MENTION_G, '').replace(/[ \t]+$/g, '').replace(/[ \t]+/g, ' ')
+  return collapseRepeatedSpaces(input.replace(RE_DONE_MENTION_G, ''))
 }
 
 /**
- * Remove every `@done`, `@done(YYYY-MM-DD)`, or `@done(YYYY-MM-DD time)` mention from a line. Also remove any trailing whitespace, and collapse multiple spaces into one.
+ * Remove every `@done`, `@done(YYYY-MM-DD)`, or `@done(YYYY-MM-DD time)` mention from a line, then tidy spacing.
  * Note: Date-only `@done(...)` or bare `@done` is left in place by stripDoneDateTimeMentions().
  * The dated form is matched first so a bare `@done` does not leave the parentheses behind.
  * @param {string} input
@@ -85,7 +85,7 @@ export function stripDoneDateTimeMentions(input: string): string {
  */
 export function stripDoneMentions(input: string): string {
   const re = new RegExp(`\\s*(?:${RE_DONE_DATE_OPT_TIME.source}|@done\\b)`, 'gi')
-  return input.replace(re, '').replace(/[ \t]+$/g, '').replace(/[ \t]+/g, ' ')
+  return collapseRepeatedSpaces(input.replace(re, ''))
 }
 
 /**

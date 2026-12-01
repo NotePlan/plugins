@@ -226,5 +226,22 @@ describe('smartDuplicate', () => {
       expect(built.rawLines[h1 + 1]).toBe('Previous: [[Area 2026]]')
       expect(built.rawLines[h1 + 2].startsWith('Note:')).toBe(true)
     })
+
+    test('keeps tab indentation when reopening a nested task', () => {
+      const built = buildDuplicateLines(
+        [
+          line({ type: 'title', content: 'Old', rawContent: '# Old', headingLevel: 1, lineIndex: 0 }),
+          line({ type: 'open', content: 'Parent', rawContent: '* Parent', lineIndex: 1 }),
+          line({ type: 'done', content: 'Child @done(2026-01-01)', rawContent: '\t* [x] Child @done(2026-01-01)', indents: 1, lineIndex: 2 }),
+          line({ type: 'checklistDone', content: 'Nested', rawContent: '\t\t+ [x] Nested @done', indents: 2, lineIndex: 3 }),
+        ],
+        'reopen',
+        'New',
+        'Old',
+        'year',
+      )
+      expect(built.rawLines).toContain('\t* [ ] Child')
+      expect(built.rawLines).toContain('\t\t+ [ ] Nested')
+    })
   })
 })
