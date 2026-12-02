@@ -25,7 +25,7 @@ import {
 import { JSP, logDebug, logError, logInfo, logWarn } from '@helpers/dev'
 import { getFolderFromFilename } from '@helpers/folders'
 import { displayTitle } from '@helpers/general'
-import { endOfFrontmatterLineIndex, getFrontmatterAttributes, noteHasFrontMatter, removeFrontMatterField, updateFrontMatterVars } from '@helpers/NPFrontMatter'
+import { endOfFrontmatterLineIndex, getFrontmatterAttributes, noteHasFrontMatter, updateFrontMatterVars } from '@helpers/NPFrontMatter'
 import { calcOffsetDateStr } from '@helpers/NPdateTime'
 import { archiveNoteUsingFolder } from '@helpers/NPnote'
 import { findEndOfActivePartOfNote, stripDoneMentions } from '@helpers/paragraph'
@@ -504,6 +504,37 @@ function applySequenceLink(linesIn: $ReadOnlyArray<DuplicateLine>, label: string
   return lines
 }
 
+function isDuplicationNoteLine(raw: string): boolean {
+  return raw.startsWith('Note: _This has been smart duplicated')
+}
+
+/**
+ * Put the duplication note directly under the H1, then any Previous line, then any Next line.
+ * Other lines keep their order.
+ * @param {Array<DuplicateLine>} linesIn
+ * @returns {Array<DuplicateLine>}
+ */
+function orderIntroLines(linesIn: $ReadOnlyArray<DuplicateLine>): Array<DuplicateLine> {
+  const h1Index = findH1Index(linesIn)
+  if (h1Index < 0) return linesIn.map((line) => line)
+  const notes = []
+  const previous = []
+  const next = []
+  const rest = []
+  linesIn.forEach((line, index) => {
+    if (index <= h1Index) {
+      rest.push(line)
+      return
+    }
+    if (isDuplicationNoteLine(line.rawContent)) notes.push(line)
+    else if (isSequenceLinkLine(line.rawContent, 'Previous')) previous.push(line)
+    else if (isSequenceLinkLine(line.rawContent, 'Next')) next.push(line)
+    else rest.push(line)
+  })
+  rest.splice(h1Index + 1, 0, ...notes, ...previous, ...next)
+  return rest
+}
+
 function insertDuplicationNote(linesIn: $ReadOnlyArray<DuplicateLine>, mode: CopyMode, sourceTitle: string): Array<DuplicateLine> {
   const lines = linesIn.map((line) => line)
   const h1Index = findH1Index(lines)
@@ -548,10 +579,77 @@ export function buildDuplicateLines(
   const marked = markDatesInHeadings(titled.lines)
   const withNote = insertDuplicationNote(marked, mode, sourceTitle)
   const linked = linkNotes ? applySequenceLink(withNote, 'Previous', sourceTitle) : withNote
+  const ordered = orderIntroLines(linked)
   return {
-    rawLines: linked.map((line) => line.rawContent),
+    rawLines: ordered.map((line) => line.rawContent),
     needsFrontmatterTitle: titled.needsFrontmatterTitle,
   }
+}
+
+/**
+ * Add the note's quarter or year to an existing frontmatter date.
+ * An empty or unreadable value is left unchanged.
+ * @param {string} value
+ * @param {string} interval `+1q` or `+1y`
+ * @returns {string}
+ */
+function shiftFrontmatterDate(value: string, interval: string): string {
+  const trimmed = value.trim()
+  if (trimmed === '') return ''
+  const next = calcOffsetDateStr(trimmed, interval)
+  if (next === '' || next === '(error)') return trimmed
+  return next
+}
+
+/**
+ * Move copied project dates forward and set reviewed to today.
+ * start and due are rewritten only when those keys are already in the frontmatter,
+ * by adding the same quarter or year used for the new note. A completed field is dropped.
+ * The NotePlan frontmatter cache is often empty on a note that was just created, so this
+ * has to happen in the text before that cache is read.
+ * @param {Array<string>} rawLines
+ * @param {string} interval `+1q` or `+1y`
+ * @param {string} reviewed
+ * @returns {Array<string>}
+ */
+export function applyProjectFrontmatter(rawLines: Array<string>, interval: string, reviewed: string): Array<string> {
+  if (rawLines.length < 2 || rawLines[0].trim() !== '---') return rawLines.slice()
+  let end = -1
+  for (let i = 1; i < rawLines.length; i++) {
+    if (rawLines[i].trim() === '---') {
+      end = i
+      break
+    }
+  }
+  if (end < 0) return rawLines.slice()
+  const out = []
+  let wroteReviewed = false
+  for (let i = 0; i < rawLines.length; i++) {
+    const line = rawLines[i]
+    if (i > 0 && i < end) {
+      const match = line.match(/^(\s*)([A-Za-z0-9_-]+)\s*:(.*)$/)
+      if (match) {
+        const key = match[2].toLowerCase()
+        if (key === 'completed') continue
+        if (key === 'start' || key === 'due') {
+          const shifted = shiftFrontmatterDate(match[3], interval)
+          out.push(shifted === '' ? line : `${match[1]}${match[2]}: ${shifted}`)
+          continue
+        }
+        if (key === 'reviewed') {
+          out.push(`${match[1]}${match[2]}: ${reviewed}`)
+          wroteReviewed = true
+          continue
+        }
+      }
+    }
+    out.push(line)
+  }
+  if (!wroteReviewed) {
+    const close = out.findIndex((line, index) => index > 0 && line.trim() === '---')
+    if (close > 0) out.splice(close, 0, `reviewed: ${reviewed}`)
+  }
+  return out
 }
 
 function duplicateLineFromParagraph(p: TParagraph): DuplicateLine {
@@ -776,7 +874,9 @@ export async function smartDuplicateRegularNote(): Promise<void> {
     const linkNotes = values.linkNotes === true
     const built = buildDuplicateLines(active, mode, newTitle, period.datedSourceTitle, period.notePeriod, linkNotes)
     if (linkNotes) prependSequenceLinkOnNote(sourceNote, 'Next', newTitle)
-    const content = built.rawLines.join('\n')
+    const reviewed = moment().format('YYYY-MM-DD')
+    const dateInterval = period.notePeriod === 'quarter' ? '+1q' : '+1y'
+    const content = applyProjectFrontmatter(built.rawLines, dateInterval, reviewed).join('\n')
     const currentFolder = getFolderFromFilename(sourceNote.filename)
     const newFilename = (await DataStore.newNoteWithContent(content, currentFolder)) ?? ''
     if (newFilename === '') {
@@ -796,18 +896,6 @@ export async function smartDuplicateRegularNote(): Promise<void> {
     let dest: TNote = DataStore.noteByFilename(newFilename, 'Notes') ?? opened
 
     migrateProjectMetadataLineInNote(dest)
-    dest = DataStore.noteByFilename(newFilename, 'Notes') ?? dest
-    const destAttrs = getFrontmatterAttributes(dest)
-    const patch: { [string]: string } = {
-      title: newTitle,
-      reviewed: moment().format('YYYY-MM-DD'),
-    }
-    if (attributeKey(destAttrs, 'start') !== '') patch.start = period.nextPeriodStartDateStr
-    if (attributeKey(destAttrs, 'due') !== '') patch.due = period.nextPeriodEndDateStr
-    updateFrontMatterVars(dest, patch, false)
-    if (attributeKey(destAttrs, 'completed') !== '') {
-      removeFrontMatterField(dest, 'completed', '', false)
-    }
     dest = DataStore.noteByFilename(newFilename, 'Notes') ?? dest
     syncH1(dest, newTitle)
 
