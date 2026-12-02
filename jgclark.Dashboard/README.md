@@ -338,6 +338,8 @@ _The settings in the 'Moving/Scheduling Items' section are covered above_.
 - Show folder name in note link? Whether to include the folder name when showing a note link
 - Show scheduled date for tasks? Whether to display scheduled >dates for tasks in dashboard view.
 - Show parent markers on items? If set adds an ellipsis icon on items that have "children" (indented sub-items), whether they are also shown or not.
+- Indented sub-tasks are indented in the Dashboard only when their parent task is shown just above them in that section. If the parent is not in the list (filtered out, completed, in another section, or past the section limit), the sub-task is shown at the left with a small marker. A deeper sub-task stays indented under its own parent when that parent row is shown. For example:
+<img width="350px" src="parent+child-markers@2x.png" alt="Examples of Parent and Child markers"/>
 
 ### Tag/Mention settings
 - #tag/@mention(s) to show: If this is set as a #hashtag or @mention, then all open tasks that contain it are shown in a separate section. This is a good way to show all `#next` actions, for example. Further, this can be used to turn this into a 'deferred' section, by setting the tag to show here the same tag that is also set to be ignored in the calendar sections above. May also be more than one, separated by a comma. NOTE: These tasks will only show up in their separate section, unless you have the 'Hide Duplicates' option turned OFF.

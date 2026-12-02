@@ -7,6 +7,7 @@
 
 import React from 'react'
 import type { TSectionItem, TSection } from '../../types.js'
+import { childDisplayForList } from './childDisplay.js'
 import ItemRow from './ItemRow.jsx'
 import { logDebug, logInfo } from '@helpers/dev'
 
@@ -32,10 +33,17 @@ function itemRowKey(item: TSectionItem): string {
 }
 
 function ItemGrid({ items, thisSection, onToggleShowAll }: Props): React.Node {
+  const childDisplays = childDisplayForList(items)
   const visibleItems = items.length
-    ? items.map((item) => (
+    ? items.map((item, index) => (
         // Using a complex key to ensure React updates components when item content changes (not just when ID changes)
-        <ItemRow key={itemRowKey(item)} item={item} thisSection={thisSection} onToggleShowAll={onToggleShowAll} />
+        <ItemRow
+          key={itemRowKey(item)}
+          item={item}
+          thisSection={thisSection}
+          onToggleShowAll={onToggleShowAll}
+          childDisplay={childDisplays[index]}
+        />
       ))
     : []
 

@@ -60,7 +60,7 @@ import { getFrontmatterAttributes } from '@helpers/NPFrontMatter'
 import { getNoteFromFilename, getReferencedParagraphs } from '@helpers/NPnote'
 import { usersVersionHas } from '@helpers/NPVersions'
 import { getIndentLevelFromRawContent } from '@helpers/paragraph'
-import { isAChildPara } from '@helpers/parentsAndChildren'
+import { getParentTaskPara } from '@helpers/parentsAndChildren'
 import { caseInsensitiveStartsWith, caseInsensitiveSubstringArrayIncludes } from '@helpers/search'
 import { getNumericPriorityFromPara } from '@helpers/sorting'
 import { eliminateDuplicateParagraphs } from '@helpers/syncedCopies'
@@ -1171,7 +1171,8 @@ export function makeDashboardParas(origParas: Array<TParagraph>, checkForPriorit
         // Note: seems to be a quick operation (1ms), but leaving a timer for now to indicate if >10ms
         const anyChildren = getChildrenFromPara(p)
         const hasChild = anyChildren.length > 0
-        const isAChild = isAChildPara(p, note)
+        const parentTask = getParentTaskPara(p, note)
+        const isAChild = parentTask != null
 
         // Note: debugging why sometimes hasChild is wrong
         // TODO(later): remove this debugging
@@ -1234,6 +1235,10 @@ export function makeDashboardParas(origParas: Array<TParagraph>, checkForPriorit
           icon: noteIcon,
           iconColor: noteIconColor,
           ...(linkedNoteIcons ? { linkedNoteIcons } : {}),
+        }
+        if (parentTask) {
+          outputPara.parentLineIndex = parentTask.lineIndex
+          outputPara.parentFilename = parentTask.filename || p.filename || note.filename || ''
         }
         // if (p.content.includes('TEST')) {
         //   logInfo('makeDashboardParas', `👉👉👉 ${JSP(outputPara)}`)
@@ -1810,55 +1815,35 @@ export function createSectionItemObject(
  */
 export function createSectionItemsFromParas(sortedOrCombinedParas: Array<TParagraphForDashboard>, sectionCode: string): Array<TSectionItem> {
   let itemCounter = 0
-  let lastIndent0ParentID = ''
-  let lastIndent1ParentID = ''
-  let lastIndent2ParentID = ''
-  let lastIndent3ParentID = ''
   const items: Array<TSectionItem> = []
-  
+
   for (const socp of sortedOrCombinedParas) {
     const thisID = `${sectionCode}-${itemCounter}`
     // For title paragraphs with timeblocks, set itemType to 'timeblock' for consistent display
     const itemType = ['title', 'list'].includes(socp.type) ? 'timeblock' : undefined
     const thisSectionItemObject = createSectionItemObject(thisID, sectionCode, socp, itemType)
-    
-    // Now add parentID where relevant
-    if (socp.isAChild) {
-      const parentParaID =
-        socp.indents === 1
-          ? lastIndent0ParentID
-          : socp.indents === 2
-          ? lastIndent1ParentID
-            : socp.indents === 3
-          ? lastIndent2ParentID
-              : socp.indents === 4
-          ? lastIndent3ParentID
-          : '' // getting silly by this point, so stop
-      thisSectionItemObject.parentID = parentParaID
-      // logDebug(``, `- found parentID ${parentParaID} for ID ${thisID}`)
-    }
-    if (socp.hasChild) {
-      switch (socp.indents) {
-        case 0: {
-          lastIndent0ParentID = thisID
-          break
-        }
-        case 1: {
-          lastIndent1ParentID = thisID
-          break
-        }
-        case 2: {
-          lastIndent2ParentID = thisID
-          break
-        }
-        case 3: {
-          lastIndent3ParentID = thisID
-          break
-        }
-      }
-    }
     items.push(thisSectionItemObject)
     itemCounter++
+  }
+
+  // Link each child to its real parent paragraph when that paragraph is also in this section.
+  // A child whose parent was filtered out of the section keeps isAChild and gets no parentID,
+  // so the display can show it flush with the orphan marker instead of under the previous task.
+  const idByNoteLine: Map<string, string> = new Map()
+  for (const item of items) {
+    const filename = item.para?.filename ?? ''
+    const lineIndex = item.para?.lineIndex
+    if (filename !== '' && typeof lineIndex === 'number') {
+      idByNoteLine.set(`${filename}|${String(lineIndex)}`, item.ID)
+    }
+  }
+  for (const item of items) {
+    const para = item.para
+    if (!para?.isAChild || typeof para.parentLineIndex !== 'number') continue
+    const parentFilename = para.parentFilename || para.filename || ''
+    const parentID = idByNoteLine.get(`${parentFilename}|${String(para.parentLineIndex)}`)
+    if (parentID && parentID !== item.ID) item.parentID = parentID
+    else item.parentMissingFromSection = true
   }
   return items
 }
@@ -1948,6 +1933,8 @@ export const TASK_LINE_UPDATE_FIELD_PATHS: Array<string> = [
   'para.endTime',
   'para.hasChild',
   'para.isAChild',
+  'para.parentLineIndex',
+  'para.parentFilename',
   'para.linkedNoteIcons',
 ]
 

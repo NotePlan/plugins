@@ -77,6 +77,43 @@ describe('useSectionSortAndFilter', () => {
 
       expect(reorderedData).toEqual(expectedOrderedResult)
     })
+
+    test('keeps a child after its parent, including when the child sorted first', () => {
+      const data = [
+        { ID: 'child', parentID: 'parent' },
+        { ID: 'parent', parentID: '' },
+        { ID: 'other', parentID: '' },
+      ]
+      expect(sh.reorderChildrenAfterParents(data).map((item) => item.ID)).toEqual(['parent', 'child', 'other'])
+    })
+
+    test('keeps a child whose parent is not in the list, in sort order', () => {
+      const data = [
+        { ID: 'other', parentID: '' },
+        { ID: 'child', parentID: 'missing' },
+        { ID: 'top', parentID: '' },
+      ]
+      expect(sh.reorderChildrenAfterParents(data).map((item) => item.ID)).toEqual(['other', 'child', 'top'])
+    })
+
+    test('nests a grandchild under its parent when the grandparent is absent', () => {
+      const data = [
+        { ID: 'other', parentID: '' },
+        { ID: 'mid', parentID: 'gone' },
+        { ID: 'grand', parentID: 'mid' },
+      ]
+      expect(sh.reorderChildrenAfterParents(data).map((item) => item.ID)).toEqual(['other', 'mid', 'grand'])
+    })
+
+    test('a section cap can show an orphan child without dropping it', () => {
+      const data = [
+        { ID: 'child', parentID: 'missing' },
+        { ID: 'a', parentID: '' },
+        { ID: 'b', parentID: '' },
+      ]
+      const ordered = sh.reorderChildrenAfterParents(data)
+      expect(ordered.slice(0, 1).map((item) => item.ID)).toEqual(['child'])
+    })
   })
 
   describe('getMaxPriorityInItems', () => {

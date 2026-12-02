@@ -14,6 +14,7 @@ import { getNPWeekStr, replaceArrowDatesInString } from '@helpers/dateTime'
 import { getGlobalSharedData, sendToHTMLWindow } from '@helpers/HTMLView'
 import { calcOffsetDateStr } from '@helpers/NPdateTime'
 import { moveItemBetweenCalendarNotes } from '@helpers/NPMoveItems'
+import { lookupDashboardParent, orderBatchKeepingFamilies } from './moveBatchOrder'
 import { getParagraphFromStaticObject } from '@helpers/NPParagraph'
 import { showMessageYesNo } from '@helpers/userInput'
 
@@ -85,12 +86,12 @@ export async function scheduleAllThisWeekNextWeek(data: MessageDataObject, moveO
 
     const initialTotalToMove = calendarNoteParasToMove.length + refParasToMove.length
 
-    // Remove child items from the lists
-    const calendarNoteParasWithoutChildren = calendarNoteParasToMove.filter((dp) => !dp.isAChild)
-    const sortedRefParasWithoutChildren = refParasToMove.filter((dp) => !dp.isAChild)
+    // Keep each parent with its children. Note order puts the parent first, and the parent carries the block.
+    const calendarNoteParasWithoutChildren = orderBatchKeepingFamilies(calendarNoteParasToMove, lookupDashboardParent)
+    const sortedRefParasWithoutChildren = orderBatchKeepingFamilies(refParasToMove, lookupDashboardParent)
     const totalToMove = calendarNoteParasWithoutChildren.length + sortedRefParasWithoutChildren.length
     if (totalToMove !== initialTotalToMove) {
-      logDebug('scheduleAllThisWeekNextWeek', `- Excluding children reduced total to move from ${initialTotalToMove} to ${totalToMove}`)
+      logDebug('scheduleAllThisWeekNextWeek', `- Grouping children with parents changed the move count from ${initialTotalToMove} to ${totalToMove}`)
     }
 
     // If there are lots, then double check whether to proceed.
@@ -256,12 +257,12 @@ export async function scheduleAllLastWeekThisWeek(data: MessageDataObject, moveO
 
     const initialTotalToMove = calendarNoteParasToMove.length + refParasToMove.length
 
-    // Remove child items from the lists
-    const calendarNoteParasWithoutChildren = calendarNoteParasToMove.filter((dp) => !dp.isAChild)
-    const sortedRefParasWithoutChildren = refParasToMove.filter((dp) => !dp.isAChild)
+    // Keep each parent with its children. Note order puts the parent first, and the parent carries the block.
+    const calendarNoteParasWithoutChildren = orderBatchKeepingFamilies(calendarNoteParasToMove, lookupDashboardParent)
+    const sortedRefParasWithoutChildren = orderBatchKeepingFamilies(refParasToMove, lookupDashboardParent)
     const totalToMove = calendarNoteParasWithoutChildren.length + sortedRefParasWithoutChildren.length
     if (totalToMove !== initialTotalToMove) {
-      logDebug('scheduleAllLastWeekThisWeek', `- Excluding children reduced total to move from ${initialTotalToMove} to ${totalToMove}`)
+      logDebug('scheduleAllLastWeekThisWeek', `- Grouping children with parents changed the move count from ${initialTotalToMove} to ${totalToMove}`)
     }
 
     // If there are lots, then double check whether to proceed.

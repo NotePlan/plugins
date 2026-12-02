@@ -248,7 +248,8 @@ export type TSectionItem = {
   message?: string, // for items that don't have a para or project or reminder
   updated?: boolean, // used to keep deletes from confusing the dialog which is waiting for updates to the same line
   // updated will be set by the copyUpdatedSectionItemData function when content is modified
-  parentID?: string, // if this is a sub-task, this holds the ID of the parent task if that is also an open item (required for displaying children properly with their parents in useSelectionSortAndFilter)
+  parentID?: string, // dashboard ID of the immediate parent task when that task is also in this section's items. Display indent uses this only if that ID is in the rows actually shown.
+  parentMissingFromSection?: boolean, // child whose real parent was not among this section's items. Priority/cap filtering uses parentID instead, when the parent was removed later.
   settingsDialogAnchor?: string, // scroll to this element when the gear icon is clicked
   teamspaceTitle?: string, // if this is from a Teamspace note. TODO: should this move to the TParagraphForDashboard type?
 }
@@ -285,6 +286,8 @@ export type TParagraphForDashboard = {
   endTime?: string,
   hasChild?: boolean, // whether it has child item(s)
   isAChild?: boolean, // whether it is a child item
+  parentLineIndex?: number, // lineIndex of the immediate parent task in the same note, when isAChild
+  parentFilename?: string, // filename of that parent task (same note)
   changedDate?: Date, // required for sorting items in display
   dueDate?: string, // ISO string of due date, or 'none', required for sorting items in display
   /** Icons for notes linked mid-content via [[title]] / [alias]([[title]]); keyed by title without #heading. */

@@ -3,7 +3,13 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
-## [2.6.0] 2026-11-???
+## [2.6.1] 2026-12-02
+Improvements to handling of **indented sub-tasks**:
+- are indented now only when their parent row is shown directly above them. If that parent is not in the section, the sub-task stays at the left with a new 'child' marker.
+- Interactive Processing and "Move/Schedule All ->" actions ensure a parent is kept with all its children, in note order.
+- better "3-dots" marker, indicating a parent/child.
+
+## [2.6.0] 2026-11-07
 ### New: Due dates
 - Tasks can carry a **due date / deadline** as `!>YYYY-MM-DD` or `!YYYY-MM-DD` (and week forms `!>YYYY-Wnn` / `!YYYY-Wnn`), as well as or instead of a scheduled date (`>YYYY-MM-DD` / `>YYYY-Wnn`), which acts as a **start date** when both are present.
 - Open tasks appear in Today (or This Week) from start through due. While the due date is still ahead they stay out of Overdue; after that they are overdue.

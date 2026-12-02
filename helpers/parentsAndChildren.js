@@ -149,65 +149,43 @@ export function getIndentedNonTaskLinesUnderPara(para: TParagraph, paragraphs: A
 }
 
 /**
- * Return whether this paragraph is a 'child' of a given 'parent' para.
- * The NP documentation says:
- *  "Only tasks can have children, but any paragraph indented 
- *   underneath a task can be a child of the task.
- *   This includes bullets, tasks, quotes, text.
- *   Children are counted until a blank line, HR, title, or another item
- *   at the same level as the parent task. So for items to be counted as
- *   children, they need to be contiguous vertically."
- * WARNING: This is quite a slow operation. (V1 up to 200ms for notes with quite a lot of nesting; V2 up to 150ms; V3 up to 45ms.)
- * Note: Forked from blocks.js
- * @tests in jest file
- * @author @jgclark
- * @param {TParagraph} thisPara - the 'parent' paragraph
- * @param {TNote} thisNote - the note
- * @returns {Array<TParagraph>} - array of child paragraphs
+ * The nearest task above this paragraph that NotePlan would treat as its parent.
+ * Same walk as the old isAChildPara check: stop at a title, blank line, or separator,
+ * and accept the first task/checklist of any open/done/cancelled type with a smaller indent.
+ * @param {TParagraph} thisPara
+ * @param {TNote} thisNote
+ * @returns {?TParagraph}
  */
-export function isAChildPara(thisPara: TParagraph, thisNote: TNote): boolean {
+export function getParentTaskPara(thisPara: TParagraph, thisNote: TNote): ?TParagraph {
   try {
-    const timer = new Date()
     const thisLineIndex = thisPara.lineIndex
     const allParas = thisNote.paragraphs ?? []
-    // logDebug('isAChildPara', `thisLineIndex: ${String(thisLineIndex)}, allParas: ${String(allParas.length)}`)
     if (allParas.length === 0) {
-      logWarn('isAChildPara', `-> no note paras found for '${thisNote.filename}'. Ignore this if running in demo mode.`)
-      return false
+      logWarn('getParentTaskPara', `-> no note paras found for '${thisNote.filename}'. Ignore this if running in demo mode.`)
+      return null
     }
 
-    // V2 Method (noticeably faster than original version)
-    // Note: not fully tested, as test data isn't set up for .children().
-    // Walk backwards from here to the start of the note to find the parent paras and compare
-    // for (let i = thisLineIndex - 1; i >= 0; i--) {
-    //   const para = allParas[i]
-    //   if (para.children().some(child => child.lineIndex === thisLineIndex)) {
-    //     logTimer('isAChildPara', timer, `- TRUE for ${thisPara.content}`)
-    //     return true
-    //   }
-    // }
-
-    // V3 Method
-    // Walk backwards from here to the start of the note to find the parent paras and compare, but use my own indents-based method instead of children()
+    // Walk backwards from here to the start of the note. Indents, not children(),
+    // because children() is too slow when this runs for every open task.
     for (let i = thisLineIndex - 1; i >= 0; i--) {
       const para = allParas[i]
-      // logDebug('isAChildPara', `${i}: para.indents: ${para.indents}, thisPara.indents: ${thisPara.indents}, para.type: ${para.type}`)
       if (['title', 'empty', 'separator'].includes(para.type)) {
-        // logTimer('isAChildPara', timer, `- FALSE for ${thisPara.rawContent}`)
-        return false
+        return null
       }
       if (para.indents < thisPara.indents && ['open', 'scheduled', 'checklist', 'checklistScheduled', 'done', 'doneChecklist', 'cancelled', 'cancelledChecklist'].includes(para.type)) {
-        // logTimer('isAChildPara', timer, `- TRUE for ${thisPara.rawContent}`)
-        return true
+        return para
       }
     }
-    // logTimer('isAChildPara', timer, `- FALSE for ${thisPara.rawContent}`)
-    return false
+    return null
   } catch (error) {
-    logError('blocks/isAChildPara', `isAChildPara(): ${error.message}`)
+    logError('blocks/getParentTaskPara', `getParentTaskPara(): ${error.message}`)
     clo(thisPara, "ERROR para:")
-    return false
+    return null
   }
+}
+
+export function isAChildPara(thisPara: TParagraph, thisNote: TNote): boolean {
+  return getParentTaskPara(thisPara, thisNote) != null
 }
 
 /**

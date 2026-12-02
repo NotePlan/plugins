@@ -1309,7 +1309,7 @@ describe(`${PLUGIN_NAME}`, () => {
         const sourceNote = new Note({ filename: 'Taxes.md', title: 'Taxes', type: 'Notes' })
         jest.spyOn(NPnote, 'getNoteFromFilename').mockReturnValue(sourceNote)
         jest.spyOn(NPFrontMatter, 'getFrontmatterAttributes').mockReturnValue({ 'note-priority-delta': '2' })
-        jest.spyOn(parentsAndChildren, 'isAChildPara').mockReturnValue(false)
+        jest.spyOn(parentsAndChildren, 'getParentTaskPara').mockReturnValue(null)
         const para = new Paragraph({ type: 'open', content: 'Pay HMRC', filename: 'Taxes.md' })
         para.note = undefined
         para.children = () => []
