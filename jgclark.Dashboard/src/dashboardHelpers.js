@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions
-// Last updated 2026-10-28 for v2.6.0.b1 by @jgclark + @CursorAI
+// Last updated 2026-12-02 for v2.6.1 by @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 
 // import pluginJson from '../plugin.json'
@@ -46,7 +46,7 @@ import {
   RE_ISO_DATE,
   RE_YYYYMMDD_DATE,
 } from '@helpers/dateTime'
-import { thisWeekIsInStartDueWeekSpan, todayIsBetweenStartAndDueDate } from '@helpers/dueStartDates'
+import { hasDueDate, thisWeekIsInStartDueWeekSpan, todayIsBetweenStartAndDueDate } from '@helpers/dueStartDates'
 import { DEFAULT_NOTE_FILE_EXTENSION } from '@helpers/NPFileExtensions'
 import { findNoteLinksForDisplay } from '@helpers/HTMLView'
 import { clo, clof, clvt, JSP, logDebug, logError, logInfo, logTimer, logWarn } from '@helpers/dev'
@@ -543,16 +543,16 @@ export function filterBySchedulingRules(
   const isThisWeekNote = isWeeklyDateStr(theNoteDateHyphenated) && currentWeekKeys.has(theNoteDateHyphenated)
 
   // Keep only items not scheduled (other than >today or whatever calendar note we're on).
-  // A start-to-!>due window that includes today stays, even though the line is not scheduled to today.
-  // A start-week-to-!>due-week span that includes this week stays in this week's note.
+  // A start-to-due window (`!` or `!>`) that includes today stays, even though the line is not scheduled to today.
+  // A start-week-to-due-week span that includes this week stays in this week's note.
   const inTodayWindow = (content: string): boolean => isToday && todayIsBetweenStartAndDueDate(content)
   const inWeekSpan = (content: string): boolean => isThisWeekNote && thisWeekIsInStartDueWeekSpan(content)
   for (const p of paras) {
-    if ((p.content || '').includes('!>')) {
+    if (hasDueDate(p.content || '')) {
       const keepForSchedule = isOpenNotScheduled(p) || p.content.includes(thisNoteDateSched) || (isToday && p.content.includes('>today')) || inTodayWindow(p.content) || inWeekSpan(p.content)
       const dropForFuture = includesScheduledFutureDate(p.content, latestDate) && !inTodayWindow(p.content) && !inWeekSpan(p.content)
       const logName = isThisWeekNote ? 'getThisWeekSectionData' : 'getTodaySectionData'
-      logDebug(logName, `- !> line isToday=${String(isToday)} isThisWeek=${String(isThisWeekNote)} keep=${String(keepForSchedule && !dropForFuture)} {${p.content}} note ${NPCalendarFilenameStr}`)
+      logDebug(logName, `- due line isToday=${String(isToday)} isThisWeek=${String(isThisWeekNote)} keep=${String(keepForSchedule && !dropForFuture)} {${p.content}} note ${NPCalendarFilenameStr}`)
     }
   }
   let filteredParas = paras.filter((p) => isOpenNotScheduled(p) || p.content.includes(thisNoteDateSched) || (isToday && p.content.includes('>today')) || inTodayWindow(p.content) || inWeekSpan(p.content))

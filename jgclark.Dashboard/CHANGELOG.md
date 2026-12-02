@@ -4,6 +4,8 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
 ## [2.6.1] 2026-12-02
+- Fix: A due date written `!YYYY-MM-DD` or `!YYYY-Wnn` in a calendar note now follows the same rules as `!>`. Today (or This Week) includes the open task from its start date through the due date. With no start date, it is included on the due day (or during the due week). While that due date is still ahead it stays out of Overdue, and after that it is overdue. A plain `!` in a regular note is not searched. (This is because there's no cache for the plugin to use to find !dates, and it would take too long to check all the regular notes.)
+
 Improvements to handling of **indented sub-tasks**:
 - are indented now only when their parent row is shown directly above them. If that parent is not in the section, the sub-task stays at the left with a new 'child' marker.
 - Interactive Processing and "Move/Schedule All ->" actions ensure a parent is kept with all its children, in note order.

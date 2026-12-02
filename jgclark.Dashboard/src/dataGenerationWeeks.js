@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin main function to generate data
-// Last updated 2026-10-23 for v2.6.0.b1 by @jgclark + @CursorAI
+// Last updated 2026-12-02 for v2.6.1 by @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -20,7 +20,7 @@ import {
 } from './dashboardHelpers'
 import { openWeekParas, refWeekParas } from './demoData'
 import { getNPWeekStr, MOMENT_FORMAT_NP_WEEK } from '@helpers/dateTime'
-import { explainThisWeekSpan, thisWeekIsInStartDueWeekSpan } from '@helpers/dueStartDates'
+import { explainThisWeekSpan, hasDueDate, showInThisWeekForDueDate, thisWeekIsInStartDueWeekSpan } from '@helpers/dueStartDates'
 import { clo, JSP, logDebug, logError, logInfo, logTimer, logWarn, timer } from '@helpers/dev'
 import { getHeadingsFromNote } from '@helpers/NPnote'
 
@@ -34,6 +34,7 @@ import { getHeadingsFromNote } from '@helpers/NPnote'
  * @param {boolean} useEditorWherePossible?
  * @param {?$ReadOnlyArray<TParagraph>} prefetchedWeekMarkers? - lines already found by the shared `!>` search this refresh; null means search here
  * @param {string} prefetchedWeekMarkerTiming - duration of that shared search, shown on the section when timings are on
+ * @param {?$ReadOnlyArray<TParagraph>} prefetchedCalendarDueParas? - calendar lines from the shared `!` search; null means search here
  * @returns {Promise<Array<TSection>>} data
  */
 export async function getThisWeekSectionData(
@@ -42,6 +43,7 @@ export async function getThisWeekSectionData(
   useEditorWherePossible: boolean,
   prefetchedWeekMarkers: ?$ReadOnlyArray<TParagraph> = null,
   prefetchedWeekMarkerTiming: string = '',
+  prefetchedCalendarDueParas: ?$ReadOnlyArray<TParagraph> = null,
 ): Promise<Array<TSection>> {
   try {
     const thisSectionCode = 'W'
@@ -92,7 +94,7 @@ export async function getThisWeekSectionData(
     // A !> week due still ahead is not overdue, and a start week that is not this week is not a >This Week reference.
     if (!useDemoData) {
       try {
-        const windowResult = await loadWeekSpanParas(config, sortedOrCombinedParas.concat(sortedRefParas), prefetchedWeekMarkers, prefetchedWeekMarkerTiming)
+        const windowResult = await loadWeekSpanParas(config, sortedOrCombinedParas.concat(sortedRefParas), prefetchedWeekMarkers, prefetchedWeekMarkerTiming, prefetchedCalendarDueParas)
         weekWindowTiming = windowResult.timing
         const spanDashboardParas = makeDashboardParas(windowResult.windowParas)
         if (config.separateSectionForReferencedNotes) {
@@ -232,6 +234,19 @@ export async function searchBangGtParagraphs(): Promise<Array<TParagraph>> {
 }
 
 /**
+ * Calendar lines that contain `!`. Today, This Week, and Overdue share one search per refresh.
+ * A plain `!` also matches priority markers, so lines with no due date are dropped here.
+ * Dated references stay off, so a project-note task that is only linked onto a day is not included.
+ * @returns {Promise<Array<TParagraph>>}
+ */
+export async function searchCalendarDueParagraphs(): Promise<Array<TParagraph>> {
+  const calendarHits: $ReadOnlyArray<TParagraph> = await DataStore.searchCalendarNotes('!', false)
+  const withDue = calendarHits.filter((p) => hasDueDate(p.content || ''))
+  logDebug('getThisWeekSectionData', `- calendar ! search returned ${String(calendarHits.length)} line(s), ${String(withDue.length)} with a due date`)
+  return withDue
+}
+
+/**
  * Short single-line preview for the week-span debug log.
  * @param {string} content
  * @returns {string}
@@ -242,11 +257,13 @@ function weekSpanPreview(content: string): string {
 }
 
 /**
- * Open tasks whose start week is on or before this week and whose `!>YYYY-Wnn` due week is still this week or ahead.
+ * Open tasks whose start week is on or before this week and whose week due (`!YYYY-Wnn` or `!>YYYY-Wnn`) is still this week or ahead.
+ * A plain `!` is taken from calendar notes only. `!>` still comes from the shared note search.
  * @param {TDashboardSettings} config
  * @param {Array<TParagraphForDashboard>} alreadyShown - This Week and >This Week rows already collected
  * @param {?$ReadOnlyArray<TParagraph>} prefetchedWeekMarkers
  * @param {string} prefetchedWeekMarkerTiming
+ * @param {?$ReadOnlyArray<TParagraph>} prefetchedCalendarDueParas
  * @returns {Promise<{ windowParas: Array<TParagraph>, timing: string }>}
  */
 async function loadWeekSpanParas(
@@ -254,9 +271,12 @@ async function loadWeekSpanParas(
   alreadyShown: Array<TParagraphForDashboard>,
   prefetchedWeekMarkers: ?$ReadOnlyArray<TParagraph>,
   prefetchedWeekMarkerTiming: string,
+  prefetchedCalendarDueParas: ?$ReadOnlyArray<TParagraph>,
 ): Promise<{ windowParas: Array<TParagraph>, timing: string }> {
   const windowStart = new Date()
-  const hits: $ReadOnlyArray<TParagraph> = prefetchedWeekMarkers != null ? prefetchedWeekMarkers : await searchBangGtParagraphs()
+  const bangHits: $ReadOnlyArray<TParagraph> = prefetchedWeekMarkers != null ? prefetchedWeekMarkers : await searchBangGtParagraphs()
+  const calendarHits: $ReadOnlyArray<TParagraph> = prefetchedCalendarDueParas != null ? prefetchedCalendarDueParas : await searchCalendarDueParagraphs()
+  const hits: $ReadOnlyArray<TParagraph> = bangHits.concat(calendarHits)
   const filtered = filterDueMarkerSearchHits(hits, config, 'getThisWeekSectionData')
   const shownContent = new Set(alreadyShown.map((p) => p.content))
   const windowParas: Array<TParagraph> = []
@@ -264,9 +284,10 @@ async function loadWeekSpanParas(
     const content = p.content || ''
     const shown = weekSpanPreview(content)
     const where = p.filename ?? ''
-    const inSpan = thisWeekIsInStartDueWeekSpan(content)
+    const inSpan = showInThisWeekForDueDate(content)
     const already = shownContent.has(content)
-    const reason = already ? `already shown in This Week; ${explainThisWeekSpan(content)}` : explainThisWeekSpan(content)
+    const spanReason = inSpan && !thisWeekIsInStartDueWeekSpan(content) ? `due this week with no start week; ${explainThisWeekSpan(content)}` : explainThisWeekSpan(content)
+    const reason = already ? `already shown in This Week; ${spanReason}` : spanReason
     const include = inSpan && !already
     if (include) windowParas.push(p)
     logDebug('getThisWeekSectionData', `- ${include ? 'include' : 'skip'} week span (${reason}) {${shown}} in ${where}`)

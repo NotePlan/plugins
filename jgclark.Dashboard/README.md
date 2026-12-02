@@ -75,7 +75,7 @@ You can make many more changes by clicking on the **pencil** icon after each tas
 - `↑ Priority` increases the priority of the current item (i.e. the start of the underlying item goes from none -> `!` -> `!!` -> `!!!` -> `>>`)
 - `↓ Priority` decreases the priority of the current item (i.e. the start of the underlying item goes from none -> `!` -> `!!` -> `!!!` -> `>>`)
 - `Change type` switches an item between task, completed task, list, checklist, completed checklist, and plain text
-- `<- Complete` completes an overdue task, but marks it `@done(...)` on the _original_ (earlier) due date, not today.
+- `<- Complete` completes an overdue task, but marks it `@done(...)` on the _original_ (earlier) task date, not today.
 - `Unsched` unschedules a task (i.e. removes any `>date`).
 - `+New Task` lets you add a completely new task in any note under any heading without having to leave the Dashboard, or even the Interactive Processing flow. (This is the same as running the '/quick add task under heading' command from the Quick Capture plugin.)
 
@@ -122,6 +122,16 @@ The 'Move not (re)schedule?' setting controls whether it will move or (re)schedu
 On macOS, if there are more than 20 items to move, then it will first check whether you want to proceed.
 
 Note: _Please be careful_: NotePlan doesn't provide a proper Undo/Redo mechanism for plugins, so these Move operations can't easily be undone. If you do need to do so, then you'll need to use the 'Versions' feature on all the notes the tasks were moved from and to. You probably want to be using NotePlan's 'Create a full copy Backup' feature, or a system-wide Backup tool, such as Apple's own TimeMachine.
+
+## Due dates and start dates
+Dashboard extends the NotePlan syntax for tasks, to optionally allow both **start and due dates** on a task/checklist. A **due date** is specified as `!YYYY-MM-DD` or `!>YYYY-MM-DD`, and a week due as `!YYYY-Wnn` or `!>YYYY-Wnn`. A scheduled date on the same line (`>YYYY-MM-DD` or `>YYYY-Wnn`) is then treated as the **start date**.
+
+- From the start date through the due date, the open task appears in **Today** (day dates) or **This Week** (week dates). With no start date, it appears on the due day, or during the due week.
+- While the due date is still today or ahead, the task stays out of **Overdue**. After that day (or after the last day of the due week) it is overdue.
+- A flag chip shows when the due date is within the number of days in the setting "When to start showing due dates?" (default 5), including today and overdue. The date is left off the task line while that chip is shown. A later due date stays on the line as its own chip. A week due counts days when it is within 6 days, and whole weeks otherwise.
+
+The `!>date` syntax is found in calendar notes and regular notes. A plain `!date` is only found in calendar notes. (This is because of a technical limitation in the API.)
+
 
 ## Other notes about the Dashboard display
 The Dashboard uses a flexible HTML-based display, that's entirely different technology from NotePlan's editors. Behind the scenes it cleverly translates your current NotePlan theme into its CSS equivalent. (You're welcome.)
@@ -215,7 +225,7 @@ On Reminder items, you can take the following actions, all of which are reflecte
   In that dialog you can:
   - Edit the reminder title and notes, then press **Update** (or Enter) to save
   - Set or clear a due time (`HH:MM`)
-  - Reschedule with `today`, `+1d`, `+1b`, `+2d`, `+3d`, the calendar picker, or **Unsched** (removes the due date)
+  - Reschedule with `today`, `+1d`, `+1b`, `+2d`, `+3d`, the calendar picker, or **Unsched** (removes the `>date` on the task)
   - **Complete** the reminder
   - **Convert to** an open task prepended to today's daily note (and delete the Apple Reminder), carrying notes, location, date, time, and priority when set
   - **Open** in Apple Reminders (when NotePlan supports it and the reminder has an id)
@@ -269,7 +279,7 @@ The 'Start Reviews' button does the same as the button of the same name in the P
 Both project sections also support **Interactive Processing** (the `>> N` button) when there is more than one project row: same project edit dialog, walked one project at a time. See [Interactive Processing Dialog](#interactive-processing-dialog) above.
 
 ### Overdue section
-This finds open items with a schedule date (e.g. `>2025-01-22`) in the past. This can generate a lot of tasks, and take a while, so there's a setting "Number of days to look back for Overdue tasks", which if set to any number > 0, will filter by due date (if set) or on date of a calendar note.
+This finds open items with a schedule date (e.g. `>2025-01-22`) in the past. This can generate a lot of tasks, and take a while, so there's a setting "Number of days to look back for Overdue tasks", which if set to any number > 0, will filter by the `>date` (if present) or on date of a calendar note.
 
 If the **Yesterday** section is turned off, Overdue also includes open tasks from yesterday's note and items scheduled to yesterday (the same spill pattern used for yesterday reminders).
 
