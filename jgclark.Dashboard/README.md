@@ -359,7 +359,7 @@ _The settings in the 'Moving/Scheduling Items' section are covered above_.
 ### Interactive Processing settings
 - Enable interactive processing for each section? If enabled, the Dashboard will display a button that will loop through all the open items in a given section and prompt you to act on them.
 - Open note and highlight task when processing? If enabled, the Dashboard will open the note in the Editor and highlight the task in the note when it is processed. If this is turned, off, you can always open the note by clicking the task title in the dialog window
-- Show interactive processing transitions? By default, interactive processing will show a shrink/grow transition between each item to be processed. You can turn these off if you prefer.
+- Show interactive processing transitions? By default, interactive processing animates each change of item: the dialog grows in when it opens, and each new item slides in from the side. You can turn these off if you prefer. On iPhone/iPad you can also swipe the dialog left to skip to the next item.
 
 ### Filter Menu
 The Filter menu includes the following toggles:

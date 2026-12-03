@@ -159,3 +159,40 @@ export function getDueStatus(
   if (diff === 0) return { text: 'Scheduled for today', isUrgent: false }
   return { text: `Scheduled ${shortDate}`, isUrgent: false }
 }
+
+/**
+ * Where to put the dialog's top after it grows in place (e.g. the calendar opening).
+ * The top stays exactly where it is; the dialog only moves up if its new bottom would run off the viewport,
+ * and then only as far as needed (never above minTop, unless it already started above it).
+ * @param {number} currentTop - the dialog's current top, in viewport px
+ * @param {number} dialogHeight - the dialog's height after growing
+ * @param {number} viewportHeight
+ * @param {number} minTop - highest the dialog may be pushed to (leaves room for the NP header bar)
+ * @param {number} bottomMargin - gap to keep below the dialog
+ * @returns {number} the new top, in px
+ */
+export function getTopAfterDialogGrows(currentTop: number, dialogHeight: number, viewportHeight: number, minTop: number, bottomMargin: number): number {
+  const maxTop = viewportHeight - bottomMargin - dialogHeight
+  if (currentTop <= maxTop) return currentTop
+  return Math.max(Math.min(currentTop, minTop), maxTop)
+}
+
+/** Minimum horizontal travel (px) for a swipe to count */
+export const SWIPE_MIN_DISTANCE = 60
+/** Slowest swipe (ms) that still counts: longer drags are treated as the user changing their mind */
+export const SWIPE_MAX_DURATION = 800
+
+/**
+ * Whether a finished touch drag is a 'skip to next item' swipe in Interactive Processing:
+ * leftward, clearly horizontal (at least twice as wide as tall), long enough, and quick enough.
+ * (There is no rightward 'back' swipe: NotePlan uses that edge gesture to open its sidebar.)
+ * @param {number} dx - horizontal travel in px (positive = rightward)
+ * @param {number} dy - vertical travel in px
+ * @param {number} durationMs - time from touch start to end
+ * @returns {boolean}
+ */
+export function isSkipSwipe(dx: number, dy: number, durationMs: number): boolean {
+  if (durationMs > SWIPE_MAX_DURATION) return false
+  if (dx > -SWIPE_MIN_DISTANCE) return false
+  return Math.abs(dx) >= 2 * Math.abs(dy)
+}

@@ -1,6 +1,6 @@
 // @flow
 /* globals describe, expect, test */
-import { addDaysISO, daysFromToday, formatShortDate, getCompleteThenLabel, getDueStatus, parseISODateLocal } from '../taskDialogHelpers.js'
+import { addDaysISO, daysFromToday, formatShortDate, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, parseISODateLocal } from '../taskDialogHelpers.js'
 
 const TODAY = '2026-11-19'
 const LOCALE = 'en-US'
@@ -101,6 +101,39 @@ describe('taskDialogHelpers', () => {
       test('past deadline', () => {
         expect(getDueStatus('', 'x !2026-11-16', 'a.md', TODAY, LOCALE, -3)).toEqual({ text: '3 days overdue · due Nov 16', isUrgent: true })
       })
+    })
+  })
+  describe('getTopAfterDialogGrows', () => {
+    test('keeps the top exactly where it is when the taller dialog still fits', () => {
+      expect(getTopAfterDialogGrows(270, 430, 899, 40, 12)).toBe(270)
+      expect(getTopAfterDialogGrows(40, 430, 899, 40, 12)).toBe(40)
+    })
+    test('moves up only as far as needed to keep the bottom in view', () => {
+      // bottom would be 600 + 430 = 1030; max top is 899 - 12 - 430 = 457
+      expect(getTopAfterDialogGrows(600, 430, 899, 40, 12)).toBe(457)
+    })
+    test('never pushes above minTop, even if the bottom still overflows', () => {
+      expect(getTopAfterDialogGrows(300, 900, 899, 40, 12)).toBe(40)
+    })
+    test('does not pull down a dialog that already started above minTop', () => {
+      expect(getTopAfterDialogGrows(0, 900, 899, 40, 12)).toBe(0)
+    })
+  })
+  describe('isSkipSwipe', () => {
+    test('a quick leftward drag skips', () => {
+      expect(isSkipSwipe(-120, 10, 250)).toBe(true)
+    })
+    test('rightward drags never skip (that edge swipe belongs to NotePlan)', () => {
+      expect(isSkipSwipe(120, 0, 250)).toBe(false)
+    })
+    test('ignores short drags', () => {
+      expect(isSkipSwipe(-40, 0, 200)).toBe(false)
+    })
+    test('ignores drags that are mostly vertical (scrolling)', () => {
+      expect(isSkipSwipe(-90, 60, 200)).toBe(false)
+    })
+    test('ignores slow drags', () => {
+      expect(isSkipSwipe(-150, 0, 1200)).toBe(false)
     })
   })
 })

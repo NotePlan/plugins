@@ -16,7 +16,7 @@ import DialogMenuButton from './DialogMenuButton.jsx'
 import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
 import ItemNoteLink from './ItemNoteLink.jsx'
 import { buildReactSettingsAfterIPAdvance, ipItemsHaveBeenSkipped } from './interactiveProcessingHelpers.js'
-import { getCompleteThenLabel, getDueStatus } from './taskDialogHelpers.js'
+import { getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe } from './taskDialogHelpers.js'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
 import { getTodaysDateHyphenated, hyphenatedDateString } from '@helpers/dateTime'
 import { daysBeforeDueDate } from '@helpers/dueStartDates'
@@ -97,6 +97,52 @@ function useOnScreenKeyboardVisible(enabled: boolean): boolean {
   return visible
 }
 
+//--------------------------------------------------------------------------
+// Interactive Processing item transitions (Web Animations API, so they sit on top of
+// the CSS zoom-in animation's held transform/opacity without fighting it).
+//--------------------------------------------------------------------------
+const IP_EXIT_MS = 150
+const IP_ENTER_MS = 200
+const IP_ENTER_OFFSET_PX = 40
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/**
+ * Slide (or with Reduce Motion, fade) the dialog out to the left, continuing a swipe.
+ * Holds the end state until the next item's enter animation cancels it.
+ * @returns {any} the Animation, or null if the API isn't available
+ */
+function playIPExitAnimation(dialog: HTMLElement): any {
+  if (typeof (dialog: any).animate !== 'function') return null
+  const distance = Math.round(dialog.getBoundingClientRect().width * 0.6)
+  const frames = prefersReducedMotion()
+    ? [{ opacity: 1 }, { opacity: 0 }]
+    : [
+        { transform: 'translateX(0)', opacity: 1 },
+        { transform: `translateX(-${distance}px)`, opacity: 0 },
+      ]
+  return (dialog: any).animate(frames, { duration: IP_EXIT_MS, easing: 'ease-in', fill: 'forwards' })
+}
+
+/**
+ * Slide (or with Reduce Motion, fade) the next IP item into place.
+ * @param {HTMLElement} dialog
+ * @param {boolean} fromRight - true when moving forward through the list
+ */
+function playIPEnterAnimation(dialog: HTMLElement, fromRight: boolean): void {
+  if (typeof (dialog: any).animate !== 'function') return
+  const offset = fromRight ? IP_ENTER_OFFSET_PX : -IP_ENTER_OFFSET_PX
+  const frames = prefersReducedMotion()
+    ? [{ opacity: 0 }, { opacity: 1 }]
+    : [
+        { transform: `translateX(${offset}px)`, opacity: 0 },
+        { transform: 'translateX(0)', opacity: 1 },
+      ]
+  ;(dialog: any).animate(frames, { duration: IP_ENTER_MS, easing: 'ease-out' })
+}
+
 const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDialog }: Props): React.Node => {
   //----------------------------------------------------------------------
   // Refs
@@ -110,6 +156,11 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const dialogRef: React$RefObject<?HTMLElement> = useRef <? HTMLElement > (null)
   // Pending 'stop editing' timer: collapse is delayed after blur so a tap on a quick-strip button lands before the layout changes
   const editBlurTimerRef: { current: ?TimeoutID } = useRef(null)
+  // Where an IP swipe started (null when the touch began somewhere that should not swipe, e.g. the editor)
+  const swipeStartRef: { current: ?{ x: number, y: number, t: number } } = useRef(null)
+  // IP item transitions: the index we last showed, and a swipe's exit animation still holding the dialog off-screen
+  const prevIPIndexRef: { current: ?number } = useRef(null)
+  const exitAnimationRef: { current: any } = useRef(null)
 
   //----------------------------------------------------------------------
   // State
@@ -159,6 +210,23 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       }
     }
   }, [showAnimations])
+
+  // Moving to another IP item keeps this dialog mounted, so the zoom above only plays on first open.
+  // Slide the new item in (from the right going forward, from the left going back) so the change is obvious.
+  useLayoutEffect(() => {
+    const prevIndex = prevIPIndexRef.current
+    prevIPIndexRef.current = typeof currentIPIndex === 'number' ? currentIPIndex : null
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (exitAnimationRef.current) {
+      exitAnimationRef.current.cancel()
+      exitAnimationRef.current = null
+    }
+    dialog.style.transition = ''
+    dialog.style.setProperty('translate', '')
+    if (!showAnimations || typeof prevIndex !== 'number' || typeof currentIPIndex !== 'number' || prevIndex === currentIPIndex) return
+    playIPEnterAnimation(dialog, currentIPIndex > prevIndex)
+  }, [currentIPIndex])
 
   // Clear any pending editing-collapse timer on unmount
   useEffect(() => () => {
@@ -557,6 +625,82 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     reactSettings?.interactiveProcessing ? handleIPItemProcessed(true, skipForward) : null
   }
 
+  //----------------------------------------------------------------------
+  // Swipe left to skip to the next item in Interactive Processing (touch devices).
+  // (No swipe right for 'back': NotePlan's own edge swipe opens its sidebar.)
+  //----------------------------------------------------------------------
+
+  // Touches that start on these are left alone: text editing, the calendar, open menus
+  const SWIPE_IGNORE_SELECTOR = 'textarea, input, [contenteditable="true"], .taskEditor, .dayPicker-container, .dialogMenu'
+  const canSwipe = isTouchDevice && Boolean(interactiveProcessing) && !isEditing
+
+  const resetSwipeOffset = (animate: boolean) => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    // Uses the `translate` property, not `transform`, so it doesn't fight the zoom-in animation's transform
+    dialog.style.transition = animate ? 'translate 0.2s ease' : ''
+    dialog.style.setProperty('translate', '')
+  }
+
+  const handleTouchStart = (e: SyntheticTouchEvent<HTMLElement>) => {
+    swipeStartRef.current = null
+    if (!canSwipe || e.touches.length !== 1) return
+    const target: any = e.target
+    if (target?.closest && target.closest(SWIPE_IGNORE_SELECTOR)) return
+    const touch = e.touches[0]
+    swipeStartRef.current = { x: touch.clientX, y: touch.clientY, t: Date.now() }
+  }
+
+  const handleTouchMove = (e: SyntheticTouchEvent<HTMLElement>) => {
+    const start = swipeStartRef.current
+    const dialog = dialogRef.current
+    if (!start || !dialog) return
+    const touch = e.touches[0]
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) < 2 * Math.abs(dy)) return // mostly vertical: leave it to scrolling
+    // Follow the finger leftward only (damped)
+    dialog.style.transition = ''
+    dialog.style.setProperty('translate', `${Math.round(Math.min(0, dx) * 0.5)}px 0`)
+  }
+
+  const handleTouchEnd = (e: SyntheticTouchEvent<HTMLElement>) => {
+    const start = swipeStartRef.current
+    swipeStartRef.current = null
+    if (!start) return
+    const touch = e.changedTouches[0]
+    const dialog = dialogRef.current
+    if (!isSkipSwipe(touch.clientX - start.x, touch.clientY - start.y, Date.now() - start.t)) {
+      resetSwipeOffset(true)
+      return
+    }
+    logDebug('DialogForTaskItems', 'swipe left -> skip forward')
+    const exit = showAnimations && dialog ? playIPExitAnimation(dialog) : null
+    if (!exit || !dialog) {
+      resetSwipeOffset(false)
+      handleSkipClick(true)
+      return
+    }
+    // Carry on off to the left, then load the next item (which slides in: see the currentIPIndex effect)
+    exitAnimationRef.current = exit
+    exit.onfinish = () => {
+      handleSkipClick(true)
+      // Safety net: if no next item arrived to clear it, don't leave the dialog invisible
+      setTimeout(() => {
+        if (exitAnimationRef.current === exit) {
+          exit.cancel()
+          exitAnimationRef.current = null
+          resetSwipeOffset(false)
+        }
+      }, 600)
+    }
+  }
+
+  const handleTouchCancel = () => {
+    swipeStartRef.current = null
+    resetSwipeOffset(true)
+  }
+
   // Handle the date selected from CalendarPicker
   const handleDateSelect = (date: Date) => {
     if (!date) return
@@ -575,9 +719,19 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     closeDialog()
   }
 
-  /** Reposition the task dialog when the embedded calendar opens (taller layout). */
+  /**
+   * When the embedded calendar opens the dialog grows downward. Keep its top where it is,
+   * and only lift it if the new bottom would run off the viewport.
+   * (Calling positionDialog() here re-centred the taller dialog on the original click, so the top jumped up.)
+   */
   const repositionCalendarForPicker = (): void => {
-    positionDialog(dialogRef)
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const rect = dialog.getBoundingClientRect()
+    const headerHeight = parseInt(getComputedStyle((document.documentElement: any)).getPropertyValue('--noteplan-header-height') || '0', 10)
+    const newTop = getTopAfterDialogGrows(rect.top, rect.height, window.visualViewport?.height ?? window.innerHeight, 40 + headerHeight, 12)
+    logDebug('DialogForTaskItems', `calendar opened: top ${rect.top} -> ${newTop} (height ${rect.height})`)
+    if (newTop !== rect.top) dialog.style.top = `${newTop}px`
   }
 
   //----------------------------------------------------------------------
@@ -637,6 +791,10 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
         aria-labelledby="Actions Dialog"
         aria-describedby="Actions that can be taken on items"
         ref={dialogRef}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
       >
         <div className="dialogTitle">
           <div className="preText">From:</div>

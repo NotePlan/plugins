@@ -14,6 +14,9 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
   - The editor footer shows when the item is due or how overdue it is, using the due date (`!date`) when there is one. Update and Revert only appear once you change the text (with a Return hint on macOS); undoing your edits by hand hides them again.
   - 'Complete' is now the primary button, and 'then' shows the date it will complete on (e.g. 'Done Jul 15').
   - Interactive Processing shows 'N of M' with a progress bar.
+  - On iPhone/iPad, swipe the Interactive Processing dialog left to skip to the next item.
+  - Interactive Processing now animates between items: each new item slides in from the side (a plain fade with Reduce Motion on). Previously the 'transitions' setting only animated the first item. A swipe carries the old item off to the left first.
+  - Opening the date picker keeps the top of the dialog where it is and only extends it downward.
 
 ## [2.6.0] 2026-11-07
 ### New: Due dates
