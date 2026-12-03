@@ -3,15 +3,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
-## [2.6.0] 2026-11-???
-### New: Due dates
-- Tasks can carry a **due date / deadline** as `!>YYYY-MM-DD` or `!YYYY-MM-DD` (and week forms `!>YYYY-Wnn` / `!YYYY-Wnn`), as well as or instead of a scheduled date (`>YYYY-MM-DD` / `>YYYY-Wnn`), which acts as a **start date** when both are present.
-- Open tasks appear in Today (or This Week) from start through due. While the due date is still ahead they stay out of Overdue; after that they are overdue.
-- Tasks due within a set number of days show a flag chip (red when due today or overdue). New Display setting: "When to start showing due dates?" (default 5). Week due chips count days when within 6 days, otherwise whole weeks.
-
-### New: Add Task / Checklist / Reminder
-- The topbar add button opens one dialog for Task, Checklist, or Reminder (switchable either way). Calendar section add icons use the same dialog on Task for that period; the Reminders heading **+** opens it on Reminder. The old Quick Capture fallback and Dynamic Add To Anywhere flag are gone.
-
+## [2.6.1] 2026-12-02
 ### Changes
 - Redesigned task actions / Interactive Processing dialog:
   - The item text now wraps and grows on macOS too, instead of being cut off in a one-line box.
@@ -22,6 +14,17 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
   - The editor footer shows when the item is due or how overdue it is, using the due date (`!date`) when there is one. Update and Revert only appear once you change the text (with a Return hint on macOS); undoing your edits by hand hides them again.
   - 'Complete' is now the primary button, and 'then' shows the date it will complete on (e.g. 'Done Jul 15').
   - Interactive Processing shows 'N of M' with a progress bar.
+
+## [2.6.0] 2026-11-07
+### New: Due dates
+- Tasks can carry a **due date / deadline** as `!>YYYY-MM-DD` or `!YYYY-MM-DD` (and week forms `!>YYYY-Wnn` / `!YYYY-Wnn`), as well as or instead of a scheduled date (`>YYYY-MM-DD` / `>YYYY-Wnn`), which acts as a **start date** when both are present.
+- Open tasks appear in Today (or This Week) from start through due. While the due date is still ahead they stay out of Overdue; after that they are overdue.
+- Tasks due within a set number of days show a flag chip (red when due today or overdue). New Display setting: "When to start showing due dates?" (default 5). Week due chips count days when within 6 days, otherwise whole weeks.
+
+### New: Add Task / Checklist / Reminder
+- The topbar add button opens one dialog for Task, Checklist, or Reminder (switchable either way). Calendar section add icons use the same dialog on Task for that period; the Reminders heading **+** opens it on Reminder. The old Quick Capture fallback and Dynamic Add To Anywhere flag are gone.
+
+### Changes
 - 'Reminder Lists to Use' also sets the order those lists appear in the add-reminder dialog. Adding a reminder shows a toast.
 - After adding a Reminder, only the section(s) that should show it regenerate (undated -> REM only), instead of a blanket refresh that also rebuilt Overdue.
 - Small UI tweaks to the refresh button and spinner.
