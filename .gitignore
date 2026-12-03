@@ -17,6 +17,7 @@ coverage/
 .history/**/*
 **/.history/**/*
 .hyperlayout
+.hyperlayout.bak-*
 .eslintignore
 docs/assets/
 docs/index.html
