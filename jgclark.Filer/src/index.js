@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 // Plugin to help move selected pargraphs to other notes
 // Jonathan Clark
-// Last updated 2026-11-12, for v1.7.0, by @jgclark
+// Last updated 2026-11-16, for v1.8.0, by @jgclark
 // -----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json' // allow changes in plugin.json to trigger recompilation
@@ -33,6 +33,7 @@ export {
   moveNoteLinks,
   moveRecentNoteLinks,
 } from './noteLinks'
+export { smartDuplicateRegularNote } from './smartDuplicate'
 
 const pluginID = "jgclark.Filer"
 

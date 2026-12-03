@@ -9,9 +9,9 @@
   "plugin.iconStyle": "solid",
   "plugin.author": "jgclark",
   "plugin.description": "Tidy up and delete various things in your NotePlan notes",
-  "plugin.version": "1.22.0",
+  "plugin.version": "1.23.0",
   "plugin.releaseStatus": "full",
-  "plugin.lastUpdateInfo": "v1.22.0: New '/List embedded media problems' command for missing embedded media links and attachment folders that have no working link, with remove buttons and a macOS Show in Finder button.\nv1.21.1: Fix hang in '/Remove empty elements from recent notes'; list/scan commands and '/Tidy Up' now honor runSilently for loading UI, with progress on long scans.\nv1.21.0: New '/List title problems' command to find notes whose title is `---` (often invalid frontmatter), notes whose frontmatter title does not match the H1 on the first line of the body, and notes whose title contains `|` (which can cause confusion in note links).\nLonger commands run on a background thread on NotePlan 3.21.3+ to keep it more responsive.\nv1.20.4: various bug fixes.\nv1.20.3: '/Remove empty elements from recent notes' now processes recently changed regular notes, plus calendar notes only when the whole period is already in the past (today, this week, and the current month, quarter, and year are skipped).\nv1.20.2: '/Remove empty elements from recent notes' now only processes current and past calendar notes, never future-dated ones.\nv1.20.1: fix to '/Remove orphaned blockIDs' not honouring 'run silently?' setting.\nv1.20.0: new '/Cancel incomplete tasks in a folder' command for import cleanup (#746).",
+  "plugin.lastUpdateInfo": "v1.23.0: New '/List duplicate headings' command for the same heading repeated inside one section.\nv1.22.1: '/Generate @repeats in recent notes' removes the completed task again when Repeat Extensions \"Delete completed item?\" is on.\nv1.22.0: New '/List embedded media problems' command for missing embedded media links and attachment folders that have no working link, with remove buttons and a macOS Show in Finder button.\nv1.21.1: Fix hang in '/Remove empty elements from recent notes'; list/scan commands and '/Tidy Up' now honor runSilently for loading UI, with progress on long scans.\nv1.21.0: New '/List title problems' command to find notes whose title is `---` (often invalid frontmatter), notes whose frontmatter title does not match the H1 on the first line of the body, and notes whose title contains `|` (which can cause confusion in note links).\nLonger commands run on a background thread on NotePlan 3.21.3+ to keep it more responsive.\nv1.20.4: various bug fixes.\nv1.20.3: '/Remove empty elements from recent notes' now processes recently changed regular notes, plus calendar notes only when the whole period is already in the past (today, this week, and the current month, quarter, and year are skipped).\nv1.20.2: '/Remove empty elements from recent notes' now only processes current and past calendar notes, never future-dated ones.\nv1.20.1: fix to '/Remove orphaned blockIDs' not honouring 'run silently?' setting.\nv1.20.0: new '/Cancel incomplete tasks in a folder' command for import cleanup (#746).",
   "plugin.dependencies": [],
   "plugin.script": "script.js",
   "plugin.url": "https://github.com/NotePlan/plugins/blob/main/np.Tidy/README.md",
@@ -60,6 +60,15 @@
         "doubles",
         "duplicates",
         "dupes"
+      ]
+    },
+    {
+      "name": "List duplicate headings",
+      "description": "Creates/updates a note that lists notes with two or more identical headings in the same section (the same H2 twice under one parent, or the same H3 twice under one H2, and so on).",
+      "jsFunction": "listDuplicateHeadings",
+      "alias": [
+        "headings",
+        "dupheadings"
       ]
     },
     {
@@ -158,6 +167,26 @@
       "name": "fixAllTitlePipes",
       "description": "x-callback entry to replace | characters with - in every note title that contains one",
       "jsFunction": "fixAllTitlePipes"
+    },
+    {
+      "hidden": true,
+      "name": "openDuplicateHeading",
+      "description": "x-callback entry to open a note at a duplicate heading",
+      "jsFunction": "openDuplicateHeading",
+      "arguments": [
+        "filename",
+        "line index"
+      ]
+    },
+    {
+      "hidden": true,
+      "name": "combineDuplicateHeading",
+      "description": "x-callback entry to fold the other copies of a duplicate heading into this one",
+      "jsFunction": "combineDuplicateHeading",
+      "arguments": [
+        "filename",
+        "line index"
+      ]
     },
     {
       "hidden": true,
@@ -470,6 +499,14 @@
       "required": false
     },
     {
+      "key": "duplicateHeadingsNoteFilename",
+      "title": "/List duplicate headings: Filepath for results",
+      "description": "The filepath (including any NP folders) of which NotePlan note to use. (Default: 'Duplicate Headings.md')",
+      "type": "string",
+      "default": "Duplicate Headings.md",
+      "required": false
+    },
+    {
       "key": "doubledNoteFilename",
       "title": "/List duplicated content: Filepath for results",
       "description": "The filepath (including any NP folders) of which NotePlan note to use. (Default: 'Possible Duplicated Content.md')",
@@ -628,6 +665,14 @@
     {
       "title": "Run '/List duplicate notes' command?",
       "key": "runDuplicateFinderCommand",
+      "description": "",
+      "type": "bool",
+      "default": false,
+      "required": true
+    },
+    {
+      "title": "Run '/List duplicate headings' command?",
+      "key": "runDuplicateHeadingsCommand",
       "description": "",
       "type": "bool",
       "default": false,

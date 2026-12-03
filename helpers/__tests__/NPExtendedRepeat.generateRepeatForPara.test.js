@@ -270,7 +270,7 @@ describe('NPExtendedRepeat generateRepeatForPara: deleteCompletedRepeat', () => 
     expect(contents.some((c) => c.includes('Water plants') && c.includes('>'))).toBe(true)
     expect(contents).toContain('leave this line')
     expect(contents.some((c) => c.includes('@done('))).toBe(false)
-    expect(Editor.skipNextRepeatDeletionCheck).toBe(false)
+    expect(Editor.skipNextRepeatDeletionCheck).toBe(true)
   })
 
   test('future calendar note: appends the new task there and deletes the completed line, not the next one', async () => {
@@ -307,7 +307,7 @@ describe('NPExtendedRepeat generateRepeatForPara: deleteCompletedRepeat', () => 
     const kept = origNote.paragraphs.map((p) => p.content)
     expect(kept).toContain('keep me')
     expect(kept.some((c) => c.includes('Take bins out'))).toBe(false)
-    expect(Editor.skipNextRepeatDeletionCheck).toBe(false)
+    expect(Editor.skipNextRepeatDeletionCheck).toBe(true)
   })
 
   test('synced source insert: deletes the completed line in the original note, not the following line', async () => {
@@ -344,6 +344,7 @@ describe('NPExtendedRepeat generateRepeatForPara: deleteCompletedRepeat', () => 
     const kept = origNote.paragraphs.map((p) => p.content)
     expect(kept).toContain('neighbor task')
     expect(kept.some((c) => c.includes('@done('))).toBe(false)
+    expect(Editor.skipNextRepeatDeletionCheck).toBe(true)
   })
 
   test('open Editor: sets skipNextRepeatDeletionCheck and removes the completed paragraph object', async () => {
@@ -370,11 +371,11 @@ describe('NPExtendedRepeat generateRepeatForPara: deleteCompletedRepeat', () => 
     await generateRepeatForPara(origPara, origNote, deleteConfig, true, true)
 
     expect(Editor.skipNextRepeatDeletionCheck).toBe(true)
-    expect(Editor.removeParagraph).toHaveBeenCalledWith(origPara)
-    expect(Editor.removeParagraphAtIndex).not.toHaveBeenCalled()
+    expect(Editor.removeParagraphAtIndex).toHaveBeenCalledWith(1)
+    expect(Editor.removeParagraph).not.toHaveBeenCalled()
   })
 
-  test('allowedToUseEditor false does not read Editor', async () => {
+  test('allowedToUseEditor false only sets the repeat-deletion skip flag on Editor', async () => {
     const origPara = completedTask('Water plants @done(2026-05-03 10:30 AM) @repeat(+1d)', 0)
     const origNote = new Note({
       type: 'Notes',
@@ -390,11 +391,11 @@ describe('NPExtendedRepeat generateRepeatForPara: deleteCompletedRepeat', () => 
       {},
       {
         get(target, prop) {
-          touches.push(String(prop))
+          touches.push(`get ${String(prop)}`)
           return undefined
         },
         set(target, prop) {
-          touches.push(String(prop))
+          touches.push(`set ${String(prop)}`)
           return true
         },
       },
@@ -403,7 +404,7 @@ describe('NPExtendedRepeat generateRepeatForPara: deleteCompletedRepeat', () => 
     try {
       const newPara = await generateRepeatForPara(origPara, origNote, deleteConfig, false)
       expect(newPara).not.toBeNull()
-      expect(touches).toEqual([])
+      expect(touches).toEqual(['set skipNextRepeatDeletionCheck'])
       expect(origNote.paragraphs.some((p) => p.content.includes('@done('))).toBe(false)
     } finally {
       global.Editor = realEditor

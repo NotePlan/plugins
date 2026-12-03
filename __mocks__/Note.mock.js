@@ -178,8 +178,12 @@ export class Note {
     this.paragraphs = this.paragraphs.filter((p) => p.lineIndex !== para.lineIndex)
     this.resetLineIndexesAndContent()
   }
-  async removeParagraphAtIndex(): Promise<void> {
-    throw 'Note :: removeParagraphAtIndex Not implemented yet'
+  removeParagraphAtIndex(lineIndex: number): void {
+    if (lineIndex < 0 || lineIndex >= this.paragraphs.length) {
+      return
+    }
+    this.paragraphs.splice(lineIndex, 1)
+    this.resetLineIndexesAndContent()
   }
   async removeParagraphs(paras: any[]) {
     // filter this.paragraphs to remove paragraphs with lineIndex in paras

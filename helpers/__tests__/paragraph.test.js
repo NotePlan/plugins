@@ -68,15 +68,44 @@ describe('paragraph.js', () => {
   describe('stripDoneDateTimeMentions()', () => {
     test('should remove @done(YYYY-MM-DD HH:MM) mention', () => {
       const result = p.stripDoneDateTimeMentions('Something about @done(2025-01-01 12:30)')
-      expect(result).toEqual('Something about ')
+      expect(result).toEqual('Something about')
     })
     test('should remove @done(YYYY-MM-DD HH:MMAM) mention', () => {
       const result = p.stripDoneDateTimeMentions('Something about @done(2025-01-01 12:30AM)')
-      expect(result).toEqual('Something about ')
+      expect(result).toEqual('Something about')
     })
-    test.skip('should remove @done(YYYY-MM-DD) mention', () => {
+    test('should remove @done(YYYY-MM-DD HH:MM PM) mention', () => {
+      const result = p.stripDoneDateTimeMentions('Something about @done(2025-01-01 12:30 PM)')
+      expect(result).toEqual('Something about')
+    })
+    test('should not remove @done(YYYY-MM-DD) mention (without time)', () => {
       const result = p.stripDoneDateTimeMentions('Something about @done(2025-01-01)')
       expect(result).toEqual('Something about @done(2025-01-01)')
+    })
+    test('should remove multiple @done(with time) mentions', () => {
+      const result = p.stripDoneDateTimeMentions('Something about @done(2025-01-01) @done(2025-01-01 12:30AM)  @done(2025-01-01 12:30 PM) @done')
+      expect(result).toEqual('Something about @done(2025-01-01) @done')
+    })
+  })
+
+  describe('stripDoneMentions()', () => {
+    test('removes a date-only @done mention and the space before it', () => {
+      expect(p.stripDoneMentions('* [ ] Call @done(2026-05-03)')).toEqual('* [ ] Call')
+    })
+    test('removes an @done mention that includes a time', () => {
+      expect(p.stripDoneMentions('* [ ] Call @done(2026-05-03 10:30 AM) tomorrow')).toEqual('* [ ] Call tomorrow')
+    })
+    test('removes an @done mention that includes a time', () => {
+      expect(p.stripDoneMentions('* [ ] Call @done(2026-05-03 04:30PM) tomorrow')).toEqual('* [ ] Call tomorrow')
+    })
+    test('leaves a line with no @done mention unchanged', () => {
+      expect(p.stripDoneMentions('* [ ] Call >2026-05-03')).toEqual('* [ ] Call >2026-05-03')
+    })
+    test('removes a line with bare @done mention', () => {
+      expect(p.stripDoneMentions('* [ ] Call >2026-05-03 @done')).toEqual('* [ ] Call >2026-05-03')
+    })
+    test('removes a line with multiple @done mentions', () => {
+      expect(p.stripDoneMentions('* [ ] Call >2026-05-03 @done(2026-05-03 10:30 AM) @done')).toEqual('* [ ] Call >2026-05-03')
     })
   })
 

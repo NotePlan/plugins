@@ -47,6 +47,7 @@ function filingConfig(overrides: Partial<FilerConfig> = {}): FilerConfig {
     ignoreNoteLinkFilerTag: '',
     copyOrMove: 'move',
     recentDays: 7,
+    smartDuplicateDefaultSort: 'priority',
     _logLevel: 'none',
     _logTimer: false,
     ...overrides,

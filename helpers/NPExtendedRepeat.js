@@ -4,7 +4,7 @@
 // Note: This is shared under /helpers so other plugins' bundles (e.g. Filer) do not import plugin paths.
 // Note: Depends on ./NPEditorBasics only — not full NPEditor — to avoid Rollup circular dependency warnings.
 // Refactored 2026-05-02, for RE plugin v1.1.3, by @Cursor & @jgclark
-// last updated 2026-10-19, for RE plugin v1.2.1
+// last updated 2026-11-18, for RE plugin v1.2.2
 // -----------------------------------------------------------------
 
 import { getOpenEditorFromFilename, saveEditorIfNecessary } from './NPEditorBasics'
@@ -280,22 +280,47 @@ async function insertNewRepeatParagraph(
 }
 
 /**
+ * True when the new repeat was inserted into the note that held the completed line.
+ * A future calendar note or a sync source does not shift that line.
+ * @param {CoreNoteFields} noteContainingNewPara - note that received the new repeat
+ * @param {CoreNoteFields} origNote - note that holds the completed line
+ * @param {boolean} noteIsOpenInEditor - true when origNote is the open Editor
+ * @returns {boolean}
+ */
+function repeatInsertedInOriginalNote(noteContainingNewPara: CoreNoteFields, origNote: CoreNoteFields, noteIsOpenInEditor: boolean): boolean {
+  if (noteContainingNewPara === origNote) {
+    return true
+  }
+  if (noteIsOpenInEditor && noteContainingNewPara === Editor) {
+    return true
+  }
+  const destName = noteContainingNewPara.filename
+  const origName = origNote.filename
+  return destName != null && origName != null && destName === origName
+}
+
+/**
  * Remove the original repeat paragraph when "Delete completed item?" is on.
- * Uses the paragraph object. Editor is touched only when that note is the open editor.
- * @param {TParagraph} origPara - completed or cancelled paragraph
- * @param {CoreNoteFields} origNote - note that holds origPara
+ * NotePlan does not refresh lineIndex on the paragraph object after an insert, so
+ * removeParagraph(origPara) deletes nothing. The index passed in is the completed
+ * line after the insert: original index + 1 in the same note, original index otherwise.
+ * Sets Editor.skipNextRepeatDeletionCheck so NotePlan allows deleting a line that still has @repeat(...).
+ * Editor.removeParagraphAtIndex runs only when that note is the open editor.
+ * @param {CoreNoteFields} origNote - note that holds the completed line
  * @param {boolean} noteIsOpenInEditor - true when origNote is the open Editor
  * @param {boolean} shouldDelete - Repeat Extensions deleteCompletedRepeat setting
+ * @param {number} lineIndex - line index of the completed paragraph after the insert
  */
-function deleteOriginalRepeatIfConfigured(origPara: TParagraph, origNote: CoreNoteFields, noteIsOpenInEditor: boolean, shouldDelete: boolean): void {
+function deleteOriginalRepeatIfConfigured(origNote: CoreNoteFields, noteIsOpenInEditor: boolean, shouldDelete: boolean, lineIndex: number): void {
   if (!shouldDelete) {
     return
   }
+  // One property write. Tidy must not call Editor insert, remove, or save on the background thread.
+  Editor.skipNextRepeatDeletionCheck = true
   if (noteIsOpenInEditor) {
-    Editor.skipNextRepeatDeletionCheck = true
-    Editor.removeParagraph(origPara)
+    Editor.removeParagraphAtIndex(lineIndex)
   } else {
-    origNote.removeParagraph(origPara)
+    origNote.removeParagraphAtIndex(lineIndex)
   }
 }
 
@@ -385,15 +410,17 @@ export async function generateRepeatForPara(
 
     logDebug('generateRepeatForPara', `- newRepeatContent: "${newRepeatContent}"`)
 
+    // Capture before insert. NotePlan leaves this lineIndex unchanged, and the mock updates it.
+    const completedLineIndex = origPara.lineIndex
     const placed = await insertNewRepeatParagraph(newRepeatContent, newRepeatDateStr, origPara, origNote, noteIsOpenInEditor)
     const newPara = placed.newPara
     const noteContainingNewPara = placed.noteContainingNewPara
 
-    // Delete the completed paragraph object. lineIndex + 1 is only right after an insert in this same note;
-    // a future calendar append or a sync-source insert does not shift it, so + 1 would remove the next line.
-    // Touch Editor only when this note is the open editor (Tidy passes allowedToUseEditor false on a background thread).
+    // Same-note insert puts the new task at completedLineIndex and shifts the completed line down by one.
+    // A future calendar append or a sync-source insert does not shift it.
     if (config.deleteCompletedRepeat) {
-      deleteOriginalRepeatIfConfigured(origPara, origNote, noteIsOpenInEditor, true)
+      const deleteIndex = repeatInsertedInOriginalNote(noteContainingNewPara, origNote, noteIsOpenInEditor) ? completedLineIndex + 1 : completedLineIndex
+      deleteOriginalRepeatIfConfigured(origNote, noteIsOpenInEditor, true, deleteIndex)
     } else {
       origPara.content = lineWithoutDoneTime
       if (noteIsOpenInEditor) {
@@ -467,8 +494,10 @@ export async function generateRepeatForCancelledPara(
       }
     }
 
+    const completedLineIndex = origPara.lineIndex
     const placed = await insertNewRepeatParagraph(newRepeatContent, newRepeatDateStr, origPara, noteToUse, noteIsOpenInEditor)
-    deleteOriginalRepeatIfConfigured(origPara, noteToUse, noteIsOpenInEditor, config?.deleteCompletedRepeat === true)
+    const deleteIndex = repeatInsertedInOriginalNote(placed.noteContainingNewPara, noteToUse, noteIsOpenInEditor) ? completedLineIndex + 1 : completedLineIndex
+    deleteOriginalRepeatIfConfigured(noteToUse, noteIsOpenInEditor, config?.deleteCompletedRepeat === true, deleteIndex)
 
     return placed.newPara ?? null
   } catch (error) {

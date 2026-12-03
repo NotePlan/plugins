@@ -142,6 +142,8 @@ export const RE_TEAMSPACE_NOTE_UUID: RegExp = new RegExp(`[^%]/(${UUID_PATTERN})
 
 // Misc
 export const RE_DONE_MENTION: RegExp = new RegExp(`@done\\(${RE_DATE_TIME}\\)`, 'i')
+export const RE_DONE_MENTION_G: RegExp = new RegExp(`@done\\(${RE_DATE_TIME}\\)`, 'gi')
+
 export const PUNCT_CLASS_STR = `[\[\]!"#\$%&'\(\)\*\+,\-\.\/:;<=>\?@\\\^_\`\{\|\}~]` // using info from https://stackoverflow.com/questions/39967107/regular-expression-using-punct-function-in-java
 export const PUNCT_CLASS_STR_QUOTED = '[\\[\\]!"#\\$%&\'\\(\\)\\*\\+,\\-\\.\\/:;<=>\\?@\\\\\\^_\\`\\{\\|\\}~]' // version suitable for including in larger regexes
 

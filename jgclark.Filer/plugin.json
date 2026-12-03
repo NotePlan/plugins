@@ -8,8 +8,9 @@
   "plugin.author": "jgclark",
   "plugin.url": "https://noteplan.co/plugins/jgclark.Filer",
   "plugin.changelog": "https://github.com/NotePlan/plugins/blob/main/jgclark.Filer/CHANGELOG.md",
-  "plugin.version": "1.7.0",
+  "plugin.version": "1.8.0",
   "plugin.releaseStatus": "full",
+  "plugin.lastUpdateInfo_NEXT": "1.8.0: ??? New '/smart duplicate note' and '/smart file to completed sections' commands.",
   "plugin.lastUpdateInfo": "1.7.0: x-callback can pass a note plus JSON settings for /copy note links, /move note links, and /move completed, and JSON settings for the recent note-link and quick-move commands.\n1.7.0: x-callback can pass a note and heading (or archive folder) to /move paragraph, /move block, /add sync'd copy, /archive, and /unarchive, with no dialogs.\nNew '/quick move ...' commands for this and next month, and this and next quarter.\n1.6.4: fixes to various commands; for details see the CHANGELOG.\n1.6.3: /move paragraph and /move block now also move any embedded images and files.\n1.6.2: Bug fixes to 'move paragraph', 'move note links' and 'move completed items' commands.\n1.6.1: Improvements and fixes to '/move completed items to done section' command.\n1.6.0: New '/unarchive note keeping folder structure' command to move a note from @Archive back to its original folder path.\n1.5.3: Improvements to the 'move completed items to done section' command.",
   "plugin.dependencies": [],
   "plugin.script": "script.js",
@@ -234,6 +235,15 @@
       "arguments": [
         "JSON settings override. Empty uses plugin settings."
       ]
+    },
+    {
+      "hidden": false,
+      "name": "smart duplicate note",
+      "alias": [
+        "sdn"
+      ],
+      "description": "From the open regular note, create the next quarter or year note. One form chooses the title, whether to drop or reopen completed items, how to sort, and whether to archive the source.",
+      "jsFunction": "smartDuplicateRegularNote"
     }
   ],
   "plugin.settings": [
@@ -405,6 +415,26 @@
       "description": "This sets how many days' worth of changes to calendar notes to include? To include all days, set to 0.",
       "type": "number",
       "default": 7,
+      "required": true
+    },
+    {
+      "type": "separator"
+    },
+    {
+      "type": "heading",
+      "title": "\"/smart duplicate note\" command settings"
+    },
+    {
+      "key": "smartDuplicateDefaultSort",
+      "title": "Default sort for the new note",
+      "description": "Pre-selected sort on the smart duplicate form. Priority sorts tasks in each section by priority, then by text. Date sorts them by due date, then by text. No sorting leaves the task order as copied.",
+      "type": "string",
+      "choices": [
+        "priority",
+        "date",
+        "none"
+      ],
+      "default": "priority",
       "required": true
     },
     {

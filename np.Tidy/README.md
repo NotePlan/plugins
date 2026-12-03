@@ -11,6 +11,7 @@ This plugin provides commands to help tidy up your notes:
 - **/List duplicated content** (alias "doubles"):  creates/updates a note that lists calendar notes that potentially have doubled content (i.e. internal duplication within the note).
   - Note: this is unlikely to happen, but it happened to me a lot for reasons I don't understand. This command helped me go through the notes and manually delete the duplicated content. 
   - Note: NotePlan 3.19.2 on Mac has added a "Content deduplicator tool" (in Sync > Advanced). This naturally has a nicer interface, but it only finds _exact duplication_, whereas the plugin allows for a 15% margin of difference, which I found necessary.
+- **/List duplicate headings** (alias "headings"): creates/updates a note that lists notes which repeat a heading inside the same section. Two identical H2s under the same parent count. Two identical H3s count only when they sit under the same H2. The same heading under two different parents does not count, including when those parents share a name. It gives pseudo-buttons to **Open** and **Combine here**.
 - **/List duplicate notes** (alias "dupes"): creates/updates a note that lists all your notes with identical titles, along with summary details about those potential duplicates. It gives options to delete one or other of the conflicted versions:
     ![](duplicate-note-display@2x.png)
 - **/List missing daily notes**: create a note that lists any missing or empty daily notes in the last year.
@@ -141,6 +142,7 @@ Some commands have parameters that can be passed:
 | command name | parameter 1 | parameter 2 | parameter 3 |
 | --------- | --------- | --------- | --------- |
 | List conflicted notes | runSilently |
+| List duplicate headings | runSilently |
 | List duplicate notes | runSilently |
 | List title problems | runSilently |
 | Move top-level tasks in Editor to heading | Heading name to place the tasks under | runSilently | return content (true) rather than insert (false) | running from a template? |

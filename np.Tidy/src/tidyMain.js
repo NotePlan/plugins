@@ -2,12 +2,13 @@
 //-----------------------------------------------------------------------------
 // Main functions for Tidy plugin
 // Jonathan Clark
-// Last updated 2026-10-16 for v1.21.0, @jgclark
+// Last updated 2026-11-30 for v1.23.0, @jgclark
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
 import pluginJson from '../plugin.json'
 import { listConflicts } from './conflicts'
+import { listDuplicateHeadings } from './duplicateHeadings'
 import { listDuplicates } from './duplicates'
 import { listTitleProblems } from './titleProblems'
 import { listEmbeddedMediaProblems } from './embeddedMedia'
@@ -114,6 +115,14 @@ export async function tidyUpAll(): Promise<void> {
       }
       logDebug('tidyUpAll', `Starting listDuplicates ...`)
       await listDuplicates(param)
+    }
+
+    if (config.runDuplicateHeadingsCommand) {
+      if (!runSilently) {
+        CommandBar.showLoading(true, `Making list of duplicate headings ...`, 0.72)
+      }
+      logDebug('tidyUpAll', `Starting listDuplicateHeadings ...`)
+      await listDuplicateHeadings(param)
     }
 
     if (config.runTitleProblemsCommand) {
@@ -226,7 +235,7 @@ export async function removeDoneMarkers(params: string = ''): Promise<void> {
     const recentMatchedNotes = recentMatchedParas.map((p) => p.note)
     const dedupedMatchedNotes = [...new Set(recentMatchedNotes)]
     const numToRemove = recentMatchedParas.length
-    logDebug('removeDoneMarkers', `- ${String(numToRemove)} @done(...) matches from ${String(dedupedMatchedNotes.length)} recent notes`)
+    logDebug('removeDoneMarkers', `- ${String(numToRemove)} @done(...) matches from ${String(dedupedMatchedNotes.length)} recently changed notes`)
     logDebug('removeDoneMarkers', `Search took ${timer(start)}s`)
 
     if (numToRemove > 0) {
@@ -325,7 +334,7 @@ export async function removeDoneTimeParts(params: string = ''): Promise<void> {
     const recentMatchedNotes = recentMatchedParas.map((p) => p.note)
     const dedupedMatchedNotes = [...new Set(recentMatchedNotes)]
     const numToRemove = recentMatchedParas.length
-    logDebug('removeDoneTimeParts', `- ${String(numToRemove)} @done(...) matches from ${String(dedupedMatchedNotes.length)} recent notes`)
+    logDebug('removeDoneTimeParts', `- ${String(numToRemove)} @done(...) matches from ${String(dedupedMatchedNotes.length)} recently changed notes`)
 
     // // Now keep only those changed recently (or all if numDays === 0)
     // // $FlowFixMe[incompatible-type]
@@ -493,7 +502,7 @@ export async function removeOrphanedBlockIDs(params: string = ''): Promise<void>
     let parasWithBlockID = DataStore.referencedBlocks()
     logDebug('removeOrphanedBlockIDs', `Starting with ${String(parasWithBlockID.length)} total blockIDs. runSilently? ${String(runSilently)}`)
 
-    // Use numDays to limit to recent notes, if > 0
+    // Use numDays to limit to recently changed notes, if > 0
     if (config.numDays > 0) {
       const allMatchedNotes = parasWithBlockID.map((p) => p.note)
       // logDebug('allMatchedNotes', String(allMatchedNotes.length))

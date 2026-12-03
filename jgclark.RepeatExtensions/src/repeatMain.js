@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------
 // Main functions for Repeat Extensions plugin for NotePlan
 // Jonathan Clark
-// last updated 2026-10-19, for v1.2.1, @jgclark
+// last updated 2026-11-18, for v1.2.2, @jgclark
 //-----------------------------------------------------------------------
 
 import pluginJson from "../plugin.json"
@@ -420,11 +420,11 @@ export async function generateRepeats(
     }
     logInfo('generateRepeats', `${String(repeatCount)} new repeats were generated`)
 
+    // Tidy passes allowedToUseEditor false and stays on the async thread. Task Sorting calls Editor.save, which blocks that thread and leaves Tidy's progress dialog up.
     if (allowedToUseEditor) {
       await saveEditorIfNecessary()
+      await runTaskSorterAfterRepeats(headingList, noteToUse, config)
     }
-
-    await runTaskSorterAfterRepeats(headingList, noteToUse, config)
     return repeatCount
   } catch (error) {
     logError(pluginJson, `generateRepeats(): ${JSP(error)}`)

@@ -2,7 +2,7 @@
 // ----------------------------------------------------------------------------
 // Plugin to help link lines between notes with Line IDs
 // Jonathan Clark
-// last updated 2026-11-13 for v1.7.0
+// last updated 2026-11-30 for v1.8.0
 // ----------------------------------------------------------------------------
 
 import pluginJson from "../plugin.json"
@@ -14,6 +14,45 @@ import { chooseNoteV2 } from '@helpers/NPnote'
 import { getSelectedParagraphsToUse, highlightSelectionInEditor } from '@helpers/NPEditor'
 import { addParagraphsToNote, parasToText, smartAppendPara, smartPrependPara } from '@helpers/paragraph'
 import { chooseHeadingV2 } from '@helpers/userInput'
+
+//-----------------------------------------------------------------------------
+
+/**
+ * Paragraph that contains the caret, or the first selected paragraph when the caret sits outside them.
+ * @param {Array<TParagraph>} paras
+ * @param {number} cursorIndex
+ * @param {TParagraph} fallback
+ * @returns {TParagraph}
+ */
+function paragraphAtCursor(paras: Array<TParagraph>, cursorIndex: number, fallback: TParagraph): TParagraph {
+  const match = paras.find((p) => {
+    const start = p.contentRange?.start
+    const end = p.contentRange?.end
+    return typeof start === 'number' && typeof end === 'number' && cursorIndex >= start && cursorIndex <= end
+  })
+  return match ?? fallback
+}
+
+/**
+ * Clear the temporary highlight and leave the caret on the same line.
+ * `highlightByRange` of (0, 0) would move the caret to the top of the note.
+ * @param {number} lineIndex
+ * @param {number} offsetInParagraph - characters from the start of that paragraph before the edit
+ * @param {number} fallbackIndex
+ */
+function clearHighlightKeepingCursor(lineIndex: number, offsetInParagraph: number, fallbackIndex: number): void {
+  const fresh = Editor.paragraphs.find((p) => p.lineIndex === lineIndex)
+  const freshStart = fresh?.contentRange?.start
+  let restoreAt = fallbackIndex
+  if (typeof freshStart === 'number') {
+    restoreAt = freshStart + Math.max(0, offsetInParagraph)
+    const freshEnd = fresh?.contentRange?.end
+    if (typeof freshEnd === 'number' && restoreAt > freshEnd) restoreAt = freshEnd
+    if (restoreAt < freshStart) restoreAt = freshStart
+  }
+  if (restoreAt < 0) restoreAt = 0
+  Editor.highlightByRange(Range.create(restoreAt, restoreAt))
+}
 
 //-----------------------------------------------------------------------------
 
@@ -50,6 +89,13 @@ export async function addIDAndAddToOtherNote(destNoteArg?: string, headingArg?: 
     const numSelectedParas = selectedParagraphsToUse.length
     const firstPara = selectedParagraphsToUse[0]
     logDebug('addIDAndAddToOtherNote', `- first selected para (of ${String(numSelectedParas)}): #${firstPara.lineIndex} {${firstPara.content}}`)
+
+    // Remember the caret so clearing the highlight does not send it to position 0.
+    // Block IDs are appended, so an offset within the paragraph stays valid after the edit.
+    const savedCursor = selection.start
+    const anchorPara = paragraphAtCursor(selectedParagraphsToUse, savedCursor, firstPara)
+    const anchorStart = anchorPara.contentRange?.start
+    const anchorOffset = typeof anchorStart === 'number' ? savedCursor - anchorStart : 0
 
     // Attempt to highlight them to help user check all is well
     highlightSelectionInEditor(selectedParagraphsToUse)
@@ -118,9 +164,8 @@ export async function addIDAndAddToOtherNote(destNoteArg?: string, headingArg?: 
 
     logInfo(pluginJson, `addIDAndAddToOtherNote(): synced ${lineCountStr} to '${displayTitle(destNote)}' under '${headingToFind}'`)
 
-    // unhighlight the previous selection, for safety's sake
-    const emptyRange: TRange = Range.create(0, 0)
-    Editor.highlightByRange(emptyRange)
+    // unhighlight the previous selection, for safety's sake, without moving the caret to the top of the note
+    clearHighlightKeepingCursor(anchorPara.lineIndex, anchorOffset, savedCursor)
   }
   catch (error) {
     logError('Filer/addIDAndAddToOtherNote', error.message)

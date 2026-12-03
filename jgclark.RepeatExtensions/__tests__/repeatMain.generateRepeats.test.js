@@ -148,6 +148,21 @@ describe('generateRepeats batch save (regression)', () => {
     expect(mockSortTasksUnderHeading).not.toHaveBeenCalled()
   })
 
+  test('does not sort when the note is the open Editor but allowedToUseEditor is false', async () => {
+    const { generateRepeats } = require('../src/repeatMain')
+    Editor.filename = 'Home Areas/Garden.md'
+    const noteArg = {
+      filename: 'Home Areas/Garden.md',
+      paragraphs: makeTasksSectionParagraphs(),
+    }
+
+    const count = await generateRepeats(true, noteArg, false)
+
+    expect(count).toBe(4)
+    expect(mockSaveEditorIfNecessary).not.toHaveBeenCalled()
+    expect(mockSortTasksUnderHeading).not.toHaveBeenCalled()
+  })
+
   test('treats a note object passed as the first argument as the note to process', async () => {
     const { generateRepeats } = require('../src/repeatMain')
     const noteArg = {
