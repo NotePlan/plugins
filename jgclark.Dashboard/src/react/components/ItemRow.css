@@ -1,5 +1,5 @@
 /* CSS specific to ItemRow component and its children.
-/* Last updated 2026-09-16 for v2.5.0.b6, @jgclark */
+/* Last updated 2026-12-03 for v2.6.1, @jgclark */
 
 /* Shared layout for task / reminder / project / message rows (was TaskItem.css + TasksFiltered.css) */
 .sectionItemRow {
@@ -59,6 +59,16 @@
 	.emptyIcon {
 		width: 0.9rem;
 	}
+
+	/* Space before each later project name. The first row keeps the same top inset as a task section. */
+	.sectionItemRow.projectItemRow:not(:first-child) {
+		margin-top: 0.35rem;
+	}
+
+	/* Compact scales the circle from the top of its box, which lifts it off the name. Center it instead. */
+	.projectItemRow .svg-pi-wrapper {
+		transform-origin: center center;
+	}
 }
 
 /* Need to override some CSS that comes in the theme */
@@ -106,4 +116,46 @@
 
 .emptyIcon {
   width: 1rem; /* in place of a fixed width icon */
+}
+
+/* Project name on one line with the circle. Progress comment sits under the name, not under the circle.
+   The title chip is inline-flex so its border is inside the row (an inline border paints over the next line). */
+.projectItemBody {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	min-width: 0;
+}
+
+.projectItemTitleLine {
+	display: flex;
+	align-items: center;
+	column-gap: 3px;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.projectItemTitleLine > .projectIcon {
+	align-self: center;
+	display: flex;
+	align-items: center;
+	flex: 0 0 auto;
+	/* DashboardDialog.css sets margin-block-start on every .projectIcon */
+	margin-block-start: 0 !important;
+}
+
+/* TooltipOnKeyPress sets display:inline on its wrapper. That keeps a line-height strut and drops the chip off the circle. */
+.projectItemTitleLine > span {
+	display: flex !important;
+	align-items: center;
+}
+
+.projectItemTitleLine .itemNoteLink {
+	display: inline-flex;
+	align-items: center;
+}
+
+/* Same inset as the name: circle is 1rem, plus its right margin and the title-line gap. */
+.projectItemBody > .projectProgress {
+	margin-left: calc(1rem + 2px + 3px);
 }

@@ -4,6 +4,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
 ## [2.6.1] 2026-12-02
+- Fix: In Compact display, project-name rows no longer overlap the lines around them. Later project names have a gap above them; the first project row keeps the same top inset as the first task row. The progress circle lines up with the name, and a progress comment stays indented under the name.
 - Fix: The Refresh icon spins again while Dashboard is refreshing or still generating. dev: Font Awesome's `fa-spin` class was not rotating this arrow, so the icon now sits in its own spinning wrapper. Extra clicks are ignored while that refresh is running.
 - Fix: A due date written `!YYYY-MM-DD` or `!YYYY-Wnn` in a calendar note now follows the same rules as `!>`. Today (or This Week) includes the open task from its start date through the due date. With no start date, it is included on the due day (or during the due week). While that due date is still ahead it stays out of Overdue, and after that it is overdue. A plain `!` in a regular note is not searched. (This is because there's no cache for the plugin to use to find !dates, and it would take too long to check all the regular notes.)
 
