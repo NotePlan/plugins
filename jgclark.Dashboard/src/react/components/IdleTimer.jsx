@@ -18,9 +18,9 @@ import { dt } from '@helpers/dev'
 // How often to check for things
 const TICK_INTERVAL = 15000 // 15 seconds
 
-// When the computer goes to sleep and wakes up, it can fire multiple queued events at once.
-// We only want to execute the onIdleTimeout function once, so we try to ignore events that seem to have happened during sleep/wake
-const LEGAL_DRIFT_THRESHHOLD = 10000 // 10 seconds
+// A tick later than the idle interval still means the dashboard is due for a refresh
+// (sleep, a hidden window, or a stalled timer). Fire once per idle period. The ref
+// below swallows a burst of ticks that can flush together after wake.
 
 /**
  * Props type for IdleTimer component.
@@ -36,7 +36,18 @@ type IdleTimerProps = {|
 |};
 
 const msToMinutes = (ms: number): number => Math.round(ms / 1000 / 60)
-const msToSeconds = (ms: number): number => Math.round(ms / 1000)
+
+/**
+ * True when the idle window has elapsed, including when the tick is late.
+ * A late tick used to be treated as "the computer was asleep" and skipped, so a
+ * refresh was lost and the clock restarted.
+ * @param {number} elapsedMs
+ * @param {number} idleTime
+ * @returns {boolean}
+ */
+export function shouldRunIdleRefresh(elapsedMs: number, idleTime: number): boolean {
+  return elapsedMs >= idleTime
+}
 
 //------------------------------------------------------------------------------
 
@@ -48,6 +59,7 @@ const msToSeconds = (ms: number): number => Math.round(ms / 1000)
 function IdleTimer({ idleTime, onIdleTimeout, userIsInteracting = false }: IdleTimerProps): React.Node {
   const [lastActivity, setLastActivity] = useState(Date.now())
   const lastMidnightRefreshDateRef = useRef <? string > (null)
+  const firedForThisIdleRef = useRef(false)
   
   // Only reset idle on meaningful interaction. 
   // Do NOT use 'mousemove' - it fires constantly while the cursor is over the window
@@ -55,6 +67,7 @@ function IdleTimer({ idleTime, onIdleTimeout, userIsInteracting = false }: IdleT
   // Similarly 'scroll' is not meaningful interaction.
 
   useEffect(() => {
+    firedForThisIdleRef.current = false
     // Run a 'tick' every 15 seconds to check for midnight refresh and idle timeout
     const interval = setInterval(() => {
       // When dialogs are open, pause: do not fire onIdleTimeout and do not reset lastActivity
@@ -75,12 +88,11 @@ function IdleTimer({ idleTime, onIdleTimeout, userIsInteracting = false }: IdleT
 
       // Check for idle timeout
       const elapsedMs = Date.now() - lastActivity
-      if (elapsedMs >= idleTime) {
-        if ((elapsedMs - LEGAL_DRIFT_THRESHHOLD) < idleTime) {
+      if (shouldRunIdleRefresh(elapsedMs, idleTime)) {
+        if (!firedForThisIdleRef.current) {
+          firedForThisIdleRef.current = true
           onIdleTimeout()
           logDebug('IdleTimer', `${dt().padEnd(19)} Over the ${msToMinutes(idleTime)}m limit (it's been ${getTimeAgoString(new Date(lastActivity))}), calling onIdleTimeout`)
-        } else {
-          logDebug('IdleTimer', `${dt().padEnd(19)} Over the ${msToMinutes(idleTime)}m limit (it's been ${getTimeAgoString(new Date(lastActivity))}), NOT calling onIdleTimeout (computer was probably asleep); Resetting timer...`)
         }
         setLastActivity(Date.now()) // Reset the timer after calling onIdleTimeout
       } else {

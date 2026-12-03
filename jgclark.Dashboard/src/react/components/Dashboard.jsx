@@ -296,7 +296,7 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
       // clo(`Dashboard: in useEffect on dialog details change, previous dialogData=${JSP(reactSettings?.dialogData)}\n...incoming data=${JSP(newSectionItem, 2)}`)
       // used to do the JSON.stringify to compare, but now that an .updated field is used, they will be different
       if (newSectionItem && newSectionItem.updated && JSON.stringify(newSectionItem) !== JSON.stringify(dialogData?.details?.item)) {
-        // TRYING TO FIGURE OUT WHERE hasChild IS BEING SET TO TRUE WHEN IT SHOULDN'T BE I think it's probably the cache update bug
+        // hasChild on a just-edited line used to flip true when children() was stale. See makeDashboardParas.
         newSectionItem?.para?.hasChild ? logDebug('Dashboard', `in useEffect on dialog details change, newSectionItem: ${JSP(newSectionItem, 2)}\n...will update dialogData`) : null
         // logDebug('Dashboard', `in useEffect on ${newSectionItem.ID} dialog details change`)
         newSectionItem.updated = false
@@ -404,11 +404,11 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
     }))
   }
 
-  const autoRefresh = () => {
+  const autoRefresh = useCallback(() => {
     logDebug('Dashboard', `${new Date().toString()} Auto-Refresh time!`)
     const actionType = 'refreshEnabledSections'
     sendActionToPlugin(actionType, { actionType }, 'Auto-Refresh time!', true)
-  }
+  }, [sendActionToPlugin])
 
   // Trigger a once-per-day refresh of enabled sections, independent of idle auto-update settings.
   const handleDateRollover = useCallback(() => {

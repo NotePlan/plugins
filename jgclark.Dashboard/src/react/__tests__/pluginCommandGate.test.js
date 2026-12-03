@@ -5,7 +5,9 @@ import {
   isOpenNoteCommand,
   isQueueableUserMutationCommand,
   isQueueableWhilePluginBusy,
+  isSectionRefreshCommand,
   pluginDataLooksBusy,
+  watchdogMustKeepLock,
 } from '../pluginCommandGate.js'
 
 describe('pluginCommandGate', () => {
@@ -26,6 +28,17 @@ describe('pluginCommandGate', () => {
   test('does not queue refresh or search commands', () => {
     expect(isQueueableWhilePluginBusy('startSearch')).toBe(false)
     expect(isQueueableWhilePluginBusy('refreshEnabledSections')).toBe(false)
+  })
+
+  test('section refresh stays locked until it finishes, even before refreshing is visible', () => {
+    expect(isSectionRefreshCommand('refreshSomeSections')).toBe(true)
+    expect(isSectionRefreshCommand('refreshEnabledSections')).toBe(true)
+    expect(isSectionRefreshCommand('incrementallyRefreshSomeSections')).toBe(true)
+    expect(isSectionRefreshCommand('completeTask')).toBe(false)
+    expect(watchdogMustKeepLock('refreshSomeSections', { refreshing: false })).toBe(true)
+    expect(watchdogMustKeepLock('refreshEnabledSections', null)).toBe(true)
+    expect(watchdogMustKeepLock('completeTask', { refreshing: false })).toBe(false)
+    expect(watchdogMustKeepLock('startSearch', { refreshing: true })).toBe(true)
   })
 
   test('pluginDataLooksBusy treats a section-code refresh list as busy', () => {

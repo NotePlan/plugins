@@ -25,6 +25,7 @@ import {
   getLogSettings,
   handlerResult,
   makeDashboardParas,
+  rereadParagraph,
   setPluginData,
   validateMessageDataForHandler,
 } from './dashboardHelpers'
@@ -824,7 +825,8 @@ export function doContentUpdate(data: MessageDataObject): TBridgeClickHandlerRes
       throw new Error(`No para.note found for filename '${filename}' and content {${content}}`)
     }
 
-    return handlerResult(true, ['UPDATE_LINE_IN_JSON'], { updatedParagraph: makeDashboardParas([para])[0] })
+    // children() on the object just written is stale (see rereadParagraph)
+    return handlerResult(true, ['UPDATE_LINE_IN_JSON'], { updatedParagraph: makeDashboardParas([rereadParagraph(para)])[0] })
   } catch (error) {
     logError('doContentUpdate', error.message)
     return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes: [sectionCode], errorMsg: `${error.message}. I will refresh this Section; please then try again.`, errorMessageLevel: 'ERROR' })
@@ -935,8 +937,9 @@ export function doCyclePriorityStateUp(data: MessageDataObject): TBridgeClickHan
     para.content = updatedContent
     logDebug('doCyclePriorityStateUp', `cycling priority -> {${JSP(updatedContent)}}`)
 
-    // Now ask to update this line in the display
-    return handlerResult(true, ['UPDATE_LINE_IN_JSON'], { updatedParagraph: makeDashboardParas([para])[0] })
+    // Now ask to update this line in the display. Re-read so a shorter priority marker
+    // does not leave children() reporting a phantom child on the next line.
+    return handlerResult(true, ['UPDATE_LINE_IN_JSON'], { updatedParagraph: makeDashboardParas([rereadParagraph(para)])[0] })
   } else {
     logWarn('doCyclePriorityStateUp', `-> unable to find para {${content}} in filename ${filename}`)
     return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes: [sectionCode], errorMsg: `Unable to find para "${content}" in filename: "${filename}". I will refresh this section, then please try again.`, errorMessageLevel: 'WARN' })
@@ -959,8 +962,9 @@ export function doCyclePriorityStateDown(data: MessageDataObject): TBridgeClickH
     para.content = updatedContent
     logDebug('doCyclePriorityStateDown', `cycling priority -> {${updatedContent}}`)
 
-    // Now ask to update this line in the display
-    return handlerResult(true, ['UPDATE_LINE_IN_JSON'], { updatedParagraph: makeDashboardParas([para])[0] })
+    // Now ask to update this line in the display. Re-read so a shorter priority marker
+    // does not leave children() reporting a phantom child on the next line.
+    return handlerResult(true, ['UPDATE_LINE_IN_JSON'], { updatedParagraph: makeDashboardParas([rereadParagraph(para)])[0] })
   } else {
     logWarn('doCyclePriorityStateDown', `-> unable to find para {${content}} in filename ${filename}`)
     return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes: [sectionCode], errorMsg: `Unable to find para "${content}" in filename: "${filename}". I will refresh this section, then please try again.`, errorMessageLevel: 'WARN' })
