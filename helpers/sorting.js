@@ -74,8 +74,11 @@ const RE_HASHTAGS: RegExp = /\B(?:#|＃)((?![\p{N}\-_\/]+(?:$|[^\p{L}\p{M}\p{N}\
 // Mentions follow the same rule. NotePlan reports "@estimate(2)" as the mention "@estimate", so the
 // trailing "(...)" is left out here too -- which also keeps @estimate(2) and @estimate(5) in one sort group.
 const RE_MENTIONS: RegExp = /\B@((?![\p{N}\-_\/]+(?:$|[^\p{L}\p{M}\p{N}\p{S}\-_\/]))[\p{L}\p{M}\p{N}\p{S}\-_\/]{0,59}[\p{L}\p{M}\p{N}\p{S}\-_])/gu
-const RE_LEADING_EXCLAMATIONS: RegExp = /^\s*(!+)/g // at start of content, though allowing for leading whitespace (as NP does)
-const RE_LEADING_PARENS_PRIORITY: RegExp = /^\s*\(([a-zA-z])\)\B/g // must be at start of content
+// Leading '!' only (leading whitespace allowed, as NotePlan does) that needs to be followed by whitespace,
+// to distinguish from !>dates, !dates, ![](image-URL) etc.
+// See getLeadingPriorityMarkerLevel().
+const RE_LEADING_EXCLAMATIONS: RegExp = /^\s*(!+)(?!>?\d{4}-)(?!\[)/g
+const RE_LEADING_PARENS_PRIORITY: RegExp = /^\s*\(([a-zA-z])\)\B/g // e.g. "(A)" or "(w)". Must be at start of content
 export const TASK_TYPES: Array<string> = ['open', 'scheduled', 'done', 'cancelled', 'checklist', 'checklistDone', 'checklistCancelled', 'checklistScheduled']
 export const isTask = (para: TParagraph): boolean => TASK_TYPES.indexOf(para.type) >= 0
 
@@ -175,6 +178,8 @@ export const firstValue = (val: any): string | number => {
  */
 export function getElementsFromTask(content: string, reSearch: RegExp): Array<string> {
   const found = []
+  // Shared /g regexes keep lastIndex. A previous match would otherwise resume mid-string.
+  reSearch.lastIndex = 0
   let matches = reSearch.exec(content)
 
   do {
@@ -183,6 +188,20 @@ export function getElementsFromTask(content: string, reSearch: RegExp): Array<st
     }
   } while ((matches = reSearch.exec(content)) !== null)
   return found
+}
+
+/**
+ * Priority from a marker at the start of the line only: `!` / `!!` / `!!!` / `!!!!` / `>>`.
+ * A leading due date is 0. `>>` (with or without a following space) is 4.
+ * This is the same reading getNumericPriority uses for `!` and `>>` (not `(A)` / `(W)` parens).
+ * @param {string} content
+ * @returns {number} 0 when the line has no leading marker
+ */
+export function getLeadingPriorityMarkerLevel(content: string): number {
+  if (!content) return 0
+  if (/^\s*>>/.test(content)) return 4
+  const marks = getElementsFromTask(content, RE_LEADING_EXCLAMATIONS)
+  return marks[0] ? marks[0].length : 0
 }
 
 /*
@@ -207,7 +226,7 @@ export function getNumericPriority(item: SortableParagraphSubset): number {
   } else if (item.parensPriority[0]) {
     prio = item.parensPriority[0].charCodeAt(0) - 'A'.charCodeAt(0) + 1
     if (prio === 23) prio = 4
-  } else if (item.content.startsWith('>>')) {
+  } else if (/^\s*>>/.test(item.content)) {
     prio = 4
   }
     return prio

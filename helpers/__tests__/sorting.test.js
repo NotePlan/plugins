@@ -635,5 +635,25 @@ describe('sorting.js', () => {
       const result = s.getNumericPriority(s.getSortableTask(paragraph))
       expect(result).toEqual(defaultPriority)
     })
+
+    // Issue #796. A due date at the start of the line is not priority 1.
+    test.each([
+      ['!>2026-12-05 Pay rent', 0],
+      ['!2026-12-05 Pay rent', 0],
+      ['!>2026-W01 Pay rent', 0],
+      ['!2026-W01 Pay rent', 0],
+      ['Pay rent !>2026-12-05', 0],
+      ['! Pay rent !>2026-12-05', 1],
+      ['!Pay rent', 1],
+      ['Pay rent !!', 0],
+      ['!!!! Four', 4],
+      ['>>Urgent', 4],
+      ['![chart](img.png) here', 0],
+      ['Wow! Great news', 0],
+    ])('reads "%s" as priority %i', (content, expected) => {
+      const paragraph = new Paragraph({ type: 'open', content, filename: 'testFile.md' })
+      expect(s.getNumericPriority(s.getSortableTask(paragraph))).toEqual(expected)
+      expect(s.getLeadingPriorityMarkerLevel(content)).toEqual(expected)
+    })
   })
 })

@@ -3,6 +3,13 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.6.2] 2026-12-03
+- Fix: Changing a task's priority in the task dialog no longer marks that task as having children. Shortening the line (`!!` to `!`, `!` to none, `>>` to none) left `children()` on the paragraph just written reporting an empty child on the next line.
+- Fix: Automatic refresh could stop working if the Time Block section was on after waking the device from sleep or changing to being the foreground window. dev: A second Time Block refresh was allowed to start while the first was still running, and both then stuck the plugin thread. The idle timer also skipped a refresh when its check ran late (sleep, or the window in the background) and started the wait over.
+- Fix: Changing a task's priority (the priority buttons in the task dialog, including Interactive Processing) no longer deletes `!` characters elsewhere in the line. (Thanks, @dwertheimer.)
+- Fix: A task that starts with a due date (e.g. `!>date`) is no longer treated as priority 1.
+- Change: Priority down from "no priority" now goes to `>>`. A leading `>>` with no space after it can be cycled. Cycling starts from the same priority the Dashboard shows.
+
 ## [2.6.1] 2026-12-02
 - Fix: In Compact display, project-name rows no longer overlap the lines around them. Later project names have a gap above them; the first project row keeps the same top inset as the first task row. The progress circle lines up with the name, and a progress comment stays indented under the name.
 - Fix: The Refresh icon spins again while Dashboard is refreshing or still generating. dev: Font Awesome's `fa-spin` class was not rotating this arrow, so the icon now sits in its own spinning wrapper. Extra clicks are ignored while that refresh is running.

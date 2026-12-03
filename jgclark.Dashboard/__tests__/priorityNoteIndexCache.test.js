@@ -60,6 +60,17 @@ describe('noteHasOpenUnscheduledPriorityItems', () => {
     expect(noteHasOpenUnscheduledPriorityItems(note)).toBe(false)
   })
 
+  it('returns false when the only leading marker is a due date', () => {
+    // `!YYYY-MM-DD` has no `>`, so this stays "unscheduled" and used to count as priority 1
+    const note = mockNote('!2026-12-05 Pay rent', [mockPara('!2026-12-05 Pay rent', 'open')])
+    expect(noteHasOpenUnscheduledPriorityItems(note)).toBe(false)
+  })
+
+  it('returns true for a leading priority marker that also has a !date due date', () => {
+    const note = mockNote('! Pay rent !2026-12-05', [mockPara('! Pay rent !2026-12-05', 'open')])
+    expect(noteHasOpenUnscheduledPriorityItems(note)).toBe(true)
+  })
+
   it('returns false for scheduled priority para (belongs in Calendar/Overdue)', () => {
     // isOpenNotScheduled rejects paras with >date when type is open
     const note = mockNote('! soon >2024-01-01', [

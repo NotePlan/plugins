@@ -283,9 +283,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     otherControlButtons = otherControlButtons.filter((button): boolean => button.controlStr !== 'unsched')
   }
 
-  // dbw note 2024-10-08: Trying to keep an eye out for an edge case where changing priority then skipping an item
-  // might cause hasChild to be set to true, which seems to make no sense. no idea where it's coming from.
-  // but might be the intermittent cache update issue returning children with the para when there are none
+  // A shorter priority marker used to leave children() on the paragraph just written
+  // reporting an empty child. makeDashboardParas drops that phantom; this log remains while we watch it.
   para?.hasChild ? clo(para, `DialogForTaskItems hasChild ${para.hasChild} para=`) : null
 
   //----------------------------------------------------------------------
