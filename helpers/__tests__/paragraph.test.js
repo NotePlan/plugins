@@ -964,7 +964,8 @@ describe('paragraph.js', () => {
       ['! Pay rent !>2026-12-05', 1],
       ['!Pay rent', 0],
       ['Pay rent !!', 0],
-      ['!!!! Four', 4],
+      ['!!!! Four', 0], // NotePlan has no '!!!!' marker
+      ['!!!!! Five', 0],
       ['>>Urgent', 0],
       ['>> Urgent', 4],
       ['![chart](img.png) here', 0],
@@ -996,11 +997,16 @@ describe('paragraph.js', () => {
       expect(p.changePriority(task('![chart](img.png) here'), '!')).toEqual('! ![chart](img.png) here')
     })
 
-    test('replaces a leading marker that has whitespace after it, including !!!!', () => {
+    test('replaces a leading marker that has whitespace after it', () => {
       expect(p.changePriority(task('!!! Top task'), '')).toEqual('Top task')
       expect(p.changePriority(task('>>Urgent no space'), '!')).toEqual('! >>Urgent no space')
-      expect(p.changePriority(task('! Pay rent !>2026-12-05'), '!!!!')).toEqual('!!!! Pay rent !>2026-12-05')
+      expect(p.changePriority(task('! Pay rent !>2026-12-05'), '>>')).toEqual('>> Pay rent !>2026-12-05')
       expect(p.changePriority(task('Pay rent !!'), '!')).toEqual('! Pay rent !!')
+    })
+
+    test("treats a marker NotePlan doesn't recognise ('!!!!') as no priority", () => {
+      expect(p.changePriority(task('! Pay rent'), '!!!!')).toEqual('Pay rent')
+      expect(p.changePriority(task('!!!! Four'), '')).toEqual('!!!! Four')
     })
 
     test('keeps indent and a task marker, and writes the new marker at the start of the main content', () => {
@@ -1027,7 +1033,7 @@ describe('paragraph.js', () => {
       ['! Pay rent !>2026-12-05', '!! Pay rent !>2026-12-05', 'Pay rent !>2026-12-05'],
       ['!Pay rent', '! !Pay rent', '>> !Pay rent'],
       ['Pay rent !!', '! Pay rent !!', '>> Pay rent !!'],
-      ['!!!! Four', 'Four', '!!! Four'],
+      ['!!!! Four', '! !!!! Four', '>> !!!! Four'],
       ['>>Urgent', '! >>Urgent', '>> >>Urgent'],
       ['* ! Pay rent', '* !! Pay rent', '* Pay rent'],
       ['\t- [ ] >> done', '\t- [ ] done', '\t- [ ] !!! done'],

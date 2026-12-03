@@ -899,7 +899,7 @@ export function removeDuplicateSyncedLines(paras: $ReadOnlyArray<TParagraph>): $
 }
 
 /**
- * Return numeric Priority of a task from a marker at the start of the main content (`!`, `!!`, `!!!`, `!!!!`, `>>`).
+ * Return numeric Priority of a task from a marker at the start of the main content (`!`, `!!`, `!!!`, `>>`).
  * Whitespace has to follow the marker. Indent and a task marker before that are ignored.
  * `>>` is priority 4. No priority is 0.
  * Same reading as sorting's getNumericPriority for these markers (see getLeadingPriorityMarkerLevel).
@@ -923,11 +923,14 @@ export function removeTaskPriorityIndicators(content: string): string {
 // Leading marker only, and only with whitespace after it. `!` / `>>` anywhere else
 // (a due date, "Wow!", an image, `>>Urgent`) stays. Indent and a task marker in front stay too.
 
+// NotePlan's priority markers, indexed by level (0 = none)
+const PRIORITY_LEVELS = ['', '!', '!!', '!!!', '>>']
+
 /**
  * Change the priority in a task to '!', '!!', '!!!', '>>' (or remove priority)
  * @author @dwertheimer updated by @jgclark
  * @param {TParagraph} input - the task/pagraph to be processed
- * @param {string} priorityString - the new priority (!,!!,!!!,!!!! or '' for none)
+ * @param {string} priorityString - the new priority ('!', '!!', '!!!', '>>', or '' for none). Anything else (e.g. '!!!!', which NotePlan doesn't recognise) removes the priority.
  * @param {boolean} - commit the change after the change is made (default false)
  * @returns {string} the resulting updated paragraph's content
  * Note: If the third param is missing or false, THE CHANGE HAS NOT BEEN COMMITTED YET. You should use note.updateParagraph(s) to commit the change you receive back.
@@ -935,12 +938,15 @@ export function removeTaskPriorityIndicators(content: string): string {
  */
 export function changePriority(inputPara: TParagraph, prioStr: string, commitChange?: boolean = false): string {
   const outputPara = inputPara
-  outputPara.content = setLeadingPriorityMarker(outputPara.content, prioStr)
+  let marker = prioStr
+  if (!PRIORITY_LEVELS.includes(marker)) {
+    logWarn('changePriority', `'${prioStr}' is not a NotePlan priority marker, so removing the priority instead`)
+    marker = ''
+  }
+  outputPara.content = setLeadingPriorityMarker(outputPara.content, marker)
   commitChange && outputPara.note ? outputPara.note.updateParagraph(outputPara) : null
   return outputPara.content
 }
-
-const PRIORITY_LEVELS = ['', '!', '!!', '!!!', '>>']
 
 /**
  * Level to cycle from. Uses the same reading as sorting in the Dashboard (getNumericPriority). 

@@ -646,7 +646,8 @@ describe('sorting.js', () => {
       ['! Pay rent !>2026-12-05', 1],
       ['!Pay rent', 0],
       ['Pay rent !!', 0],
-      ['!!!! Four', 4],
+      ['!!!! Four', 0], // NotePlan has no '!!!!' marker
+      ['!!!!! Five', 0],
       ['>>Urgent', 0],
       ['>> Urgent', 4],
       ['![chart](img.png) here', 0],

@@ -156,7 +156,6 @@ export function getSingleTaskOptions(origPara: TParagraph, todayLines: any, cont
     { label: `! Set priority to p1`, value: '__p1__' },
     { label: `!! Set priority to p2`, value: '__p2__' },
     { label: `!!! Set priority to p3`, value: '__p3__' },
-    { label: `!!!! Set priority to p4`, value: '__p4__' },
     { label: `x! Remove priority from task (p0)`, value: '__p0__' },
   ]
   if (NotePlan.environment.platform === 'macOS') {
@@ -287,7 +286,7 @@ export function handlePriorityAction(origPara: TParagraph, userChoice: string): 
     __p1__: '!',
     __p2__: '!!',
     __p3__: '!!!',
-    __p4__: '!!!!',
+    __p4__: '>>', // NotePlan has no '!!!!' marker; '>>' is its highest priority
     '__>>__': '>>',
   }
   const prioritySymbol = priorityMap[userChoice] || ''
