@@ -17,7 +17,7 @@ import DialogMenuButton from './DialogMenuButton.jsx'
 import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
 import ItemNoteLink from './ItemNoteLink.jsx'
 import { buildReactSettingsAfterIPAdvance, ipItemsHaveBeenSkipped, withUpdatedItemContent } from './interactiveProcessingHelpers.js'
-import { getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, mapRenderedOffsetToRaw } from './taskDialogHelpers.js'
+import { findLatestLineContent, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, mapRenderedOffsetToRaw } from './taskDialogHelpers.js'
 import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
 import { playDialogEnterAnimation as playIPEnterAnimation, playDialogExitAnimation as playIPExitAnimation } from './dialogTransitions.js'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
@@ -159,6 +159,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const [contentHasChanged, setContentHasChanged] = useState(false) // used to track if the content has changed
   const [editorFocused, setEditorFocused] = useState(false)
   const [editorKey, setEditorKey] = useState(0) // bumped to remount the editor (Revert)
+  const { sendActionToPlugin, reactSettings, setReactSettings, dashboardSettings, pluginData } = useAppContext()
+
   // The item text shows formatted (as on Dashboard rows) until you choose to edit it, which swaps in the raw text editor
   const [showRawText, setShowRawText] = useState(false)
   // Text just sent with Update, shown until this item's data catches up (or we move to another item)
@@ -166,6 +168,21 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
 
   // Each new item (e.g. the next one in Interactive Processing) starts formatted again
   const itemIDForReset = detailsMessageObject?.item?.ID
+
+  // Actions that leave the dialog open (e.g. priority up/down) change the line in the note, and the plugin sends the
+  // Dashboard the line's new text. Pick that up, as the plugin finds the line by its text when the next button is pressed.
+  const latestLineContent = findLatestLineContent(pluginData?.sections, detailsMessageObject?.item?.para)
+  const prevLatestLineContentRef: { current: ?string } = useRef(latestLineContent)
+  useEffect(() => {
+    const previous = prevLatestLineContentRef.current
+    prevLatestLineContentRef.current = latestLineContent
+    // Only act when the Dashboard's copy of the line changes (not when we move to another item)
+    if (latestLineContent == null || previous == null || latestLineContent === previous) return
+    if (!itemIDForReset || latestLineContent === detailsMessageObject?.item?.para?.content) return
+    logDebug('DialogForTaskItems', `line changed in the Dashboard data; dialog now uses {${latestLineContent}}`)
+    setSavedContent(null)
+    setReactSettings((prev) => withUpdatedItemContent(prev, itemIDForReset, latestLineContent))
+  }, [latestLineContent])
   useEffect(() => {
     setShowRawText(false)
     setSavedContent(null)
@@ -194,7 +211,6 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   // Context (before validate / early return - Rules of Hooks)
   //----------------------------------------------------------------------
 
-  const { sendActionToPlugin, reactSettings, setReactSettings, dashboardSettings, pluginData } = useAppContext()
   const { interactiveProcessing } = reactSettings ?? {}
   const { currentIPIndex, totalTasks } = interactiveProcessing || {}
   const { enableInteractiveProcessing, enableInteractiveProcessingTransitions } = dashboardSettings || {}

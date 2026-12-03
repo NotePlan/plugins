@@ -255,3 +255,23 @@ export function mapRenderedOffsetToRaw(rendered: string, raw: string, renderedOf
   if (offset >= r.length) return w.length
   return Math.round((w.length * offset) / r.length)
 }
+
+/**
+ * The current text of the dialog's line, as the Dashboard's latest data has it. Actions that leave the dialog open
+ * (e.g. the priority buttons) change the line in the note, and the plugin sends back updated section data; the
+ * dialog must pick that text up, because the plugin finds the line by its text next time.
+ * Matches on note filename + line number rather than item ID, as IDs are positional and can be reused after a refresh.
+ * @param {?Array<any>} sections - pluginData.sections
+ * @param {?{ filename?: string, lineIndex?: number }} dialogPara - the dialog item's para
+ * @returns {?string} the line's latest text, or null if it isn't in the data
+ */
+export function findLatestLineContent(sections: ?Array<any>, dialogPara: ?{ +filename?: string, +lineIndex?: number, ... }): ?string {
+  if (!sections || !dialogPara?.filename || typeof dialogPara.lineIndex !== 'number') return null
+  for (const section of sections) {
+    for (const item of section?.sectionItems ?? []) {
+      const p = item?.para
+      if (p && p.filename === dialogPara.filename && p.lineIndex === dialogPara.lineIndex && typeof p.content === 'string') return p.content
+    }
+  }
+  return null
+}

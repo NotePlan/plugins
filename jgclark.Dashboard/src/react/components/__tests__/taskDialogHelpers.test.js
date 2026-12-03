@@ -1,6 +1,6 @@
 // @flow
 /* globals describe, expect, test */
-import { addDaysISO, daysFromToday, formatShortDate, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, mapRenderedOffsetToRaw, parseISODateLocal } from '../taskDialogHelpers.js'
+import { addDaysISO, daysFromToday, formatShortDate, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, findLatestLineContent, isSkipSwipe, mapRenderedOffsetToRaw, parseISODateLocal } from '../taskDialogHelpers.js'
 
 const TODAY = '2026-11-19'
 const LOCALE = 'en-US'
@@ -160,5 +160,24 @@ describe('taskDialogHelpers', () => {
       expect(mapRenderedOffsetToRaw('abc', 'abc ^x', 3)).toBe(3)
     })
   })
+
+  describe('findLatestLineContent', () => {
+    const sections: any = [
+      { sectionCode: 'DT', sectionItems: [{ ID: '0-0', para: { filename: '20261201.md', lineIndex: 3, content: 'other' } }] },
+      { sectionCode: 'O', sectionItems: [{ ID: '1-0', para: { filename: '20261201.md', lineIndex: 5, content: '! new text' } }] },
+    ]
+    test('finds the line by filename and line number, whatever its ID', () => {
+      expect(findLatestLineContent(sections, { filename: '20261201.md', lineIndex: 5 })).toBe('! new text')
+    })
+    test('returns null when the line is not in the data', () => {
+      expect(findLatestLineContent(sections, { filename: '20261201.md', lineIndex: 9 })).toBeNull()
+      expect(findLatestLineContent(sections, { filename: 'other.md', lineIndex: 5 })).toBeNull()
+    })
+    test('returns null without enough to match on', () => {
+      expect(findLatestLineContent(null, { filename: 'a.md', lineIndex: 1 })).toBeNull()
+      expect(findLatestLineContent(sections, { filename: '20261201.md' })).toBeNull()
+    })
+  })
 })
+
 
