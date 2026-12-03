@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Which Dashboard WebView commands may be queued while the plugin is busy.
 // Open-note clicks used to be dropped, so a task click during a long search did nothing.
-// Last updated 2026-11-05 for v2.6.0.b10
+// Last updated 2026-12-03 for v2.6.2
 //--------------------------------------------------------------------------
 
 const MUTATION_COMMANDS = [

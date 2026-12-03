@@ -21,6 +21,7 @@ import {
 import { applyDemoModeGenerationOverrides, getSomeSectionsData, sectionCodesNeedRemindersFetch } from './dataGeneration'
 import { getRemindersGeneratedData, type TRemindersGeneratedData } from './dataGenerationReminders'
 import { syncTagSectionsWithSettings } from './dashboardSettingsClean'
+import { endGeneration, tryBeginGeneration } from './generationLock'
 import { uniqueSectionCodes } from './react/components/Section/sectionHelpers'
 import { isTagMentionCacheGenerationScheduled } from './tagMentionCache'
 import {
@@ -108,6 +109,11 @@ export async function incrementallyRefreshSomeSections(
   setFullRefreshDate: boolean = false,
   seedReactWindowData: ?TAnyObject = null,
 ): Promise<TBridgeClickHandlerResult> {
+  // Before any await. A second command that waits here deadlocks the JSContext.
+  if (!tryBeginGeneration()) {
+    logInfo('incrementallyRefreshSomeSections', 'Generation already running; ignoring overlapping refresh')
+    return handlerResult(true, [], { errorMsg: 'Generation already running; ignoring overlapping refresh', errorMessageLevel: 'INFO' })
+  }
   try {
     const start = new Date()
     const incomingSectionCodes = data.sectionCodes
@@ -190,6 +196,7 @@ export async function incrementallyRefreshSomeSections(
         cachedRemindersData,
         extraPatch,
         carriedReactWindowData,
+        true,
       )
       if (sectionResult.reactWindowData) {
         carriedReactWindowData = sectionResult.reactWindowData
@@ -238,6 +245,8 @@ export async function incrementallyRefreshSomeSections(
     await setPluginData({ refreshing: false, firstRun: false, perspectiveChanging: false }, `Error in incrementallyRefreshSomeSections; closing modal spinner`)
     logError('incrementallyRefreshSomeSections', error)
     return handlerResult(false, [], { errorMsg: error.message, errorMessageLevel: 'ERROR' })
+  } finally {
+    endGeneration()
   }
 }
 
@@ -261,6 +270,10 @@ export async function incrementallyRefreshSomeSections(
  * @returns {TBridgeClickHandlerResult}
  */
 export async function batchReplaceSections(data: MessageDataObject): Promise<TBridgeClickHandlerResult> {
+  if (!tryBeginGeneration()) {
+    logInfo('batchReplaceSections', 'Generation already running; ignoring overlapping refresh')
+    return handlerResult(true, [], { errorMsg: 'Generation already running; ignoring overlapping refresh', errorMessageLevel: 'INFO' })
+  }
   try {
     const start = new Date()
     const { sectionCodes } = data
@@ -321,6 +334,8 @@ export async function batchReplaceSections(data: MessageDataObject): Promise<TBr
     await setPluginData({ refreshing: false, firstRun: false, perspectiveChanging: false }, `Error in batchReplaceSections; closing modal spinner`)
     logError('batchReplaceSections', error)
     return handlerResult(false, [], { errorMsg: error.message, errorMessageLevel: 'ERROR' })
+  } finally {
+    endGeneration()
   }
 }
 
@@ -339,6 +354,7 @@ export async function batchReplaceSections(data: MessageDataObject): Promise<TBr
  * @param {?TRemindersGeneratedData} cachedRemindersData? - prefetched Reminders payload reused across an incremental batch
  * @param {?TAnyObject} extraPluginDataPatch? - folded into this call's setPluginData (used by incrementallyRefreshSomeSections on the last section so spinner / firstRun / lastFullRefresh do not need a trailing extra redraw)
  * @param {?TAnyObject} carriedReactWindowData? - plugin-side window payload from a prior section in an incremental loop (skips getGlobalSharedData)
+ * @param {boolean} callerHoldsGenerationLock? - true when incrementallyRefreshSomeSections already took the lock
  * @returns {TBridgeClickHandlerResult}
  */
 export async function refreshSomeSections(
@@ -347,10 +363,16 @@ export async function refreshSomeSections(
   cachedRemindersData?: ?TRemindersGeneratedData,
   extraPluginDataPatch?: ?TAnyObject,
   carriedReactWindowData?: ?TAnyObject,
+  callerHoldsGenerationLock: boolean = false,
 ): Promise<TBridgeClickHandlerResult> {
   // Track whether *this* call turned on the section spinner, so we always clear it even if the
   // entry snapshot of pluginData.refreshing would make the old end-check skip clearing.
   let weSetRefreshing = false
+  const acquiredHere = callerHoldsGenerationLock ? false : tryBeginGeneration()
+  if (!callerHoldsGenerationLock && !acquiredHere) {
+    logInfo('refreshSomeSections', 'Generation already running; ignoring overlapping refresh')
+    return handlerResult(true, [], { reactWindowData: carriedReactWindowData })
+  }
   try {
     const startTime = new Date()
     let sectionCodesToRefresh = data.sectionCodes
@@ -480,5 +502,7 @@ export async function refreshSomeSections(
     await setPluginData({ refreshing: false }, `Error in refreshSomeSections; closing modal spinner`)
     logError('refreshSomeSections', error.message)
     return handlerResult(false, [], { errorMsg: error.message, errorMessageLevel: 'ERROR' })
+  } finally {
+    if (acquiredHere) endGeneration()
   }
 }

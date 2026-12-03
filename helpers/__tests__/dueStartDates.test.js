@@ -6,7 +6,7 @@ if (typeof global.Calendar === 'undefined') global.Calendar = {}
 import moment from 'moment/min/moment-with-locales'
 import { relativeDateFromNumber } from '../dateTime'
 import { getNPWeekData } from '../NPdateTime'
-import { contentWithoutDueDate, daysBeforeDueDate, daysBetweenStartAndDueDate, daysUntilWeekDue, dueDateChip, explainStartDueWindow, explainThisWeekSpan, hasDueDate, hasStartAndDueDate, replaceFarDueDatesWithChips, thisWeekIsInStartDueWeekSpan, todayIsBetweenStartAndDueDate, weekDueIsPast } from '../dueStartDates'
+import { contentWithoutDueDate, daysBeforeDueDate, daysBetweenStartAndDueDate, daysUntilWeekDue, dayDueIsToday, dueDateChip, dueIsPast, dueIsStillAhead, explainStartDueWindow, explainThisWeekSpan, hasDueDate, hasStartAndDueDate, replaceFarDueDatesWithChips, shouldLeaveOverdueForDueDate, showInThisWeekForDueDate, showInTodayForDueDate, thisWeekIsInStartDueWeekSpan, todayIsBetweenStartAndDueDate, weekDueIsPast, weekDueIsThisWeek } from '../dueStartDates'
 
 const isoOffset = (days) => moment().startOf('day').add(days, 'days').format('YYYY-MM-DD')
 
@@ -171,12 +171,15 @@ describe('helpers/dueStartDates', () => {
       expect(todayIsBetweenStartAndDueDate(`>${isoOffset(1)} !>${isoOffset(5)}`)).toBe(false)
       expect(todayIsBetweenStartAndDueDate(`>${isoOffset(-5)} !>${isoOffset(-1)}`)).toBe(false)
     })
-    test('false when the !> due date or the start date is missing', () => {
+    test('false when the due date or the start date is missing', () => {
       expect(todayIsBetweenStartAndDueDate(`!>${isoOffset(3)}`)).toBe(false)
+      expect(todayIsBetweenStartAndDueDate(`!${isoOffset(3)}`)).toBe(false)
       expect(todayIsBetweenStartAndDueDate(`>${isoOffset(-1)}`)).toBe(false)
     })
-    test('a plain ! date plus a start date is not this window', () => {
-      expect(todayIsBetweenStartAndDueDate(`>${isoOffset(-1)} !${isoOffset(3)}`)).toBe(false)
+    test('a plain ! date plus a start date opens the same window', () => {
+      expect(todayIsBetweenStartAndDueDate(`>${isoOffset(-1)} !${isoOffset(3)}`)).toBe(true)
+      expect(todayIsBetweenStartAndDueDate(`>${isoOffset(1)} !${isoOffset(3)}`)).toBe(false)
+      expect(todayIsBetweenStartAndDueDate(`>${isoOffset(-4)} !${isoOffset(-1)}`)).toBe(false)
     })
     test('the > inside !> is not the start date', () => {
       expect(todayIsBetweenStartAndDueDate(`task !>${isoOffset(-1)} !>${isoOffset(2)}`)).toBe(false)
@@ -193,8 +196,24 @@ describe('helpers/dueStartDates', () => {
       expect(explainStartDueWindow(inside).startsWith('in window')).toBe(true)
       expect(explainStartDueWindow(before)).toContain('before start')
       expect(explainStartDueWindow(after)).toContain('after due')
-      expect(explainStartDueWindow(plainBang)).toBe('no !> due date')
+      expect(explainStartDueWindow(plainBang).startsWith('in window')).toBe(true)
       expect(explainStartDueWindow(`!>${isoOffset(2)}`)).toBe('no start date')
+      expect(explainStartDueWindow(`>${isoOffset(-1)}`)).toBe('no due date')
+    })
+  })
+
+  describe('showInTodayForDueDate()', () => {
+    test('includes the span and a due day with no start date', () => {
+      expect(showInTodayForDueDate(`>${isoOffset(-2)} !${isoOffset(2)}`)).toBe(true)
+      expect(showInTodayForDueDate(`!${isoOffset(0)}`)).toBe(true)
+      expect(dayDueIsToday(`!${isoOffset(0)}`)).toBe(true)
+    })
+    test('leaves out a future or past due day when there is no start date', () => {
+      expect(showInTodayForDueDate(`!${isoOffset(2)}`)).toBe(false)
+      expect(showInTodayForDueDate(`!${isoOffset(-1)}`)).toBe(false)
+    })
+    test('a start date still in the future keeps today out, even on the due day', () => {
+      expect(showInTodayForDueDate(`>${isoOffset(1)} !${isoOffset(0)}`)).toBe(false)
     })
   })
 
@@ -208,9 +227,10 @@ describe('helpers/dueStartDates', () => {
       expect(thisWeekIsInStartDueWeekSpan(`>${weekSpec(1)} !>${weekSpec(2)}`)).toBe(false)
       expect(thisWeekIsInStartDueWeekSpan(`>${weekSpec(-3)} !>${weekSpec(-1)}`)).toBe(false)
     })
-    test('false without a week start, and for a plain week due', () => {
+    test('false without a week start, and a plain week due uses the same span', () => {
       expect(thisWeekIsInStartDueWeekSpan(`!>${weekSpec(1)}`)).toBe(false)
-      expect(thisWeekIsInStartDueWeekSpan(`>${weekSpec(-1)} !${weekSpec(1)}`)).toBe(false)
+      expect(thisWeekIsInStartDueWeekSpan(`>${weekSpec(-1)} !${weekSpec(1)}`)).toBe(true)
+      expect(thisWeekIsInStartDueWeekSpan(`>${weekSpec(1)} !${weekSpec(2)}`)).toBe(false)
     })
     test('the > inside !> is not the start week, and a day start does not count', () => {
       expect(explainThisWeekSpan(`!>${weekSpec(1)}`)).toBe('no start week')
@@ -228,6 +248,38 @@ describe('helpers/dueStartDates', () => {
       expect(explainThisWeekSpan(inside).startsWith('in week span')).toBe(true)
       expect(explainThisWeekSpan(before)).toContain('before start week')
       expect(explainThisWeekSpan(after)).toContain('after due week')
+      expect(explainThisWeekSpan(`!>${weekSpec(1)}`)).toBe('no start week')
+      expect(explainThisWeekSpan('task')).toBe('no start week and no week due')
+    })
+  })
+
+  describe('showInThisWeekForDueDate()', () => {
+    test('includes the span and the due week when there is no start week', () => {
+      expect(showInThisWeekForDueDate(`>${weekSpec(-1)} !${weekSpec(1)}`)).toBe(true)
+      expect(showInThisWeekForDueDate(`!${weekSpec(0)}`)).toBe(true)
+      expect(weekDueIsThisWeek(`!${weekSpec(0)}`)).toBe(true)
+    })
+    test('leaves out a future or past due week when there is no start week', () => {
+      expect(showInThisWeekForDueDate(`!${weekSpec(1)}`)).toBe(false)
+      expect(showInThisWeekForDueDate(`!${weekSpec(-1)}`)).toBe(false)
+    })
+  })
+
+  describe('shouldLeaveOverdueForDueDate()', () => {
+    test('a calendar note stays out while the due date is today or ahead', () => {
+      expect(shouldLeaveOverdueForDueDate(`!${isoOffset(2)}`, true)).toBe(true)
+      expect(shouldLeaveOverdueForDueDate(`!${isoOffset(0)}`, true)).toBe(true)
+      expect(shouldLeaveOverdueForDueDate(`>${isoOffset(-2)} !${isoOffset(2)}`, true)).toBe(true)
+      expect(dueIsStillAhead(`!${isoOffset(2)}`)).toBe(true)
+    })
+    test('a calendar note is overdue once the due date has passed', () => {
+      expect(shouldLeaveOverdueForDueDate(`!${isoOffset(-1)}`, true)).toBe(false)
+      expect(dueIsPast(`!${isoOffset(-1)}`)).toBe(true)
+    })
+    test('a regular note stays out only for a !> window', () => {
+      expect(shouldLeaveOverdueForDueDate(`>${isoOffset(-1)} !>${isoOffset(2)}`, false)).toBe(true)
+      expect(shouldLeaveOverdueForDueDate(`>${isoOffset(-1)} !${isoOffset(2)}`, false)).toBe(false)
+      expect(shouldLeaveOverdueForDueDate(`!${isoOffset(2)}`, false)).toBe(false)
     })
   })
 

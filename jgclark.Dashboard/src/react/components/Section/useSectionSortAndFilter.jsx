@@ -527,12 +527,18 @@ export function itemSort(a: TSectionItem, b: TSectionItem): number {
  */
 export function reorderChildrenAfterParents(data: Array<Object>): Array<Object> {
   const orderedData = []
+  const ids: Set<string> = new Set()
+  data.forEach((obj) => {
+    if (obj?.ID) ids.add(obj.ID)
+  })
   // Explicit type arguments: the values are the buckets pushed to below, keyed by parentID.
+  // A parentID that is not in this array is treated as no parent, so the child stays in sort order
+  // instead of being dropped or attached to a different task.
   const map: Map<string, Array<Object>> = new Map()
 
   // Create a map to store objects by parent
   data.forEach((obj) => {
-    const parent = obj.parentID ? obj.parentID : ''
+    const parent = obj.parentID && ids.has(obj.parentID) ? obj.parentID : ''
     if (!map.has(parent)) {
       map.set(parent, [])
     }

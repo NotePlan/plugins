@@ -26,12 +26,13 @@ type Props = {
   item: TSectionItem,
   // children: Array<Node>,
   thisSection: TSection,
+  orphanChild?: boolean,
 }
 
 /**
  * Represents the main content for a single item within a section
  */
-function ItemContent({ item /*, children */, thisSection }: Props): React.Node {
+function ItemContent({ item /*, children */, thisSection, orphanChild }: Props): React.Node {
   const { sendActionToPlugin, setReactSettings, dashboardSettings, pluginData } = useAppContext()
   const timeblockMustContainString = pluginData?.notePlanSettings?.timeblockMustContainString ?? ''
 
@@ -78,8 +79,13 @@ function ItemContent({ item /*, children */, thisSection }: Props): React.Node {
 
   // If hasChild, then set suitable display indicator
   // (Earlier options had used 'fa-arrow-down-from-line' and 'fa-block-quote' icons. But switched to ellipsis to match what main Editor added in 3.15.2)
-  const possParentIcon = dashboardSettings.parentChildMarkersEnabled && item.para?.hasChild ? <i className="fa-solid fa-ellipsis parentMarkerIcon"></i> : ''
-  const possChildMarker = ''
+  const possParentIcon = dashboardSettings.parentChildMarkersEnabled && item.para?.hasChild ? <span className="parentMarkerEllipsis" title="Parent task, whose children are currently not shown">•••</span> : ''
+  // Separate from the parent ellipsis: this row is a sub-task and its parent is not in the list.
+  const possChildMarker = orphanChild ? (
+    <span className="orphanChildMarkerEllipsis" title="Sub-task; its parent is not currently shown in this section">•••</span>
+  ) : (
+    ''
+  )
 
   // Show the folder and note name after the item content, if wanted (and not a project next action child)
   const isProjectNextActionChild = (effectiveSectionCode === 'PROJACT' || effectiveSectionCode === 'PROJREVIEW') && Boolean(item.parentID)
@@ -119,9 +125,9 @@ function ItemContent({ item /*, children */, thisSection }: Props): React.Node {
 
   return (
     <div className="sectionItemContent taskItemContent">
-      {possChildMarker}
       {/* Keep task text + parent marker + edit together; note link alone is RHS in Compact */}
       <span className="taskItemMainText">
+        {possChildMarker}
         {dueChip != null && dueChip.urgent && OVERDUE_CHIP_PLACE === 'start' ? <DueDateChip chip={dueChip} place="start" /> : null}
         <a className="content" onClick={(e) => handleTaskClick(e)} dangerouslySetInnerHTML={{ __html: mainContent }}></a>
         {dueChip != null && (!dueChip.urgent || OVERDUE_CHIP_PLACE === 'end') ? <DueDateChip chip={dueChip} place="end" /> : null}

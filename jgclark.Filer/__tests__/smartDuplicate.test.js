@@ -3,7 +3,7 @@
 /* global jest, describe, test, expect, beforeAll */
 import { CustomConsole } from '@jest/console'
 import { DataStore, Editor, simpleFormatter } from '@mocks/index'
-import { buildDuplicateLines, describeNextPeriod, paragraphsInActivePart } from '../src/smartDuplicate'
+import { applyProjectFrontmatter, buildDuplicateLines, describeNextPeriod, paragraphsInActivePart } from '../src/smartDuplicate'
 import type { DuplicateLine } from '../src/smartDuplicate'
 
 beforeAll(() => {
@@ -208,6 +208,8 @@ describe('smartDuplicate', () => {
       expect(built.rawLines).toContain('Previous: [[Area 2026]]・[[Area 2025]]')
       const h1 = built.rawLines.indexOf('# Area 2027')
       expect(built.rawLines[h1 + 1].startsWith('Note:')).toBe(true)
+      expect(built.rawLines[h1 + 2]).toBe('Previous: [[Area 2026]]・[[Area 2025]]')
+      expect(built.rawLines[h1 + 3]).toBe('Aim')
     })
 
     test('adds a Previous line directly under the H1 when the source has none', () => {
@@ -223,8 +225,95 @@ describe('smartDuplicate', () => {
         true,
       )
       const h1 = built.rawLines.indexOf('# Area 2027')
-      expect(built.rawLines[h1 + 1]).toBe('Previous: [[Area 2026]]')
-      expect(built.rawLines[h1 + 2].startsWith('Note:')).toBe(true)
+      expect(built.rawLines[h1 + 1].startsWith('Note:')).toBe(true)
+      expect(built.rawLines[h1 + 2]).toBe('Previous: [[Area 2026]]')
+      expect(built.rawLines[h1 + 3]).toBe('Aim')
+    })
+
+    test('puts the duplication note, then Previous, then Next directly under the H1', () => {
+      const built = buildDuplicateLines(
+        [
+          line({ type: 'title', content: 'Area 2026', rawContent: '# Area 2026', headingLevel: 1, lineIndex: 0 }),
+          line({ content: 'Aim', rawContent: 'Aim', lineIndex: 1 }),
+          line({ content: 'Next: [[Area 2027]]', rawContent: 'Next: [[Area 2027]]', lineIndex: 2 }),
+          line({ content: 'Previous: [[Area 2025]]', rawContent: 'Previous: [[Area 2025]]', lineIndex: 3 }),
+        ],
+        'open',
+        'Area 2027',
+        'Area 2026',
+        'year',
+        true,
+      )
+      const h1 = built.rawLines.indexOf('# Area 2027')
+      expect(built.rawLines[h1 + 1].startsWith('Note:')).toBe(true)
+      expect(built.rawLines[h1 + 2]).toBe('Previous: [[Area 2026]]・[[Area 2025]]')
+      expect(built.rawLines[h1 + 3]).toBe('Next: [[Area 2027]]')
+      expect(built.rawLines[h1 + 4]).toBe('Aim')
+    })
+
+    test('keeps tab indentation when reopening a nested task', () => {
+      const built = buildDuplicateLines(
+        [
+          line({ type: 'title', content: 'Old', rawContent: '# Old', headingLevel: 1, lineIndex: 0 }),
+          line({ type: 'open', content: 'Parent', rawContent: '* Parent', lineIndex: 1 }),
+          line({ type: 'done', content: 'Child @done(2026-01-01)', rawContent: '\t* [x] Child @done(2026-01-01)', indents: 1, lineIndex: 2 }),
+          line({ type: 'checklistDone', content: 'Nested', rawContent: '\t\t+ [x] Nested @done', indents: 2, lineIndex: 3 }),
+        ],
+        'reopen',
+        'New',
+        'Old',
+        'year',
+      )
+      expect(built.rawLines).toContain('\t* [ ] Child')
+      expect(built.rawLines).toContain('\t\t+ [ ] Nested')
+    })
+  })
+
+  describe('applyProjectFrontmatter()', () => {
+    test('adds a year to existing start and due, sets reviewed, and drops completed', () => {
+      const result = applyProjectFrontmatter(
+        [
+          '---',
+          'project: #project',
+          'start: 2025-08-09',
+          'due: 2026-01-30',
+          'reviewed: 2026-02-14',
+          'completed: 2026-04-26',
+          'title: Yearly Planning 2027',
+          '---',
+          '# Yearly Planning 2027',
+        ],
+        '+1y',
+        '2026-12-01',
+      )
+      expect(result).toEqual([
+        '---',
+        'project: #project',
+        'start: 2026-08-09',
+        'due: 2027-01-30',
+        'reviewed: 2026-12-01',
+        'title: Yearly Planning 2027',
+        '---',
+        '# Yearly Planning 2027',
+      ])
+    })
+
+    test('adds a quarter to an existing due date', () => {
+      const result = applyProjectFrontmatter(
+        ['---', 'due: 2026-01-30', '---', '# Area'],
+        '+1q',
+        '2026-12-01',
+      )
+      expect(result[1]).toBe('due: 2026-04-30')
+    })
+
+    test('leaves start and due alone when the source has neither', () => {
+      const result = applyProjectFrontmatter(
+        ['---', 'title: Area 2027', '---', '# Area 2027'],
+        '+1y',
+        '2026-12-01',
+      )
+      expect(result).toEqual(['---', 'title: Area 2027', 'reviewed: 2026-12-01', '---', '# Area 2027'])
     })
   })
 })

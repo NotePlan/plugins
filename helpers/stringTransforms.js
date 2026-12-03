@@ -28,6 +28,19 @@ import {
 } from '@helpers/regex'
 
 /**
+ * Collapse repeated spaces to a single space and remove trailing whitespace.
+ * Leading spaces and tabs are left unchanged.
+ * @param {string} input
+ * @returns {string}
+ */
+export function collapseRepeatedSpaces(input: string): string {
+  const indentMatch = input.match(/^[ \t]*/)
+  const indent = indentMatch ? indentMatch[0] : ''
+  const rest = input.slice(indent.length).replace(/[ \t]+$/g, '').replace(/ {2,}/g, ' ')
+  return indent + rest
+}
+
+/**
  * Truncate visible part of HTML string, without removing any HTML tags, or markdown links.
  * @author @jgclark
  * @tests in jest file
@@ -434,11 +447,9 @@ export function stripBlockIDsFromString(original: string): string {
   if (captures.length > 0) {
     for (const capture of captures) {
       // logDebug('stripBlockIDsFromString', `- found '${capture[0]}'`)
-      output = output
-        .replace(capture[0], '')
-        .replace(/\s{2,}/, ' ')
-        .trimRight()
+      output = output.replace(capture[0], '')
     }
+    output = collapseRepeatedSpaces(output)
   }
   return output
 }

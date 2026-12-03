@@ -16,9 +16,9 @@ import {
   RE_SIMPLE_URI_MATCH,
   RE_SIMPLE_URI_MATCH_G,
 } from '@helpers/regex'
+import { collapseRepeatedSpaces, stripLinksFromString } from '@helpers/stringTransforms'
 import { getLineMainContentPos } from '@helpers/search'
-import { getElementsFromTask } from '@helpers/sorting'
-import { stripBlockIDsFromString, stripDateRefsFromString, stripAllTagssFromString, stripLinksFromString } from '@helpers/stringTransforms'
+import { getElementsFromTask, getLeadingPriorityMarkerLevel, getNumericPriorityFromPara, setLeadingPriorityMarker, stripLeadingPriorityMarker } from '@helpers/sorting'
 import { parseTeamspaceFilename } from '@helpers/teamspace'
 
 //-----------------------------------------------------------------------------
@@ -65,7 +65,7 @@ export function stripAllURIsAndNoteLinks(input: string): string {
 }
 
 /**
- * Remove all @done(YYYY-MM-DD HH:MM[AM|PM]) mentions from a string, and then remove any trailing whitespace, and collapse multiple spaces into one.
+ * Remove all @done(YYYY-MM-DD HH:MM[AM|PM]) mentions from a string, then tidy spacing.
  * @author @jgclark
  *
  * @tests available in jest file
@@ -73,11 +73,11 @@ export function stripAllURIsAndNoteLinks(input: string): string {
  * @returns {string}
  */
 export function stripDoneDateTimeMentions(input: string): string {
-  return input.replace(RE_DONE_MENTION_G, '').replace(/[ \t]+$/g, '').replace(/[ \t]+/g, ' ')
+  return collapseRepeatedSpaces(input.replace(RE_DONE_MENTION_G, ''))
 }
 
 /**
- * Remove every `@done`, `@done(YYYY-MM-DD)`, or `@done(YYYY-MM-DD time)` mention from a line. Also remove any trailing whitespace, and collapse multiple spaces into one.
+ * Remove every `@done`, `@done(YYYY-MM-DD)`, or `@done(YYYY-MM-DD time)` mention from a line, then tidy spacing.
  * Note: Date-only `@done(...)` or bare `@done` is left in place by stripDoneDateTimeMentions().
  * The dated form is matched first so a bare `@done` does not leave the parentheses behind.
  * @param {string} input
@@ -85,7 +85,7 @@ export function stripDoneDateTimeMentions(input: string): string {
  */
 export function stripDoneMentions(input: string): string {
   const re = new RegExp(`\\s*(?:${RE_DONE_DATE_OPT_TIME.source}|@done\\b)`, 'gi')
-  return input.replace(re, '').replace(/[ \t]+$/g, '').replace(/[ \t]+/g, ' ')
+  return collapseRepeatedSpaces(input.replace(re, ''))
 }
 
 /**
@@ -899,25 +899,15 @@ export function removeDuplicateSyncedLines(paras: $ReadOnlyArray<TParagraph>): $
 }
 
 /**
- * Get number of consecutive '!' in 'content' that aren't at the start/end of a word, or preceding a '['
- * From 3.9.4 there are also `>>` working-on markers at the start of 'content', which are treated as priority 4.
+ * Return numeric Priority of a task from a marker at the start of the main content (`!`, `!!`, `!!!`, `!!!!`, `>>`).
+ * Whitespace has to follow the marker. Indent and a task marker before that are ignored.
+ * `>>` is priority 4. No priority is 0.
+ * Same reading as sorting's getNumericPriority for these markers (see getLeadingPriorityMarkerLevel).
  * @param {string} content
- * @returns {string} number of !, or 4 if line is flagged as 'working-on', or -1
+ * @returns {number} 0 (none) to 4.
  */
 export function getTaskPriority(content: string): number {
-  if (content.match(/\B\!+\B(?!\[)/)) {
-    // not in middle of word, or starting an image tag
-    // Note: this second (unanchored) match is guaranteed to succeed if the test above did, but it can find an earlier
-    // run of '!'s than the one the test matched, so keep it as a separate match rather than re-using the test's result.
-    const exclamationMatch = content.match(/\B\!+\B/)
-    if (exclamationMatch) {
-      return exclamationMatch[0].length
-    }
-  }
-  if (content.match(/^>>/)) {
-    return 4
-  }
-  return 0
+  return getLeadingPriorityMarkerLevel(content)
 }
 
 /**
@@ -927,16 +917,17 @@ export function getTaskPriority(content: string): number {
  */
 export function removeTaskPriorityIndicators(content: string): string {
   // let output = content.replace(/\B\!+\B(?!\[)/g, '') // not in middle of word, or starting an image tag
-  let output = content.replace(/^!{1,3}\s/, '') // start of line only
-  output = output.replace(/^>>\s?/, '') // start of line only
-  return output
+  return stripLeadingPriorityMarker(content)
 }
+
+// Leading marker only, and only with whitespace after it. `!` / `>>` anywhere else
+// (a due date, "Wow!", an image, `>>Urgent`) stays. Indent and a task marker in front stay too.
 
 /**
  * Change the priority in a task to '!', '!!', '!!!', '>>' (or remove priority)
  * @author @dwertheimer updated by @jgclark
  * @param {TParagraph} input - the task/pagraph to be processed
- * @param {string} priorityString - the new priority (!,!!,!!! or '' for none)
+ * @param {string} priorityString - the new priority (!,!!,!!!,!!!! or '' for none)
  * @param {boolean} - commit the change after the change is made (default false)
  * @returns {string} the resulting updated paragraph's content
  * Note: If the third param is missing or false, THE CHANGE HAS NOT BEEN COMMITTED YET. You should use note.updateParagraph(s) to commit the change you receive back.
@@ -944,13 +935,26 @@ export function removeTaskPriorityIndicators(content: string): string {
  */
 export function changePriority(inputPara: TParagraph, prioStr: string, commitChange?: boolean = false): string {
   const outputPara = inputPara
-  outputPara.content = outputPara.content.replace(/!\s*/g, '').replace(/\s+!/g, '').replace(/^>>\s/, '')
-  outputPara.content = `${prioStr ? `${prioStr} ` : ''}${outputPara.content}`.trim()
+  outputPara.content = setLeadingPriorityMarker(outputPara.content, prioStr)
   commitChange && outputPara.note ? outputPara.note.updateParagraph(outputPara) : null
   return outputPara.content
 }
 
 const PRIORITY_LEVELS = ['', '!', '!!', '!!!', '>>']
+
+/**
+ * Level to cycle from. Uses the same reading as sorting in the Dashboard (getNumericPriority). 
+ * Empty content is -1 there; treat that as "no priority" (0).
+ * More than four leading '!' (the `>>` level) cycles as 4.
+ * @param {TParagraph} input
+ * @returns {number} 0..4
+ */
+function priorityLevelForCycle(input: TParagraph): number {
+  const level = getNumericPriorityFromPara(input)
+  if (level < 0) return 0
+  if (level > 4) return 4
+  return level
+}
 
 /**
  * Cycle the priority level of a task up: none -> ! -> !! -> !!! -> >> -> none
@@ -960,7 +964,7 @@ const PRIORITY_LEVELS = ['', '!', '!!', '!!!', '>>']
  * @returns {string} the resulting updated paragraph's content
  */
 export function cyclePriorityStateUp(input: TParagraph): string {
-  const currentPriorityLevel = getTaskPriority(input.content)
+  const currentPriorityLevel = priorityLevelForCycle(input)
   const newPriorityLevel = (currentPriorityLevel + 1) % 5
   return changePriority(input, PRIORITY_LEVELS[newPriorityLevel], true)
 }
@@ -973,8 +977,9 @@ export function cyclePriorityStateUp(input: TParagraph): string {
  * @returns {string} the resulting updated paragraph's content
  */
 export function cyclePriorityStateDown(input: TParagraph): string {
-  const currentPriorityLevel = getTaskPriority(input.content)
-  const newPriorityLevel = (currentPriorityLevel - 1) % 5
+  const currentPriorityLevel = priorityLevelForCycle(input)
+  // (level - 1) % 5 is -1 in JS when level is 0, and PRIORITY_LEVELS[-1] is undefined.
+  const newPriorityLevel = (currentPriorityLevel + 4) % 5
   return changePriority(input, PRIORITY_LEVELS[newPriorityLevel], true)
 }
 

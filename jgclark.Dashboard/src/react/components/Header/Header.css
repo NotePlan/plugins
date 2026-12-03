@@ -96,6 +96,28 @@
 	transform: translateY(calc(-50% - 1px));
 }
 
+/* Busy refresh control stays clickable in the DOM so the icon animation runs. Clicks are ignored in RefreshControl. */
+@keyframes dashboard-refresh-spin {
+	from { transform: rotate(0deg); }
+	to { transform: rotate(360deg); }
+}
+
+.refreshButtonIcon {
+	display: inline-block;
+	line-height: 1;
+}
+
+.refreshButton--busy {
+	cursor: default;
+}
+
+.refreshButton--busy .refreshButtonIcon {
+	display: inline-block;
+	transform-origin: center;
+	animation: dashboard-refresh-spin 2s linear infinite;
+	-webkit-animation: dashboard-refresh-spin 2s linear infinite;
+}
+
 /* Refresh button(s) area */
 .refreshButtons {
 	/* allow for 2 buttons at times */

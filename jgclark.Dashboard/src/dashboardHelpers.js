@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions
-// Last updated 2026-10-28 for v2.6.0.b1 by @jgclark + @CursorAI
+// Last updated 2026-12-02 for v2.6.1 by @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 
 // import pluginJson from '../plugin.json'
@@ -46,7 +46,7 @@ import {
   RE_ISO_DATE,
   RE_YYYYMMDD_DATE,
 } from '@helpers/dateTime'
-import { thisWeekIsInStartDueWeekSpan, todayIsBetweenStartAndDueDate } from '@helpers/dueStartDates'
+import { hasDueDate, thisWeekIsInStartDueWeekSpan, todayIsBetweenStartAndDueDate } from '@helpers/dueStartDates'
 import { DEFAULT_NOTE_FILE_EXTENSION } from '@helpers/NPFileExtensions'
 import { findNoteLinksForDisplay } from '@helpers/HTMLView'
 import { clo, clof, clvt, JSP, logDebug, logError, logInfo, logTimer, logWarn } from '@helpers/dev'
@@ -60,7 +60,7 @@ import { getFrontmatterAttributes } from '@helpers/NPFrontMatter'
 import { getNoteFromFilename, getReferencedParagraphs } from '@helpers/NPnote'
 import { usersVersionHas } from '@helpers/NPVersions'
 import { getIndentLevelFromRawContent } from '@helpers/paragraph'
-import { isAChildPara } from '@helpers/parentsAndChildren'
+import { childrenExcludingStalePhantoms, getParentTaskPara } from '@helpers/parentsAndChildren'
 import { caseInsensitiveStartsWith, caseInsensitiveSubstringArrayIncludes } from '@helpers/search'
 import { getNumericPriorityFromPara } from '@helpers/sorting'
 import { eliminateDuplicateParagraphs } from '@helpers/syncedCopies'
@@ -543,16 +543,16 @@ export function filterBySchedulingRules(
   const isThisWeekNote = isWeeklyDateStr(theNoteDateHyphenated) && currentWeekKeys.has(theNoteDateHyphenated)
 
   // Keep only items not scheduled (other than >today or whatever calendar note we're on).
-  // A start-to-!>due window that includes today stays, even though the line is not scheduled to today.
-  // A start-week-to-!>due-week span that includes this week stays in this week's note.
+  // A start-to-due window (`!` or `!>`) that includes today stays, even though the line is not scheduled to today.
+  // A start-week-to-due-week span that includes this week stays in this week's note.
   const inTodayWindow = (content: string): boolean => isToday && todayIsBetweenStartAndDueDate(content)
   const inWeekSpan = (content: string): boolean => isThisWeekNote && thisWeekIsInStartDueWeekSpan(content)
   for (const p of paras) {
-    if ((p.content || '').includes('!>')) {
+    if (hasDueDate(p.content || '')) {
       const keepForSchedule = isOpenNotScheduled(p) || p.content.includes(thisNoteDateSched) || (isToday && p.content.includes('>today')) || inTodayWindow(p.content) || inWeekSpan(p.content)
       const dropForFuture = includesScheduledFutureDate(p.content, latestDate) && !inTodayWindow(p.content) && !inWeekSpan(p.content)
       const logName = isThisWeekNote ? 'getThisWeekSectionData' : 'getTodaySectionData'
-      logDebug(logName, `- !> line isToday=${String(isToday)} isThisWeek=${String(isThisWeekNote)} keep=${String(keepForSchedule && !dropForFuture)} {${p.content}} note ${NPCalendarFilenameStr}`)
+      logDebug(logName, `- due line isToday=${String(isToday)} isThisWeek=${String(isThisWeekNote)} keep=${String(keepForSchedule && !dropForFuture)} {${p.content}} note ${NPCalendarFilenameStr}`)
     }
   }
   let filteredParas = paras.filter((p) => isOpenNotScheduled(p) || p.content.includes(thisNoteDateSched) || (isToday && p.content.includes('>today')) || inTodayWindow(p.content) || inWeekSpan(p.content))
@@ -1021,7 +1021,7 @@ export function buildAddTaskButton(opts: {
  */
 export function getListOfEnabledSections(config: TDashboardSettings): Array<TSectionCode> {
   // Work out which sections to show
-  // TODO: somehow make this automatically work for all new sections added in the future
+  // TODO(later): ideally somehow make this automatically work for all new sections added in the future
   const sectionsToShow: Array<TSectionCode> = []
   // TB when Time Block and/or Current Reminders enabled (timed reminders live in TB)
   if (isTBSectionEnabled(config)) sectionsToShow.push('TB')
@@ -1057,6 +1057,26 @@ function getChildrenFromPara(para: TParagraph): Array<TParagraph> {
     return (para.children(): any) ?? []
   }
   return []
+}
+
+/**
+ * Read this paragraph again after updateParagraph(). children() and contentRange on the
+ * object just written are stale until the note is loaded again.
+ * @param {TParagraph} para
+ * @returns {TParagraph}
+ */
+export function rereadParagraph(para: TParagraph): TParagraph {
+  const filename = para?.filename || para?.note?.filename || ''
+  if (!filename) return para
+  const note = getNoteFromFilename(filename)
+  const paras = note?.paragraphs
+  if (!paras || paras.length === 0 || typeof para.lineIndex !== 'number') return para
+  const atIndex = paras[para.lineIndex]
+  if (atIndex && atIndex.lineIndex === para.lineIndex) return atIndex
+  for (let i = 0; i < paras.length; i++) {
+    if (paras[i] && paras[i].lineIndex === para.lineIndex) return paras[i]
+  }
+  return para
 }
 
 /**
@@ -1169,19 +1189,21 @@ export function makeDashboardParas(origParas: Array<TParagraph>, checkForPriorit
       let priorityDelta = 0
       if (note) {
         // Note: seems to be a quick operation (1ms), but leaving a timer for now to indicate if >10ms
-        const anyChildren = getChildrenFromPara(p)
+        const apiChildren = getChildrenFromPara(p)
+        const anyChildren = childrenExcludingStalePhantoms(apiChildren)
         const hasChild = anyChildren.length > 0
-        const isAChild = isAChildPara(p, note)
+        const parentTask = getParentTaskPara(p, note)
+        const isAChild = parentTask != null
 
         // Note: debugging why sometimes hasChild is wrong
-        // TODO(later): remove this debugging
-        if (hasChild && p.content.toUpperCase().includes('TEST')) {
-          logDebug('makeDashboardParas', `FYI 👉 makeDashboardParas: found indented children for #${p.lineIndex}:in "${note.filename}" (indents:${effectiveIndents}) {${p.rawContent}}`)
-          clo(p.contentRange, `contentRange for paragraph`)
-          clof(anyChildren, `Children of paragraph`, ['lineIndex', 'indents', 'content'])
-          clo(anyChildren[0].contentRange, `contentRange for child[0]`)
-
-        }
+        // Dec 2026 think we found this, as a weakness in .children() API call, see Issue #800. So turning off the logging.
+        // TODO(later): remove this debugging, when Issue #800 is fixed.
+        // if (hasChild && p.content.toUpperCase().includes('TEST')) {
+        //   logDebug('makeDashboardParas', `FYI 👉 makeDashboardParas: found indented children for #${p.lineIndex}:in "${note.filename}" (indents:${effectiveIndents}) {${p.rawContent}}`)
+        //   clo(p.contentRange, `contentRange for paragraph`)
+        //   clof(anyChildren, `Children of paragraph`, ['lineIndex', 'indents', 'content'])
+        //   clo(anyChildren[0].contentRange, `contentRange for child[0]`)
+        // }
         if (checkForPriorityDelta) {
           priorityDelta = getPriorityDeltaFromNote(note)
         }
@@ -1234,6 +1256,10 @@ export function makeDashboardParas(origParas: Array<TParagraph>, checkForPriorit
           icon: noteIcon,
           iconColor: noteIconColor,
           ...(linkedNoteIcons ? { linkedNoteIcons } : {}),
+        }
+        if (parentTask) {
+          outputPara.parentLineIndex = parentTask.lineIndex
+          outputPara.parentFilename = parentTask.filename || p.filename || note.filename || ''
         }
         // if (p.content.includes('TEST')) {
         //   logInfo('makeDashboardParas', `👉👉👉 ${JSP(outputPara)}`)
@@ -1810,55 +1836,35 @@ export function createSectionItemObject(
  */
 export function createSectionItemsFromParas(sortedOrCombinedParas: Array<TParagraphForDashboard>, sectionCode: string): Array<TSectionItem> {
   let itemCounter = 0
-  let lastIndent0ParentID = ''
-  let lastIndent1ParentID = ''
-  let lastIndent2ParentID = ''
-  let lastIndent3ParentID = ''
   const items: Array<TSectionItem> = []
-  
+
   for (const socp of sortedOrCombinedParas) {
     const thisID = `${sectionCode}-${itemCounter}`
     // For title paragraphs with timeblocks, set itemType to 'timeblock' for consistent display
     const itemType = ['title', 'list'].includes(socp.type) ? 'timeblock' : undefined
     const thisSectionItemObject = createSectionItemObject(thisID, sectionCode, socp, itemType)
-    
-    // Now add parentID where relevant
-    if (socp.isAChild) {
-      const parentParaID =
-        socp.indents === 1
-          ? lastIndent0ParentID
-          : socp.indents === 2
-          ? lastIndent1ParentID
-            : socp.indents === 3
-          ? lastIndent2ParentID
-              : socp.indents === 4
-          ? lastIndent3ParentID
-          : '' // getting silly by this point, so stop
-      thisSectionItemObject.parentID = parentParaID
-      // logDebug(``, `- found parentID ${parentParaID} for ID ${thisID}`)
-    }
-    if (socp.hasChild) {
-      switch (socp.indents) {
-        case 0: {
-          lastIndent0ParentID = thisID
-          break
-        }
-        case 1: {
-          lastIndent1ParentID = thisID
-          break
-        }
-        case 2: {
-          lastIndent2ParentID = thisID
-          break
-        }
-        case 3: {
-          lastIndent3ParentID = thisID
-          break
-        }
-      }
-    }
     items.push(thisSectionItemObject)
     itemCounter++
+  }
+
+  // Link each child to its real parent paragraph when that paragraph is also in this section.
+  // A child whose parent was filtered out of the section keeps isAChild and gets no parentID,
+  // so the display can show it flush with the orphan marker instead of under the previous task.
+  const idByNoteLine: Map<string, string> = new Map()
+  for (const item of items) {
+    const filename = item.para?.filename ?? ''
+    const lineIndex = item.para?.lineIndex
+    if (filename !== '' && typeof lineIndex === 'number') {
+      idByNoteLine.set(`${filename}|${String(lineIndex)}`, item.ID)
+    }
+  }
+  for (const item of items) {
+    const para = item.para
+    if (!para?.isAChild || typeof para.parentLineIndex !== 'number') continue
+    const parentFilename = para.parentFilename || para.filename || ''
+    const parentID = idByNoteLine.get(`${parentFilename}|${String(para.parentLineIndex)}`)
+    if (parentID && parentID !== item.ID) item.parentID = parentID
+    else item.parentMissingFromSection = true
   }
   return items
 }
@@ -1948,6 +1954,8 @@ export const TASK_LINE_UPDATE_FIELD_PATHS: Array<string> = [
   'para.endTime',
   'para.hasChild',
   'para.isAChild',
+  'para.parentLineIndex',
+  'para.parentFilename',
   'para.linkedNoteIcons',
 ]
 

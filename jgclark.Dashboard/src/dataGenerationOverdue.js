@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Generate data for OVERDUE Section
-// Last updated 2026-10-23 for v2.6.0.b1, @jgclark + @CursorAI
+// Last updated 2026-12-02 for v2.6.1, @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -11,8 +11,8 @@ import { assignReminderItemsToSection } from './reminderBuckets'
 import { openYesterdayParas, refYesterdayParas } from './demoData'
 import type { TDashboardSettings, TParagraphForDashboard, TSection, TSectionItem } from './types'
 import { clo, clof, JSP, logDebug, logError, logInfo, logTimer, logWarn, timer } from '@helpers/dev'
-import { thisWeekIsInStartDueWeekSpan, todayIsBetweenStartAndDueDate, weekDueEndDate, weekDueIsPast } from '@helpers/dueStartDates'
-import { searchBangGtParagraphs } from './dataGenerationWeeks'
+import { dueDeadlineIso, dueIsPast, shouldLeaveOverdueForDueDate, weekDueEndDate, weekDueIsPast } from '@helpers/dueStartDates'
+import { searchBangGtParagraphs, searchCalendarDueParagraphs } from './dataGenerationWeeks'
 import { getDueDateOrStartOfCalendarDate } from '@helpers/NPdateTime'
 import { sortListBy } from '@helpers/sorting'
 import { removeDuplicates } from '@helpers/utils'
@@ -34,6 +34,7 @@ import { removeDuplicates } from '@helpers/utils'
  * @param {$ReadOnlyArray<{ content: string, ... }>} yesterdaysParasForDedupe? - DY-on list used to strip DY duplicates from overdue (only `content` is read)
  * @param {?$ReadOnlyArray<TParagraph>} prefetchedOverdueParas? - raw `listOverdueTasks()` result from Today in this refresh; null means fetch here
  * @param {?$ReadOnlyArray<TParagraph>} prefetchedWeekMarkers? - lines from the shared `!>` search; null means search here when adding past week dues
+ * @param {?$ReadOnlyArray<TParagraph>} prefetchedCalendarDueParas? - calendar lines from the shared `!` search; null means search here
  */
 export async function getOverdueSectionData(
   config: TDashboardSettings,
@@ -43,6 +44,7 @@ export async function getOverdueSectionData(
   yesterdaysParasForDedupe: $ReadOnlyArray<{ content: string, ... }> = [],
   prefetchedOverdueParas: ?$ReadOnlyArray<TParagraph> = null,
   prefetchedWeekMarkers: ?$ReadOnlyArray<TParagraph> = null,
+  prefetchedCalendarDueParas: ?$ReadOnlyArray<TParagraph> = null,
 ): Promise<?TSection> {
   try {
     const thisSectionCode = 'OVERDUE'
@@ -106,7 +108,7 @@ export async function getOverdueSectionData(
     } else {
       // Get overdue tasks (de-duping any sync'd lines)
       // Note: Cannot move the reduce into here otherwise separate call to this function by scheduleAllOverdueOpenToToday() doesn't have all it needs to work
-      const { filteredOverdueParas, preLimitOverdueCount } = await getRelevantOverdueTasks(config, yesterdaysParasForDedupe, prefetchedOverdueParas, prefetchedWeekMarkers)
+      const { filteredOverdueParas, preLimitOverdueCount } = await getRelevantOverdueTasks(config, yesterdaysParasForDedupe, prefetchedOverdueParas, prefetchedWeekMarkers, prefetchedCalendarDueParas)
       overdueParas = filteredOverdueParas
       preLimitCount = preLimitOverdueCount
       logDebug('getOverdueSectionData', `- found ${overdueParas.length} overdue paras in ${timer(thisStartTime)}`)
@@ -307,6 +309,7 @@ export function filterOverdueApiParas(
  * @param {$ReadOnlyArray<{ content: string, ... }>} yesterdaysParas - items already shown in DY (content match); empty skips this filter. Read-only + inexact so callers can pass their own wider para arrays (arrays are invariant).
  * @param {?$ReadOnlyArray<TParagraph>} prefetchedOverdueParas? - raw `listOverdueTasks()` result already loaded for Today; null means fetch here
  * @param {?$ReadOnlyArray<TParagraph>} prefetchedWeekMarkers? - lines from the shared `!>` search; null means search here
+ * @param {?$ReadOnlyArray<TParagraph>} prefetchedCalendarDueParas? - calendar lines from the shared `!` search; null means search here
  * @returns {{ filteredOverdueParas: Array<TParagraph>, preLimitOverdueCount: number }}
  */
 export async function getRelevantOverdueTasks(
@@ -314,6 +317,7 @@ export async function getRelevantOverdueTasks(
   yesterdaysParas: $ReadOnlyArray<{ content: string, ... }>,
   prefetchedOverdueParas: ?$ReadOnlyArray<TParagraph> = null,
   prefetchedWeekMarkers: ?$ReadOnlyArray<TParagraph> = null,
+  prefetchedCalendarDueParas: ?$ReadOnlyArray<TParagraph> = null,
 ): Promise<{
   filteredOverdueParas: Array<TParagraph>, preLimitOverdueCount: number
 }> {
@@ -329,21 +333,25 @@ export async function getRelevantOverdueTasks(
 
     let filteredOverdueParas = filterOverdueApiParas(overdueParas, dashboardSettings, thisStartTime, 'getRelevantOverdueTasks')
 
-    // A start date in the past puts the task in this API result, but a !> due date that is still today or ahead belongs in Today.
-    // A week span that still covers this week belongs in This Week, through the last day of the due week.
+    // A start date in the past puts the task in this API result, but a due date that is still today or ahead belongs in Today or This Week.
+    // Calendar notes use `!` or `!>`. Regular notes use `!>` only, because a plain `!` there is not searched into Today.
     const beforeWindowDrop = filteredOverdueParas.length
-    filteredOverdueParas = filteredOverdueParas.filter((p) => {
-      const content = p.content || ''
-      return !todayIsBetweenStartAndDueDate(content) && !thisWeekIsInStartDueWeekSpan(content)
-    })
+    filteredOverdueParas = filteredOverdueParas.filter((p) => !shouldLeaveOverdueForDueDate(p.content || '', paragraphIsCalendarNote(p)))
     if (beforeWindowDrop !== filteredOverdueParas.length) {
-      logDebug('getRelevantOverdueTasks', `- removed ${String(beforeWindowDrop - filteredOverdueParas.length)} task(s) still inside a start-to-due window`)
+      logDebug('getRelevantOverdueTasks', `- removed ${String(beforeWindowDrop - filteredOverdueParas.length)} task(s) whose due date is still ahead`)
     }
 
     const pastWeekParas = await pastWeekDueParagraphs(prefetchedWeekMarkers, dashboardSettings, filteredOverdueParas)
     if (pastWeekParas.length > 0) {
       filteredOverdueParas = filteredOverdueParas.concat(pastWeekParas)
       logInfo('getRelevantOverdueTasks', `week due dates past their week: adding ${String(pastWeekParas.length)} task(s)`)
+    }
+
+    const pastCalendarParas = await pastCalendarDueParagraphs(prefetchedCalendarDueParas, dashboardSettings, filteredOverdueParas)
+    const pastCalendarKeys = new Set(pastCalendarParas.map((p) => dueParaKey(p)))
+    if (pastCalendarParas.length > 0) {
+      filteredOverdueParas = filteredOverdueParas.concat(pastCalendarParas)
+      logInfo('getRelevantOverdueTasks', `calendar ! dates past their due date: adding ${String(pastCalendarParas.length)} task(s)`)
     }
 
     const preLimitOverdueCount = filteredOverdueParas.length
@@ -354,7 +362,7 @@ export async function getRelevantOverdueTasks(
       const numDaysToLookBack = dashboardSettings.lookBackDaysForOverdue
       const cutoffDate = moment().subtract(numDaysToLookBack, 'days').format('YYYY-MM-DD')
       logDebug('getRelevantOverdueTasks', `lookBackDaysForOverdue limiting to last ${String(numDaysToLookBack)} days (from ${cutoffDate})`)
-      filteredOverdueParas = filteredOverdueParas.filter((p) => overdueParaIsInsideLookback(p, cutoffDate))
+      filteredOverdueParas = filteredOverdueParas.filter((p) => pastCalendarKeys.has(dueParaKey(p)) ? calendarDueIsInsideLookback(p, cutoffDate) : overdueParaIsInsideLookback(p, cutoffDate))
       logTimer('getRelevantOverdueTasks', thisStartTime, `After limiting, ${filteredOverdueParas.length} overdue items`)
     }
 
@@ -397,6 +405,34 @@ function overdueParaIsInsideLookback(para: TParagraph, cutoffDate: string): bool
 }
 
 /**
+ * Look-back for a calendar `!` row that `listOverdueTasks()` did not return. The deadline is the date that counts.
+ * @param {TParagraph} para
+ * @param {string} cutoffDate - YYYY-MM-DD
+ * @returns {boolean}
+ */
+function calendarDueIsInsideLookback(para: TParagraph, cutoffDate: string): boolean {
+  const deadline = dueDeadlineIso(para.content || '')
+  return deadline != null && deadline > cutoffDate
+}
+
+/**
+ * @param {TParagraph} para
+ * @returns {boolean}
+ */
+function paragraphIsCalendarNote(para: TParagraph): boolean {
+  const note = para.note
+  return note != null && note.type === 'Calendar'
+}
+
+/**
+ * @param {TParagraph} para
+ * @returns {string}
+ */
+function dueParaKey(para: TParagraph): string {
+  return `${para.filename ?? ''}|${String(para.lineIndex ?? '')}|${para.content ?? ''}`
+}
+
+/**
  * Open tasks with a week due date whose last day is before today, and which are not already in the overdue list.
  * `listOverdueTasks()` does not know about `!>YYYY-Wnn`. A leading hyphen is not a safe search term.
  * @param {?$ReadOnlyArray<TParagraph>} prefetchedWeekMarkers
@@ -416,9 +452,37 @@ async function pastWeekDueParagraphs(
   for (const p of filtered) {
     const content = p.content || ''
     if (seen.has(content)) continue
-    if (todayIsBetweenStartAndDueDate(content)) continue
-    if (thisWeekIsInStartDueWeekSpan(content)) continue
+    if (shouldLeaveOverdueForDueDate(content, paragraphIsCalendarNote(p))) continue
     if (!weekDueIsPast(content)) continue
+    seen.add(content)
+    extra.push(p)
+  }
+  return extra
+}
+
+/**
+ * Calendar-note tasks whose `!` or `!>` deadline is before today, and which are not already in the overdue list.
+ * `listOverdueTasks()` does not know about a `!YYYY-MM-DD` sitting in today's note or a later calendar note.
+ * @param {?$ReadOnlyArray<TParagraph>} prefetchedCalendarDueParas
+ * @param {TDashboardSettings} dashboardSettings
+ * @param {Array<TParagraph>} alreadyOverdue
+ * @returns {Promise<Array<TParagraph>>}
+ */
+async function pastCalendarDueParagraphs(
+  prefetchedCalendarDueParas: ?$ReadOnlyArray<TParagraph>,
+  dashboardSettings: TDashboardSettings,
+  alreadyOverdue: Array<TParagraph>,
+): Promise<Array<TParagraph>> {
+  const hits: $ReadOnlyArray<TParagraph> = prefetchedCalendarDueParas != null ? prefetchedCalendarDueParas : await searchCalendarDueParagraphs()
+  const filtered = filterDueMarkerSearchHits(hits, dashboardSettings, 'getRelevantOverdueTasks')
+  const seen = new Set(alreadyOverdue.map((p) => p.content))
+  const extra: Array<TParagraph> = []
+  for (const p of filtered) {
+    const content = p.content || ''
+    if (seen.has(content)) continue
+    if (!paragraphIsCalendarNote(p)) continue
+    if (shouldLeaveOverdueForDueDate(content, true)) continue
+    if (!dueIsPast(content)) continue
     seen.add(content)
     extra.push(p)
   }

@@ -21,6 +21,25 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
   - Opening the date picker keeps the top of the dialog where it is and only extends it downward.
   - 'New Task' opens the Dashboard's own Add dialog (set to this item's note when it's a regular note, otherwise today) instead of the Quick Capture command sheet. The task dialog slides out and the Add dialog slides in at the same spot, then the task dialog slides back on the same item when you're done, so Interactive Processing carries on where you were.
 
+## [2.6.2] 2026-12-03
+- Fix: Automatic refresh could stop working if the Time Block section was on after waking the device from sleep or changing to being the foreground window. dev: A second Time Block refresh was allowed to start while the first was still running, and both then stuck the plugin thread. The idle timer also skipped a refresh when its check ran late (sleep, or the window in the background) and started the wait over.
+- Fix: A task that starts with a due date (e.g. `!>date`) is no longer treated as priority 1.
+- Fix: If a task was edited in a dialog, and was shortened by just 1 character, then it could wrongly show the parent task marker. dev: Shortening the line by 1 character triggered a bug in `children()` on the paragraph just written reporting an empty child on the next line.
+- Fixes/Changes to task priorities:
+  - Fix: Changing a task's priority (the priority buttons in the task dialog, including Interactive Processing) no longer deletes `!` characters elsewhere in the line. (Thanks, @dwertheimer.)
+  - Change: Priority markers now count only at the start of the main content, with whitespace after it. Indent and a task marker may come before it. So `>>Urgent` or `!Pay` with no space is not a priority.
+  - Changing Priority down from "no priority" now goes to `>>`. 
+
+## [2.6.1] 2026-12-02
+- Fix: In Compact display, project-name rows no longer overlap the lines around them. Later project names have a gap above them; the first project row keeps the same top inset as the first task row. The progress circle lines up with the name, and a progress comment stays indented under the name.
+- Fix: The Refresh icon spins again while Dashboard is refreshing or still generating. dev: Font Awesome's `fa-spin` class was not rotating this arrow, so the icon now sits in its own spinning wrapper. Extra clicks are ignored while that refresh is running.
+- Fix: A due date written `!YYYY-MM-DD` or `!YYYY-Wnn` in a calendar note now follows the same rules as `!>`. Today (or This Week) includes the open task from its start date through the due date. With no start date, it is included on the due day (or during the due week). While that due date is still ahead it stays out of Overdue, and after that it is overdue. A plain `!` in a regular note is not searched. (This is because there's no cache for the plugin to use to find !dates, and it would take too long to check all the regular notes.)
+
+Improvements to handling of **indented sub-tasks**:
+- are indented now only when their parent row is shown directly above them. If that parent is not in the section, the sub-task stays at the left with a new 'child' marker.
+- Interactive Processing and "Move/Schedule All ->" actions ensure a parent is kept with all its children, in note order.
+- better "3-dots" marker, indicating a parent/child.
+
 ## [2.6.0] 2026-11-07
 ### New: Due dates
 - Tasks can carry a **due date / deadline** as `!>YYYY-MM-DD` or `!YYYY-MM-DD` (and week forms `!>YYYY-Wnn` / `!YYYY-Wnn`), as well as or instead of a scheduled date (`>YYYY-MM-DD` / `>YYYY-Wnn`), which acts as a **start date** when both are present.

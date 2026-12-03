@@ -14,6 +14,7 @@ import {
   isWinItem,
   makeDashboardParas,
   mergeSections,
+  rereadParagraph,
   pickDefaultHeadingForAddTaskDialog,
   scoreHeadingPerspectiveMatch,
 } from '../dashboardHelpers.js'
@@ -1309,7 +1310,7 @@ describe(`${PLUGIN_NAME}`, () => {
         const sourceNote = new Note({ filename: 'Taxes.md', title: 'Taxes', type: 'Notes' })
         jest.spyOn(NPnote, 'getNoteFromFilename').mockReturnValue(sourceNote)
         jest.spyOn(NPFrontMatter, 'getFrontmatterAttributes').mockReturnValue({ 'note-priority-delta': '2' })
-        jest.spyOn(parentsAndChildren, 'isAChildPara').mockReturnValue(false)
+        jest.spyOn(parentsAndChildren, 'getParentTaskPara').mockReturnValue(null)
         const para = new Paragraph({ type: 'open', content: 'Pay HMRC', filename: 'Taxes.md' })
         para.note = undefined
         para.children = () => []
@@ -1317,6 +1318,57 @@ describe(`${PLUGIN_NAME}`, () => {
         const result = makeDashboardParas([para])
         expect(result).toHaveLength(1)
         expect(result[0].priority).toBe(2)
+      })
+
+      test('does not treat the empty child left by a shorter priority edit as a real child', () => {
+        const sourceNote = new Note({ filename: '20261203.md', title: '2026-12-03', type: 'Calendar' })
+        jest.spyOn(NPnote, 'getNoteFromFilename').mockReturnValue(sourceNote)
+        jest.spyOn(NPFrontMatter, 'getFrontmatterAttributes').mockReturnValue({})
+        jest.spyOn(parentsAndChildren, 'getParentTaskPara').mockReturnValue(null)
+        const para = new Paragraph({
+          type: 'open',
+          content: '! Test changing priority to !>2026-12-02',
+          rawContent: '* ! Test changing priority to !>2026-12-02',
+          filename: '20261203.md',
+          lineIndex: 4,
+        })
+        para.note = undefined
+        // Same shape note.updateParagraph leaves on the object just written: empty, zero-width, next line.
+        para.children = () => [{ content: '', rawContent: '', indents: 0, lineIndex: 5, contentRange: { start: 118, end: 118 } }]
+
+        const result = makeDashboardParas([para])
+        expect(result[0].hasChild).toBe(false)
+      })
+
+      test('still marks a task whose child has text', () => {
+        const sourceNote = new Note({ filename: '20261203.md', title: '2026-12-03', type: 'Calendar' })
+        jest.spyOn(NPnote, 'getNoteFromFilename').mockReturnValue(sourceNote)
+        jest.spyOn(NPFrontMatter, 'getFrontmatterAttributes').mockReturnValue({})
+        jest.spyOn(parentsAndChildren, 'getParentTaskPara').mockReturnValue(null)
+        const para = new Paragraph({ type: 'open', content: 'Parent', rawContent: '* Parent', filename: '20261203.md', lineIndex: 1 })
+        para.note = undefined
+        para.children = () => [{ content: 'Chase down', rawContent: '  * Chase down', indents: 1, lineIndex: 2 }]
+
+        const result = makeDashboardParas([para])
+        expect(result[0].hasChild).toBe(true)
+      })
+    })
+
+    describe('rereadParagraph()', () => {
+      test('returns the paragraph now stored at that line', () => {
+        const fresh = new Paragraph({ type: 'open', content: '! Pay HMRC', filename: 'Taxes.md', lineIndex: 4, rawContent: '* ! Pay HMRC' })
+        const paragraphs = []
+        paragraphs[4] = fresh
+        const note = new Note({ filename: 'Taxes.md', type: 'Notes', paragraphs })
+        jest.spyOn(NPnote, 'getNoteFromFilename').mockReturnValue(note)
+        const stale = new Paragraph({ type: 'open', content: '!! Pay HMRC', filename: 'Taxes.md', lineIndex: 4 })
+        expect(rereadParagraph(stale)).toBe(fresh)
+      })
+
+      test('returns the same paragraph when the note cannot be read again', () => {
+        jest.spyOn(NPnote, 'getNoteFromFilename').mockReturnValue(null)
+        const stale = new Paragraph({ type: 'open', content: 'Pay HMRC', filename: 'Taxes.md', lineIndex: 4 })
+        expect(rereadParagraph(stale)).toBe(stale)
       })
     })
 

@@ -97,7 +97,8 @@ export function daysBeforeDueDate(content: string): ?number {
   return daysUntilWeekDue(content)
 }
 
-// `!>YYYY-MM-DD` only. A plain `!YYYY-MM-DD` is a deadline, not a start-to-due window.
+// `!>YYYY-MM-DD` only. Used so a regular note is held out of Overdue only for the `!>` form,
+// which the note search already pulls into Today. A plain `!` in a regular note is not searched.
 const RE_BANG_GT_DUE_DATE_PATTERN = `(?:^|\\D)!>(${RE_DATE})(?!\\d)`
 
 /**
@@ -110,17 +111,17 @@ function returnFirstValidBangGtDueDate(content: string): ?string {
 }
 
 /**
- * Why today is or is not inside the start date and a `!>YYYY-MM-DD` due date.
- * A plain `!YYYY-MM-DD` does not open this window. The `>` inside `!>` is not a start date.
+ * Why today is or is not inside the start date and a `!YYYY-MM-DD` or `!>YYYY-MM-DD` due date.
+ * The `>` inside `!>` is not a start date. The first valid due date wins.
  * @param {string} content
  * @returns {string}
  */
 export function explainStartDueWindow(content: string): string {
   const start = returnFirstValidStartDate(content)
-  const due = returnFirstValidBangGtDueDate(content)
-  if (start == null && due == null) return 'no start date and no !> due date'
+  const due = returnFirstValidDueDate(content)
+  if (start == null && due == null) return 'no start date and no due date'
   if (start == null) return 'no start date'
-  if (due == null) return 'no !> due date'
+  if (due == null) return 'no due date'
   const today = getTodaysDateHyphenated()
   if (daysBetween(start, today) < 0) return `today ${today} is before start ${start} (due ${due})`
   if (daysBetween(today, due) < 0) return `today ${today} is after due ${due} (start ${start})`
@@ -128,13 +129,49 @@ export function explainStartDueWindow(content: string): string {
 }
 
 /**
- * Whether today falls on or between the start date (`>YYYY-MM-DD`) and a due date written `!>YYYY-MM-DD`.
- * A plain `!YYYY-MM-DD` does not open this window. The `>` inside `!>` is not a start date.
+ * Whether today falls on or between the start date (`>YYYY-MM-DD`) and a due date (`!YYYY-MM-DD` or `!>YYYY-MM-DD`).
+ * The `>` inside `!>` is not a start date.
  * @param {string} content
  * @returns {boolean}
  */
 export function todayIsBetweenStartAndDueDate(content: string): boolean {
   return explainStartDueWindow(content).startsWith('in window')
+}
+
+/**
+ * `!>` day window only. Regular notes use this so a plain `!` does not pull them out of Overdue.
+ * @param {string} content
+ * @returns {boolean}
+ */
+function todayIsBetweenStartAndBangGtDueDate(content: string): boolean {
+  const start = returnFirstValidStartDate(content)
+  const due = returnFirstValidBangGtDueDate(content)
+  if (start == null || due == null) return false
+  const today = getTodaysDateHyphenated()
+  return daysBetween(start, today) >= 0 && daysBetween(today, due) >= 0
+}
+
+/**
+ * Whether the first day due date is today. A week due date does not count.
+ * @param {string} content
+ * @returns {boolean}
+ */
+export function dayDueIsToday(content: string): boolean {
+  const due = returnFirstValidDueDate(content)
+  if (due == null) return false
+  return daysBetween(getTodaysDateHyphenated(), due) === 0
+}
+
+/**
+ * Today should show this line for its day due date.
+ * A start date opens the span through the due date. With no start date, only the due day itself qualifies.
+ * @param {string} content
+ * @returns {boolean}
+ */
+export function showInTodayForDueDate(content: string): boolean {
+  if (todayIsBetweenStartAndDueDate(content)) return true
+  if (returnFirstValidStartDate(content) != null) return false
+  return dayDueIsToday(content)
 }
 
 // Week ids are YYYY-Wnn. W00 and W54+ are not weeks.
@@ -243,17 +280,17 @@ export function weekDueIsPast(content: string): boolean {
 }
 
 /**
- * Why this week is or is not inside a `>YYYY-Wnn` start week and a `!>YYYY-Wnn` due week.
- * A plain `!YYYY-Wnn` does not open this span. A day start or day due does not either.
+ * Why this week is or is not inside a `>YYYY-Wnn` start week and a `!YYYY-Wnn` or `!>YYYY-Wnn` due week.
+ * A day start or day due does not open this span. The first valid week due wins.
  * @param {string} content
  * @returns {string}
  */
 export function explainThisWeekSpan(content: string): string {
   const startWeek = returnFirstValidWeekStart(content)
-  const dueWeek = returnFirstValidBangGtWeekDue(content)
-  if (startWeek == null && dueWeek == null) return 'no start week and no !> week due'
+  const dueWeek = returnFirstValidWeekDue(content)
+  if (startWeek == null && dueWeek == null) return 'no start week and no week due'
   if (startWeek == null) return 'no start week'
-  if (dueWeek == null) return 'no !> week due'
+  if (dueWeek == null) return 'no week due'
   const start = weekBoundIso(startWeek, false)
   const dueEnd = weekBoundIso(dueWeek, true)
   if (start == null || dueEnd == null) return `week bounds unavailable (start ${startWeek} due ${dueWeek})`
@@ -264,13 +301,105 @@ export function explainThisWeekSpan(content: string): string {
 }
 
 /**
- * Whether today falls in a week from the start week (`>YYYY-Wnn`) through the due week (`!>YYYY-Wnn`).
+ * Whether today falls in a week from the start week (`>YYYY-Wnn`) through the due week (`!YYYY-Wnn` or `!>YYYY-Wnn`).
  * Inclusive of the first day of the start week and the last day of the due week.
  * @param {string} content
  * @returns {boolean}
  */
 export function thisWeekIsInStartDueWeekSpan(content: string): boolean {
   return explainThisWeekSpan(content).startsWith('in week span')
+}
+
+/**
+ * `!>` week span only. Regular notes use this so a plain `!YYYY-Wnn` does not pull them out of Overdue.
+ * @param {string} content
+ * @returns {boolean}
+ */
+function thisWeekIsInBangGtWeekSpan(content: string): boolean {
+  const startWeek = returnFirstValidWeekStart(content)
+  const dueWeek = returnFirstValidBangGtWeekDue(content)
+  if (startWeek == null || dueWeek == null) return false
+  const start = weekBoundIso(startWeek, false)
+  const dueEnd = weekBoundIso(dueWeek, true)
+  if (start == null || dueEnd == null) return false
+  const today = getTodaysDateHyphenated()
+  return daysBetween(start, today) >= 0 && daysBetween(today, dueEnd) >= 0
+}
+
+/**
+ * Whether today falls inside the first week due date, from its first day through its last day.
+ * @param {string} content
+ * @returns {boolean}
+ */
+export function weekDueIsThisWeek(content: string): boolean {
+  const dueWeek = returnFirstValidWeekDue(content)
+  if (dueWeek == null) return false
+  const start = weekBoundIso(dueWeek, false)
+  const dueEnd = weekBoundIso(dueWeek, true)
+  if (start == null || dueEnd == null) return false
+  const today = getTodaysDateHyphenated()
+  return daysBetween(start, today) >= 0 && daysBetween(today, dueEnd) >= 0
+}
+
+/**
+ * This Week should show this line for its week due date.
+ * A start week opens the span through the due week. With no start week, only the due week itself qualifies.
+ * @param {string} content
+ * @returns {boolean}
+ */
+export function showInThisWeekForDueDate(content: string): boolean {
+  if (thisWeekIsInStartDueWeekSpan(content)) return true
+  if (returnFirstValidWeekStart(content) != null) return false
+  return weekDueIsThisWeek(content)
+}
+
+/**
+ * Whether the first due date is still today or ahead. A day due wins over a week due.
+ * @param {string} content
+ * @returns {boolean}
+ */
+export function dueIsStillAhead(content: string): boolean {
+  const day = returnFirstValidDueDate(content)
+  if (day != null) return daysBetween(getTodaysDateHyphenated(), day) >= 0
+  const days = daysUntilWeekDue(content)
+  return days != null && days >= 0
+}
+
+/**
+ * Whether the first due date is before today. A day due wins over a week due.
+ * @param {string} content
+ * @returns {boolean}
+ */
+export function dueIsPast(content: string): boolean {
+  const day = returnFirstValidDueDate(content)
+  if (day != null) return daysBetween(getTodaysDateHyphenated(), day) < 0
+  return weekDueIsPast(content)
+}
+
+/**
+ * ISO day used for overdue look-back of a `!` deadline: the day itself, or the last day of a week due.
+ * @param {string} content
+ * @returns {?string}
+ */
+export function dueDeadlineIso(content: string): ?string {
+  const day = returnFirstValidDueDate(content)
+  if (day != null) return day
+  return weekDueEndDate(content)
+}
+
+/**
+ * Whether this line should stay out of Overdue because its due date is still ahead.
+ * Calendar notes use either `!` or `!>`. Regular notes use `!>` only, because a plain `!` there is not searched into Today.
+ * @param {string} content
+ * @param {boolean} fromCalendarNote
+ * @returns {boolean}
+ */
+export function shouldLeaveOverdueForDueDate(content: string, fromCalendarNote: boolean): boolean {
+  if (fromCalendarNote) {
+    if (todayIsBetweenStartAndDueDate(content) || thisWeekIsInStartDueWeekSpan(content)) return true
+    return dueIsStillAhead(content)
+  }
+  return todayIsBetweenStartAndBangGtDueDate(content) || thisWeekIsInBangGtWeekSpan(content)
 }
 
 export const DUE_CHIP_MAX_DAYS = 5

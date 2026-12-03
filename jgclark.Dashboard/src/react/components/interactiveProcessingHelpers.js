@@ -52,7 +52,7 @@ export function getNextIPIndex(visibleItems: ?Array<TIPVisibleItem>, currentIPIn
  * @param {Array<TIPVisibleItem>} visibleItems
  * @param {number} currentIPIndex
  * @param {boolean} skippedItem
- * @param {boolean} markTaskChildren - when true, mark consecutive isAChild rows after a hasChild parent
+ * @param {boolean} markTaskChildren - when true, mark following rows whose shown parent chain includes the current item
  * @returns {void}
  */
 export function markCurrentIPItemProcessed(
@@ -63,16 +63,41 @@ export function markCurrentIPItemProcessed(
 ): void {
   if (!skippedItem) visibleItems[currentIPIndex].processed = true
 
-  if (!skippedItem && markTaskChildren && visibleItems[currentIPIndex].para?.hasChild) {
+  if (!skippedItem && markTaskChildren) {
+    const parentByID: Map<string, string> = new Map()
+    for (const item of visibleItems) {
+      if (item?.ID) parentByID.set(item.ID, item.parentID || '')
+    }
+    const ancestorID = visibleItems[currentIPIndex]?.ID
+    if (!ancestorID) return
     for (let i = currentIPIndex + 1; i < visibleItems.length; i++) {
-      const item = visibleItems[i]
-      if (item?.para?.isAChild) {
+      if (isShownDescendant(visibleItems[i], ancestorID, parentByID)) {
         visibleItems[i].processed = true
       } else {
         break
       }
     }
   }
+}
+
+/**
+ * True when item's parentID chain reaches ancestorID through rows in this IP list.
+ * An orphan child (parent not in the list) is not a descendant of the current row.
+ * @param {TIPVisibleItem} item
+ * @param {string} ancestorID
+ * @param {Map<string, string>} parentByID
+ * @returns {boolean}
+ */
+function isShownDescendant(item: TIPVisibleItem, ancestorID: string, parentByID: Map<string, string>): boolean {
+  let parentID = item?.parentID || ''
+  const seen: Set<string> = new Set()
+  while (parentID && !seen.has(parentID)) {
+    if (parentID === ancestorID) return true
+    seen.add(parentID)
+    if (!parentByID.has(parentID)) return false
+    parentID = parentByID.get(parentID) || ''
+  }
+  return false
 }
 
 /**

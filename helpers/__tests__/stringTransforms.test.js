@@ -328,8 +328,17 @@ describe(`${PLUGIN_NAME}`, () => {
   })
 
   /*
-   * stripBlockIDsFromString()
+   * collapseRepeatedSpaces()
    */
+  describe('collapseRepeatedSpaces()', () => {
+    test('keeps leading tabs and spaces, collapses repeated spaces, and drops trailing whitespace', () => {
+      expect(st.collapseRepeatedSpaces('\t\t+ [x] Nested  task \t')).toEqual('\t\t+ [x] Nested task')
+    })
+    test('leaves a line with single spaces unchanged', () => {
+      expect(st.collapseRepeatedSpaces('* [ ] Call >2026-05-03')).toEqual('* [ ] Call >2026-05-03')
+    })
+  })
+
   describe('stripBlockIDsFromString()' /* function */, () => {
     test('should be empty from empty', () => {
       const result = st.stripBlockIDsFromString('')

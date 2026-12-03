@@ -1,30 +1,36 @@
 # Filer plugin
+
 This plugin provides extra commands to help move, copy or sync things in NotePlan. It handles individual lines, or the currently selected text, or a 'block' of text (any indented text, including sub-tasks). Most allow you to do the filing/moving _without having to lose your flow by switching to the other note_.
 
 It has some settings, which you review and change by clicking on the '⚙️ Settings' button on the card for the plugin in the Plugin Preferences panel.
 
-[<img width="200px" alt="Buy Me A Coffee" src="https://www.buymeacoffee.com/assets/img/guidelines/download-assets-sm-2.svg" />](https://www.buymeacoffee.com/revjgc)
+![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/guidelines/download-assets-sm-2.svg)
 
 ## /archive note keeping folder structure
+
 This command moves the current project note into NotePlan's special `@Archive` folder while keeping the same folder path under `@Archive`.
 
 For example, `Projects/ClientA/Plan.md` becomes `@Archive/Projects/ClientA/Plan.md`.
 
 ## /unarchive note keeping folder structure
+
 This command is the inverse of the above. For example the filename changes from `@Archive/Projects/ClientA/Plan.md` to `Projects/ClientA/Plan.md`.
 
 ## /smart duplicate note
+
 This command (alias **/sdn**) makes the next quarter or year copy of the regular note open in the editor. It does not run on a calendar note. It starts by asking the user for:
+
 - the title of the new note. If the current title already contains a quarter (`2025-Q4`) or a year (`2025`), the suggested title is the next period. Otherwise you also pick the period this note covered, and the source note is renamed to include that period.
 - what to copy: only open items, or completed items marked open again. Completed items in a `## Done`, `## Completed`, or `## Cancelled` section are left behind either way. A completed item with no block ID is kept when an open task is indented under it. Quotes and bullets under a completed item are dropped unless they sit under that open task. Block IDs are removed from every copied line. Reopened tasks also lose their `@done(...)` date. A scheduled date on a copied task moves forward by the same quarter or year.
 - how to sort tasks inside each section: priority, due date, or no sorting. The pre-selected choice is the setting "Default sort for the new note".
 - whether to preserve the structure of headings. This is off by default, so a heading with nothing left under it is removed. Turn it on to keep every heading.
-- whether to link the notes with `Previous:` and `Next:` lines. The new note prepends `[[source title]]` to its `Previous:` list, and the source note prepends `[[new title]]` to its `Next:` list. A line that is not already there is added directly under the H1.
+- whether to link the notes with `Previous:` and `Next:` lines. The new note prepends `[[source title]]` to its `Previous:` list, and the source note prepends `[[new title]]` to its `Next:` list.
 - whether to archive the source note, and whether to open the new note in a split to the right of the source.
 
-The new note is created in the same folder. Under the H1 it adds a line linking back to the source note, saying whether open items were carried over or completed items were reopened. A date in a heading under the H1 (`@2026-05-05`, `@2026-05`, `2026-Q4`, `2026-W50`, or `@2026`) is wrapped as `[? ... ?]`. The H1 and the frontmatter title stay plain. Tidy Up's "Remove empty elements" then runs. With "Preserve structure of headings?" off, a heading that has no remaining content is removed. With it on, every heading stays. Whether it removes every blank line still follows the Tidy Up setting. A project-metadata line in the body is moved into frontmatter. `reviewed` is set to today. `start` and `due` are moved to the new period only when those fields already exist. A `completed` field is removed. If the source note has a `triggers` field, that value is written onto the new note last, and the source keeps its own trigger.
+The new note is created in the same folder. Directly under the H1 it adds a line linking back to the source note, saying whether open items were carried over or completed items were reopened. When the notes are linked, `Previous:` and then `Next:` follow that line. A date in a heading under the H1 (`@2026-05-05`, `@2026-05`, `2026-Q4`, `2026-W50`, or `@2026`) is wrapped as `[? ... ?]`. The H1 and the frontmatter title stay plain. Tidy Up's "Remove empty elements" then runs. With "Preserve structure of headings?" off, a heading that has no remaining content is removed. With it on, every heading stays. Whether it removes every blank line still follows the Tidy Up setting. A project-metadata line in the body is moved into frontmatter. `reviewed` is set to today. Existing `start` and `due` dates move forward by the same quarter or year. A note that has neither field does not gain one. A `completed` field is removed. If the source note has a `triggers` field, that value is written onto the new note last, and the source keeps its own trigger.
 
 ## /move paragraph or selection
+
 The **/move paragraph** command (aliased to **/mp** and **/fp**) quickly **files** (moves) lines to different notes in NotePlan, without having to lose your flow by switching to the other note. It works on any sort of lines, not just tasks.
 
 It pops up the command bar to choose the note you want to move it to, followed by the heading within that note to move it after. Where possible it will visually highlight the lines it will be moving (on NotePlan v3.6.2+). You can press Escape (on Mac) at any time to cancel.  The move happens in the background, leaving you in the current note.
@@ -36,6 +42,7 @@ Note: due to limitations in the API it's not yet possible to move items to a Cal
 If the "Add date reference?" setting is turned on, then when you move from a calendar (daily/weekly/etc.) note the plugin will add a date reference for the _source_ calendar note (the note you are moving from), so the backlink accurately reflects where the item came from. The reference is added to the first moved line. The "Date reference style" setting lets you choose the style of the added date: 'link' (`[[date]]`), 'scheduled' (`>date`) or 'at' (`@date`) or 'date' (a formatted date string).
 
 ## /move paragraph block
+
 This extends the first command, by also moving the contents of the current paragraph 'block'. If the 'Include lines from start of Section in the Block?' setting is true, it takes the most recent heading and its following section, up to the next heading of the same level or higher, or the next horizontal line, or the start of the `## Done` or `## Cancelled` section. This means you don't have to move the cursor to the start of the section before you run it.
 
 You can turn on 'Use a tighter definition of when a Block finishes?' in the settings, which will stop the section at the next blank line, as well as next heading of the same level or higher, or the next horizontal line, or the start of the note's `## Done` or `## Cancelled` section (if present).
@@ -43,7 +50,9 @@ You can turn on 'Use a tighter definition of when a Block finishes?' in the sett
 If the cursor is on the note's title line, the command asks before moving. With the usual block definition it warns that the move will empty the note. With the tighter definition it warns that the move runs until the next blank line or H1 and will change the note title as well. Choose No to leave the note as it is.
 
 ## /move completed items to done section
+
 This is a more powerful version of NotePlan's built-in 'Move Completed to Bottom' menu action.  It has the following settings, which reveal its additional powers:
+
 - Heading name for Done section: Defaults to NotePlan's standard 'Done', but can be set to something else (for example `Completed`, `Hecho`, `Abgemacht` etc.)
 - Recreate existing section structure in Done section? (default: true)
 - When to move completed items to Done: ask each time (default), only when the whole section is complete, or whenever any completed item is found.
@@ -52,6 +61,7 @@ This is a more powerful version of NotePlan's built-in 'Move Completed to Bottom
 When a section heading is recreated or moved into the Done section, it is nested **one level deeper** than the original, so that it sits *inside* the `## Done` section rather than as a sibling of it. For example, an active `## Project Alpha` section becomes a `### Project Alpha` sub-heading under the `## Done` heading. (Items are also merged into a matching existing sub-heading in the Done section when one is already present.)
 
 ## /quick move to <...> note
+
 These commands move lines using the same selection strategy as /mp (see above). The move happens in the background, leaving you in the flow in your current note. (Weekly notes from NotePlan v3.6. Monthly and quarterly notes from later NotePlan versions.)
 
 - **/quick move to Today's note** (alias **/qmtd**) -- Note: this is different from the existing 'Move Task To Today ⌘0' shortcut, which actually _schedules_ not moves.
@@ -66,6 +76,7 @@ These commands move lines using the same selection strategy as /mp (see above). 
 They could be mapped to shortcut keys to make using them even faster.
 
 ## /add sync'd copy to note
+
 This command (alias **/asc**) adds a sync'd copy of the current line or selected block of lines to a section in another note.  Here's a demo with two notes side by side, only to make it clearer:
 
 ![add sync demo](add-link-line-demo-T2.gif)
@@ -73,7 +84,9 @@ This command (alias **/asc**) adds a sync'd copy of the current line or selected
 If multiple lines are selected, each line is sync'd separately, but always to successive new lines in the chosen note's section.
 
 ## various /... note link ... commands
+
 There are 4 related commands that move or copy lines in calendar notes that include a `[[note link]]` to regular notes with that title:
+
 - **/move note links**
 - **/move note links (recently changed)**
 - **/copy note links**
@@ -88,6 +101,7 @@ In practice running /copy note links command on a daily note can implement:
 ![note link demo using /copy note links command](note-link-example.gif)
 
 ### Settings for Note Link commands
+
 There are a number of settings to make it useful for a variety of ways of organising your notes:
 
 - Types of lines to file: for these commands to choose what sorts of lines to move/copy:
@@ -103,16 +117,21 @@ There are a number of settings to make it useful for a variety of ways of organi
 In the demo above, the daily note includes the date ("Tues 21/3") as part of the (sub)heading. As this is copied into the project log, it serves as an automatic index in that note. To add today's date in whatever style you wish is relatively simple using the [date commands in the Templating plugin](https://noteplan.co/templates/docsdocs/templating-examples/date-time).
 
 The **/... (recently changed)** versions of these commands operate on recently-changed calendar notes, not just the currently open one. To control this there's an additional setting:
+
 - How many days to include in 'recent' changes to calendar notes? This sets how many days' worth of changes to calendar notes to include? To include all days, set to 0.
 
 For example, this can be used to copy at the end of each day from the daily note a section with any completed tasks, and any notes that it contains, to a 'progress log' note. This can be run on demand, or could be automated through the following method ...
 
 ### Running '/... note links ...' through a Template
+
 When you've set the settings as you wish, then you can run either of the "/... (recently changed)" commands from a Template using command "/np:execute" (or "/np:invoke" etc.):
+
 ```
 <% await DataStore.invokePluginCommandByName("copy note links (recently changed)","jgclark.Filer",['{}']) %>
 ```
+
 or, for the 'move' variant:
+
 ```
 <% await DataStore.invokePluginCommandByName("move note links (recently changed)","jgclark.Filer",['{}']) %>
 ```
@@ -124,6 +143,7 @@ You can override your usual settings by passing extra parameters in the `[...]` 
 X-callback calls for every command are listed under [Automating commands](#automating-commands).
 
 ## Automating commands
+
 Any Filer command can be started with an x-callback URL. NotePlan passes `arg0` and `arg1` into the command. Encode spaces and punctuation (`%20` for a space, `%2F` for `/`, `%3C` and `%3E` for `<` and `>`).
 
 ```
@@ -220,13 +240,15 @@ The setting names are the keys in this plugin's `plugin.json`. For the quick mov
 | quick move to Today's, Tomorrow's, Weekly, Next Weekly, Monthly, Next Monthly, Quarterly, or Next Quarterly note | JSON settings override. Empty uses plugin settings. | Ignored |
 
 ## Support
+
 If you find an issue with this plugin, or would like to suggest new features for it, please raise a [Bug or Feature 'Issue' in GitHub](https://github.com/NotePlan/plugins/issues).
 
 If you would like to support my late-night work extending NotePlan through writing these plugins, you can through:
 
-[<img width="200px" alt="Buy Me A Coffee" src="https://www.buymeacoffee.com/assets/img/guidelines/download-assets-sm-2.svg" />](https://www.buymeacoffee.com/revjgc)
+![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/guidelines/download-assets-sm-2.svg)
 
 Thanks!
 
 ## History
+
 Please see the [CHANGELOG](https://github.com/NotePlan/plugins/blob/main/jgclark.Filer/CHANGELOG.md).

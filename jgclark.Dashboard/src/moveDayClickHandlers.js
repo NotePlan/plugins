@@ -19,6 +19,7 @@ import {
 } from '@helpers/dateTime'
 import { getGlobalSharedData, sendToHTMLWindow } from '@helpers/HTMLView'
 import { moveItemBetweenCalendarNotes } from '@helpers/NPMoveItems'
+import { lookupDashboardParent, orderBatchKeepingFamilies } from './moveBatchOrder'
 import { getParagraphFromStaticObject } from '@helpers/NPParagraph'
 import { showMessageYesNo } from '@helpers/userInput'
 
@@ -65,12 +66,13 @@ function filterParasByPriority(
 }
 
 /**
- * Remove child items from arrays of dashboard paras.
- * @param {Array<TParagraphForDashboard>} paras - paras to filter
- * @returns {Array<TParagraphForDashboard>} paras without children
+ * One row per family, in note order. A parent is included when any descendant is,
+ * and descendants are left out because the parent move/schedule carries the block.
+ * @param {Array<TParagraphForDashboard>} paras
+ * @returns {Array<TParagraphForDashboard>}
  */
-function removeChildItems(paras: Array<TParagraphForDashboard>): Array<TParagraphForDashboard> {
-  return paras.filter((dp) => !dp.isAChild)
+function linesToMoveWithFamilies(paras: Array<TParagraphForDashboard>): Array<TParagraphForDashboard> {
+  return orderBatchKeepingFamilies(paras, lookupDashboardParent)
 }
 
 /**
@@ -159,12 +161,12 @@ export async function scheduleYesterdayOpenToToday(
 
     const initialTotalToMove = calendarNoteParasToMove.length + refParasToMove.length
 
-    // Remove child items from the lists
-    const calendarNoteParasWithoutChildren = removeChildItems(calendarNoteParasToMove)
-    const refParasWithoutChildren = removeChildItems(refParasToMove)
+    // Keep each parent with its children. Note order puts the parent first, and the parent carries the block.
+    const calendarNoteParasWithoutChildren = linesToMoveWithFamilies(calendarNoteParasToMove)
+    const refParasWithoutChildren = linesToMoveWithFamilies(refParasToMove)
     const totalToMove = calendarNoteParasWithoutChildren.length + refParasWithoutChildren.length
     if (totalToMove !== initialTotalToMove) {
-      logDebug('scheduleYesterdayOpenToToday', `- Excluding children reduced total to move from ${initialTotalToMove} to ${totalToMove}`)
+      logDebug('scheduleYesterdayOpenToToday', `- Grouping children with parents changed the move count from ${initialTotalToMove} to ${totalToMove}`)
     }
 
     // If there are lots, then double check whether to proceed.
@@ -340,11 +342,11 @@ export async function scheduleTodayToTomorrow(
     const initialTotalToMove = calendarNoteParasToMove.length + refParasToMove.length
 
     // Remove child items from the lists
-    const calendarNoteParasWithoutChildren = removeChildItems(calendarNoteParasToMove)
-    const refParasWithoutChildren = removeChildItems(refParasToMove)
+    const calendarNoteParasWithoutChildren = linesToMoveWithFamilies(calendarNoteParasToMove)
+    const refParasWithoutChildren = linesToMoveWithFamilies(refParasToMove)
     const totalToMove = calendarNoteParasWithoutChildren.length + refParasWithoutChildren.length
     if (totalToMove !== initialTotalToMove) {
-      logDebug('scheduleTodayToTomorrow', `- Excluding children reduced total to move from ${initialTotalToMove} to ${totalToMove}`)
+      logDebug('scheduleTodayToTomorrow', `- Grouping children with parents changed the move count from ${initialTotalToMove} to ${totalToMove}`)
     }
 
     // If there are lots, then double check whether to proceed.
@@ -504,11 +506,11 @@ export async function scheduleAllOverdueOpenToToday(
       logDebug('scheduleAllOverdueOpenToToday', `Not filtering to only shown items because moveOnlyShown is false or currentMaxPriorityFromAllVisibleSections is undefined`)
     }
 
-    // Remove child items from the list of paras
-    const overdueParasWithoutChildren = removeChildItems(dashboardParas)
+    // Keep each parent with its children, in note order. The parent carries the block.
+    const overdueParasWithoutChildren = linesToMoveWithFamilies(dashboardParas)
     const totalToMove = overdueParasWithoutChildren.length
     if (totalToMove !== dashboardParas.length) {
-      logDebug('scheduleAllOverdueOpenToToday', `- Excluding children reduced total to move from ${dashboardParas.length} to ${totalToMove}`)
+      logDebug('scheduleAllOverdueOpenToToday', `- Grouping children with parents changed the move count from ${dashboardParas.length} to ${totalToMove}`)
     }
     if (totalToMove === 0) {
       logInfo('scheduleAllOverdueOpenToToday', `No overdue items left after excluding children. Stopping.`)

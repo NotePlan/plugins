@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin main function to generate data for day-based notes
-// Last updated 2026-10-13 for v2.6.0.b1 by @jgclark + @CursorAI
+// Last updated 2026-12-02 for v2.6.1 by @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -28,8 +28,8 @@ import { openTodayItems, refTodayItems, openTomorrowParas, refTomorrowParas, ope
 import { assignReminderItemsToSection } from './reminderBuckets'
 import { getCurrentlyAllowedFolders } from './perspectivesShared'
 import { getTodaysDateUnhyphenated } from '@helpers/dateTime'
-import { explainStartDueWindow, todayIsBetweenStartAndDueDate } from '@helpers/dueStartDates'
-import { searchBangGtParagraphs } from './dataGenerationWeeks'
+import { explainStartDueWindow, showInTodayForDueDate, todayIsBetweenStartAndDueDate } from '@helpers/dueStartDates'
+import { searchBangGtParagraphs, searchCalendarDueParagraphs } from './dataGenerationWeeks'
 import { clo, clof, JSP, logDebug, logError, logInfo, logTimer, logWarn, timer } from '@helpers/dev'
 import { isNoteFromAllowedFolder } from '@helpers/note'
 import { toNPLocaleDateString } from '@helpers/NPdateTime'
@@ -50,6 +50,7 @@ import { isOpen, isOpenOrScheduled, removeDuplicates } from '@helpers/utils'
  * @param {Array<TSectionItem>} referencedReminderItems? - untimed today's reminders (starting point for referenced items)
  * @param {?$ReadOnlyArray<TParagraph>} prefetchedBangGtParas? - lines from the shared `!>` search; null means search here
  * @param {string} prefetchedBangGtTiming - duration of that shared search, shown on the section when timings are on
+ * @param {?$ReadOnlyArray<TParagraph>} prefetchedCalendarDueParas? - calendar lines from the shared `!` search; null means search here
  * @returns {{ sections: Array<TSection>, overdueApiParas: ?$ReadOnlyArray<TParagraph> }} Today section(s), plus the raw overdue API list when this refresh loaded it
  */
 export async function getTodaySectionData(
@@ -59,6 +60,7 @@ export async function getTodaySectionData(
   referencedReminderItems: Array<TSectionItem> = [],
   prefetchedBangGtParas: ?$ReadOnlyArray<TParagraph> = null,
   prefetchedBangGtTiming: string = '',
+  prefetchedCalendarDueParas: ?$ReadOnlyArray<TParagraph> = null,
 ): Promise<{ sections: Array<TSection>, overdueApiParas: ?$ReadOnlyArray<TParagraph> }> {
   try {
     const thisSectionCode = 'DT'
@@ -124,7 +126,7 @@ export async function getTodaySectionData(
     // Today's own note also drops it: it is scheduled, but not scheduled to today.
     if (!useDemoData) {
       try {
-        const windowResult = await loadStartDueWindowParas(config, sortedOrCombinedParas.concat(sortedRefParas), prefetchedBangGtParas, prefetchedBangGtTiming)
+        const windowResult = await loadStartDueWindowParas(config, sortedOrCombinedParas.concat(sortedRefParas), prefetchedBangGtParas, prefetchedBangGtTiming, prefetchedCalendarDueParas)
         dueWindowTiming = windowResult.timing
       const windowDashboardParas = makeDashboardParas(windowResult.windowParas)
       for (const p of windowDashboardParas) {
@@ -288,12 +290,14 @@ function dueWindowPreview(content: string): string {
 }
 
 /**
- * Open tasks whose start date is on or before today and whose `!>YYYY-MM-DD` due date is still today or ahead.
- * `listOverdueTasks()` omits these while the due date is still ahead, so this searches for `!>`.
+ * Open tasks whose start date is on or before today and whose `!YYYY-MM-DD` or `!>YYYY-MM-DD` due date is still today or ahead.
+ * With no start date, the due day itself is included. A plain `!` is taken from calendar notes only.
+ * `listOverdueTasks()` omits these while the due date is still ahead, so `!>` is searched in notes and `!` in calendar notes.
  * @param {TDashboardSettings} config
  * @param {Array<TParagraphForDashboard>} alreadyShown - Today and >Today rows already collected; matching content is not added again
  * @param {?$ReadOnlyArray<TParagraph>} prefetchedBangGtParas
  * @param {string} prefetchedBangGtTiming
+ * @param {?$ReadOnlyArray<TParagraph>} prefetchedCalendarDueParas
  * @returns {{ windowParas: Array<TParagraph>, timing: string }}
  */
 async function loadStartDueWindowParas(
@@ -301,9 +305,12 @@ async function loadStartDueWindowParas(
   alreadyShown: Array<TParagraphForDashboard>,
   prefetchedBangGtParas: ?$ReadOnlyArray<TParagraph>,
   prefetchedBangGtTiming: string,
+  prefetchedCalendarDueParas: ?$ReadOnlyArray<TParagraph>,
 ): Promise<{ windowParas: Array<TParagraph>, timing: string }> {
   const windowStart = new Date()
-  const hits: $ReadOnlyArray<TParagraph> = prefetchedBangGtParas != null ? prefetchedBangGtParas : await searchBangGtParagraphs()
+  const bangHits: $ReadOnlyArray<TParagraph> = prefetchedBangGtParas != null ? prefetchedBangGtParas : await searchBangGtParagraphs()
+  const calendarHits: $ReadOnlyArray<TParagraph> = prefetchedCalendarDueParas != null ? prefetchedCalendarDueParas : await searchCalendarDueParagraphs()
+  const hits: $ReadOnlyArray<TParagraph> = bangHits.concat(calendarHits)
   const openHits: Array<TParagraph> = []
   for (const p of hits) {
     const checklistHidden = Boolean(config.ignoreChecklistItems) && (p.type === 'checklist' || p.type === 'checklistScheduled')
@@ -348,9 +355,10 @@ async function loadStartDueWindowParas(
       logDebug('getTodaySectionData', `- skip due window (${reason}) {${shown}} in ${where}`)
       continue
     }
-    const inWindow = todayIsBetweenStartAndDueDate(content)
+    const inWindow = showInTodayForDueDate(content)
     const alreadyShownInToday = shownContent.has(content)
-    const windowReason = alreadyShownInToday ? `already shown in Today; ${explainStartDueWindow(content)}` : explainStartDueWindow(content)
+    const dueReason = inWindow && !todayIsBetweenStartAndDueDate(content) ? `due today with no start date; ${explainStartDueWindow(content)}` : explainStartDueWindow(content)
+    const windowReason = alreadyShownInToday ? `already shown in Today; ${dueReason}` : dueReason
     const include = inWindow && !alreadyShownInToday
     if (include) windowParas.push(p)
     logDebug('getTodaySectionData', `- ${include ? 'include' : 'skip'} due window (${windowReason}) {${shown}} in ${where}`)

@@ -248,6 +248,7 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
         // Commands that never set refreshing/firstRun still need the lock released (30s watchdog).
         // If pluginData is still busy, keep the lock so a queued open-note click is not fired
         // into a search that has not finished. Mutations also release when sections change.
+        // Section generation is single-flight in generationLock.js, not this watchdog.
         pluginCommandWatchdogRef.current = setTimeout(() => {
           if (!pluginCommandInFlightRef.current) return
           if (pluginDataLooksBusy(pluginDataRef.current)) {

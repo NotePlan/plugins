@@ -32,17 +32,30 @@ describe('interactiveProcessingHelpers', () => {
   })
 
   describe('markCurrentIPItemProcessed', () => {
-    test('marks current item and consecutive children', () => {
+    test('marks current item and descendants whose parent is in the list', () => {
       const items = [
         { ID: 'p', para: { hasChild: true } },
-        { ID: 'c1', para: { isAChild: true } },
-        { ID: 'c2', para: { isAChild: true } },
+        { ID: 'c1', parentID: 'p', para: { isAChild: true } },
+        { ID: 'g', parentID: 'c1', para: { isAChild: true } },
         { ID: 'n', para: { isAChild: false } },
       ]
       markCurrentIPItemProcessed(items, 0, false, true)
       expect(items[0].processed).toBe(true)
       expect(items[1].processed).toBe(true)
       expect(items[2].processed).toBe(true)
+      expect(items[3].processed).toBeUndefined()
+    })
+
+    test('does not mark an orphan child or a child of a different parent', () => {
+      const items = [
+        { ID: 'p', para: { hasChild: true } },
+        { ID: 'c1', parentID: 'p', para: { isAChild: true } },
+        { ID: 'orphan', parentID: 'missing', para: { isAChild: true } },
+        { ID: 'other', parentID: 'someone-else', para: { isAChild: true } },
+      ]
+      markCurrentIPItemProcessed(items, 0, false, true)
+      expect(items[1].processed).toBe(true)
+      expect(items[2].processed).toBeUndefined()
       expect(items[3].processed).toBeUndefined()
     })
 

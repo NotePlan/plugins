@@ -2,7 +2,7 @@
 //----------------------------------------------------------------------
 // RefreshControl.jsx
 // renders a refresh button or a refreshing spinner depending on refreshing state
-// Last updated 2026-05-12 for v2.4.0.b33 by @jgclark + @CursorAI
+// Last updated 2026-12-02 for v2.6.1 by @jgclark + @CursorAI
 //----------------------------------------------------------------------
 
 import React from 'react'
@@ -25,19 +25,30 @@ type Props = {
  */
 const RefreshControl = (props: Props): React.Node => {
   const { refreshing, firstRun, handleRefreshClick } = props
+  const busy = Boolean(refreshing || firstRun)
   const refreshTitle = refreshing ? 'Refreshing…' : firstRun ? 'Generating dashboard…' : 'Refresh (rebuild data for all enabled sections)'
+  // Ignore clicks while busy. Do not set the disabled attribute: the web view will not
+  // animate inside a disabled button. Do not use Font Awesome's fa-spin either: that
+  // class is turned off under reduced motion, and it does not rotate this icon here.
+  const onClick = () => {
+    if (busy) return
+    handleRefreshClick()
+  }
   return (
     <Button
       text={
         <>
-          <i className={refreshing || firstRun ? 'fa-regular fa-arrow-rotate-right fa-spin' : 'fa-regular fa-arrow-rotate-right'}></i>
+          <span className="refreshButtonIcon">
+            <i className="fa-regular fa-arrow-rotate-right"></i>
+          </span>
           {/* <span className="pad-left">{refreshing ? 'Refreshing' : 'Refresh'}</span> */}
-          <span className={refreshing || firstRun ? 'pad-left greyedText' : 'pad-left'}>{firstRun ? 'Generating' : 'Refresh'}</span>
+          <span className={busy ? 'pad-left greyedText' : 'pad-left'}>{firstRun ? 'Generating' : 'Refresh'}</span>
         </>
       }
-      clickHandler={handleRefreshClick}
-      disabled={Boolean(refreshing || firstRun)}
-      className="HAButton refreshButton"
+      clickHandler={onClick}
+      disabled={false}
+      ariaDisabled={busy}
+      className={busy ? 'HAButton refreshButton refreshButton--busy' : 'HAButton refreshButton'}
       title={refreshTitle}
     />
   )
