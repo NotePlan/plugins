@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Pure helpers for the task actions / Interactive Processing dialog (DialogForTaskItems).
 // Kept free of NotePlan API calls so they run in the WebView and in jest.
-// Last updated 2026-11-19 for v2.6.x by @dwertheimer & @Claude
+// Last updated 2026-12-02 for v2.7.0 by @dwertheimer & @Claude (click-to-caret mapping)
 //--------------------------------------------------------------------------
 
 import { RE_FIRST_SCHEDULED_DATE_CAPTURE } from '@helpers/regex'
@@ -195,4 +195,63 @@ export function isSkipSwipe(dx: number, dy: number, durationMs: number): boolean
   if (durationMs > SWIPE_MAX_DURATION) return false
   if (dx > -SWIPE_MIN_DISTANCE) return false
   return Math.abs(dx) >= 2 * Math.abs(dy)
+}
+
+/** Find the start of the n-th (1-based) occurrence of needle in haystack, or -1 */
+function nthIndexOf(haystack: string, needle: string, n: number): number {
+  let at = -1
+  for (let i = 0; i < n; i++) {
+    at = haystack.indexOf(needle, at + 1)
+    if (at === -1) return -1
+  }
+  return at
+}
+
+/** Count (possibly overlapping) occurrences of needle in haystack */
+function countOccurrences(haystack: string, needle: string): number {
+  let count = 0
+  let at = haystack.indexOf(needle)
+  while (at !== -1) {
+    count++
+    at = haystack.indexOf(needle, at + 1)
+  }
+  return count
+}
+
+/**
+ * Where to put the caret in the raw item text, given where the user clicked in its formatted version.
+ * The formatted text is mostly the raw text with markup removed (link URLs, block IDs, markers), so match the few
+ * characters either side of the click back to the raw text, taking the same occurrence when the snippet repeats.
+ * Tries the text before the click first (longest snippet first), then the text after it; if nothing matches,
+ * falls back to the same proportion of the way through.
+ * @param {string} rendered - the formatted text, as the user sees it (textContent)
+ * @param {string} raw - the raw item text
+ * @param {number} renderedOffset - character offset of the click in rendered
+ * @returns {number} offset in raw, 0..raw.length
+ */
+export function mapRenderedOffsetToRaw(rendered: string, raw: string, renderedOffset: number): number {
+  const norm = (s: string) => s.replace(/\u00a0/g, ' ')
+  const r = norm(rendered)
+  const w = norm(raw)
+  const offset = Math.max(0, Math.min(renderedOffset, r.length))
+  const MAX_SNIPPET = 16
+  const MIN_SNIPPET = 2
+
+  // Text just before the click: the caret goes at the end of its matching occurrence in the raw text
+  for (let len = Math.min(MAX_SNIPPET, offset); len >= MIN_SNIPPET; len--) {
+    const snippet = r.slice(offset - len, offset)
+    const nth = countOccurrences(r.slice(0, offset), snippet)
+    const at = nthIndexOf(w, snippet, nth)
+    if (at !== -1) return at + len
+  }
+  // Text just after the click: the caret goes at the start of its matching occurrence
+  for (let len = Math.min(MAX_SNIPPET, r.length - offset); len >= MIN_SNIPPET; len--) {
+    const snippet = r.slice(offset, offset + len)
+    const nth = countOccurrences(r.slice(0, offset + len), snippet)
+    const at = nthIndexOf(w, snippet, nth)
+    if (at !== -1) return at
+  }
+  if (offset === 0) return 0
+  if (offset >= r.length) return w.length
+  return Math.round((w.length * offset) / r.length)
 }

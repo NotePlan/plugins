@@ -478,6 +478,18 @@ dialog:modal {
   line-height: 1.35;
   outline: none;
 }
+/* The item text formatted as on Dashboard rows; clicking it (not a link) switches to the editor above */
+.taskEditor .taskEditorRendered {
+  max-height: 10em; /* same as the editor: ~8 lines, then scroll */
+  overflow-y: auto;
+  padding: 0.5rem 0.65rem 0.25rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.taskControlDialog .dialogBody .taskEditorFooter button.taskRawToggleButton {
+  color: var(--fg-placeholder-color);
+}
 .taskEditorFooter {
   display: flex;
   align-items: center;

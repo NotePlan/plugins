@@ -2,21 +2,22 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for tasks
 // Called by TaskItem component
-// Last updated 2026-11-19 for v2.6.x by @dwertheimer & @Claude (responsive IP layout)
+// Last updated 2026-12-02 for v2.7.0 by @dwertheimer & @Claude (formatted item text, with a raw-text toggle)
 //--------------------------------------------------------------------------
 // Notes:
 // - onClose & detailsMessageObject are passed down from Dashboard.jsx::handleDialogClose
 //
 import React, { useEffect, useRef, useLayoutEffect, useState } from 'react'
 import { validateAndFlattenMessageObject } from '../../shared'
+import { applyDashboardSettingsToDisplayedItemHtml, makeParaContentToLookLikeNPDisplayInReact } from '../dashboardLineToNPDisplayHTML.js'
 import type { MessageDataObject, TSectionCode, TSectionCodeOrLogical } from '../../types'
 import { useAppContext } from './AppContext.jsx'
 import CalendarPicker from './CalendarPicker.jsx'
 import DialogMenuButton from './DialogMenuButton.jsx'
 import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
 import ItemNoteLink from './ItemNoteLink.jsx'
-import { buildReactSettingsAfterIPAdvance, ipItemsHaveBeenSkipped } from './interactiveProcessingHelpers.js'
-import { getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe } from './taskDialogHelpers.js'
+import { buildReactSettingsAfterIPAdvance, ipItemsHaveBeenSkipped, withUpdatedItemContent } from './interactiveProcessingHelpers.js'
+import { getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, mapRenderedOffsetToRaw } from './taskDialogHelpers.js'
 import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
 import { playDialogEnterAnimation as playIPEnterAnimation, playDialogExitAnimation as playIPExitAnimation } from './dialogTransitions.js'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
@@ -100,6 +101,34 @@ function useOnScreenKeyboardVisible(enabled: boolean): boolean {
   return visible
 }
 
+/**
+ * Character offset within container's text of the point clicked, or null if the browser can't say.
+ * (caretRangeFromPoint is WebKit's, which NotePlan uses; caretPositionFromPoint is the standard one.)
+ */
+function getTextOffsetAtPoint(container: HTMLElement, x: number, y: number): ?number {
+  const doc: any = document
+  let node: ?Node = null
+  let offset = 0
+  if (typeof doc.caretRangeFromPoint === 'function') {
+    const range = doc.caretRangeFromPoint(x, y)
+    if (range) {
+      node = range.startContainer
+      offset = range.startOffset
+    }
+  } else if (typeof doc.caretPositionFromPoint === 'function') {
+    const position = doc.caretPositionFromPoint(x, y)
+    if (position) {
+      node = position.offsetNode
+      offset = position.offset
+    }
+  }
+  if (!node || !container.contains(node)) return null
+  const before: any = (document: any).createRange() // flow-typed's Range here lacks setStart/setEnd
+  before.setStart(container, 0)
+  before.setEnd(node, offset)
+  return before.toString().length
+}
+
 const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDialog, setHiddenForAdd }: Props): React.Node => {
   //----------------------------------------------------------------------
   // Refs
@@ -118,6 +147,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   // IP item transitions: the index we last showed, and a swipe's exit animation still holding the dialog off-screen
   const prevIPIndexRef: { current: ?number } = useRef(null)
   const exitAnimationRef: { current: any } = useRef(null)
+  // Where to put the caret (offset in the raw text) once the editor replaces the formatted text
+  const pendingCaretRef: { current: ?number } = useRef(null)
 
   //----------------------------------------------------------------------
   // State
@@ -128,6 +159,36 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const [contentHasChanged, setContentHasChanged] = useState(false) // used to track if the content has changed
   const [editorFocused, setEditorFocused] = useState(false)
   const [editorKey, setEditorKey] = useState(0) // bumped to remount the editor (Revert)
+  // The item text shows formatted (as on Dashboard rows) until you choose to edit it, which swaps in the raw text editor
+  const [showRawText, setShowRawText] = useState(false)
+  // Text just sent with Update, shown until this item's data catches up (or we move to another item)
+  const [savedContent, setSavedContent] = useState<?string>(null)
+
+  // Each new item (e.g. the next one in Interactive Processing) starts formatted again
+  const itemIDForReset = detailsMessageObject?.item?.ID
+  useEffect(() => {
+    setShowRawText(false)
+    setSavedContent(null)
+  }, [itemIDForReset])
+
+  // Editor just swapped in for the formatted text: focus it with the caret where the user clicked.
+  // (Runs after EditableInput's own effects, so its text is already there.)
+  useEffect(() => {
+    const caret = pendingCaretRef.current
+    pendingCaretRef.current = null
+    if (!showRawText || caret == null) return
+    const editor = dialogRef.current?.querySelector('.taskEditorText .dialogItemContent')
+    if (!(editor instanceof HTMLElement)) return
+    editor.focus()
+    const textNode = editor.firstChild
+    const selection = window.getSelection()
+    if (!(textNode instanceof Text) || !selection) return
+    const range: any = (document: any).createRange()
+    range.setStart(textNode, Math.min(caret, (textNode.textContent ?? '').length))
+    range.collapse(true)
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }, [showRawText])
 
   //----------------------------------------------------------------------
   // Context (before validate / early return - Rules of Hooks)
@@ -274,6 +335,16 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const itemContent = String(para?.content ?? content ?? '')
   const dueStatus = getDueStatus(para?.dueDate, itemContent, filename, todayISO, undefined, daysBeforeDueDate(itemContent))
 
+  // The item text as Dashboard rows show it: links, tags, priorities etc. formatted, block IDs and markdown hidden
+  const editorBaseContent = savedContent ?? String(content ?? '')
+  const itemToRender = savedContent != null && para ? { ...item, para: { ...para, content: savedContent } } : item
+  const renderedHtml = applyDashboardSettingsToDisplayedItemHtml(
+    makeParaContentToLookLikeNPDisplayInReact(itemToRender, 0, pluginData?.notePlanSettings?.timeblockMustContainString ?? '', pluginData?.reminderDisplayById),
+    dashboardSettings,
+  )
+  // Fall back to the editor if there's nothing to show formatted
+  const showEditor = showRawText || renderedHtml === ''
+
   // Note: Extra setup is required for certain buttons:
   // - Cancel button icon circle or square, and function
   // - Change type is a DialogMenuButton rendered with the edit buttons, not one of these buttons
@@ -389,7 +460,53 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     handleButtonClick(event, nextType, 'changeParagraphType', ['ITEM_ORIG_SECTION'])
   }
 
-  // Handle the Enter key press (from the editable input box) to trigger the updateItemContent button click
+  /**
+   * The message to send for this item. After an Update that kept the dialog open, the note line now has the new
+   * text, and the plugin finds the line by its text, so send that rather than the text the dialog opened with.
+   * @returns {MessageDataObject}
+   */
+  function getMessageWithCurrentContent(): MessageDataObject {
+    const msgItem = detailsMessageObject.item
+    if (savedContent == null || !msgItem?.para) return detailsMessageObject
+    return { ...detailsMessageObject, item: { ...msgItem, para: { ...msgItem.para, content: savedContent } } }
+  }
+
+  /** Text typed in the editor that hasn't been saved yet, or '' if none (or the formatted view is showing) */
+  function getPendingTextEdit(): string {
+    const savedText = savedContent ?? String(para?.content ?? '')
+    const inputValue = inputRef.current ? inputRef.current.getValue() || '' : savedText
+    return inputValue !== savedText ? inputValue : ''
+  }
+
+  /**
+   * Update button: save the edited text but keep the dialog open on this item, so you can still reschedule it,
+   * change its type, etc. (Return saves and moves on, as before.)
+   */
+  function handleSaveTextAndStay() {
+    const pendingText = getPendingTextEdit()
+    if (pendingText) {
+      sendActionToPlugin(
+        'updateItemContent',
+        {
+          ...getMessageWithCurrentContent(),
+          actionType: 'updateItemContent',
+          controlStr: 'updateItemContent',
+          updatedContent: pendingText,
+          sectionCodes: resolveSectionCodesToRefresh(['ITEM_ORIG_SECTION'], thisSectionCode),
+        },
+        `Dialog requesting call to updateItemContent (staying open)`,
+        true,
+      )
+      setSavedContent(pendingText)
+      // Keep React's copies of this item (the open dialog's, and the IP list's) in step, so coming back to it shows the new text
+      setReactSettings((prev) => withUpdatedItemContent(prev, ID, pendingText))
+    }
+    if (isEditing) dismissKeyboard()
+    setContentHasChanged(false)
+    setShowRawText(false)
+  }
+
+  // Return in the editor: save the text and close (or, in Interactive Processing, go on to the next item)
   function handleEnterPress() {
     // Cast: this synthetic call has no real event; handleButtonClick only passes it to
     // extractModifierKeys(), whose declared MouseEvent | KeyboardEvent param can't be widened from here.
@@ -398,7 +515,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
 
   // Handle the content change (from the editable input box) to set a flag that the content has changed
   function handleContentChange(updatedContent: string) {
-    setContentHasChanged(updatedContent !== String(para?.content ?? content ?? ''))
+    setContentHasChanged(updatedContent !== (savedContent ?? String(para?.content ?? content ?? '')))
   }
 
   // Leave editing mode. Normally delayed, so that the tap which caused the blur still lands on the button under it.
@@ -436,6 +553,24 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   function handleRevert() {
     setEditorKey((k) => k + 1)
     setContentHasChanged(false)
+    setShowRawText(false)
+  }
+
+  // Formatted text clicked (anywhere but a link, which does its own thing): switch to the raw text to edit it
+  function handleRenderedTextClick(event: SyntheticMouseEvent<HTMLElement>) {
+    const target = event.target
+    if (target instanceof Element && target.closest('a')) return
+    const container = event.currentTarget
+    const clickedOffset = getTextOffsetAtPoint(container, event.clientX, event.clientY)
+    pendingCaretRef.current =
+      clickedOffset == null ? editorBaseContent.length : mapRenderedOffsetToRaw(container.textContent ?? '', editorBaseContent, clickedOffset)
+    setShowRawText(true)
+  }
+
+  // Pencil / eye button. Editing from the pencil starts with the caret at the end of the text.
+  function handleRawToggleClick() {
+    if (!showEditor) pendingCaretRef.current = editorBaseContent.length
+    setShowRawText(!showEditor)
   }
 
   // Handle button clicks to trigger its handler, and generally close the dialog
@@ -502,9 +637,10 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     if (controlStr === 'qath' && openAddDialogForNewTask()) return
     const { metaKey } = extractModifierKeys(event) // Indicates whether ⌘-key was pressed
     // clo(detailsMessageObject, 'handleButtonClick detailsMessageObject')
-    const currentContent = para.content
-    const inputValue = inputRef?.current?.getValue() || ''
-    const contentActuallyChanged = inputValue !== currentContent
+    const currentContent = savedContent ?? para.content
+    const pendingText = getPendingTextEdit()
+    const inputValue = pendingText || currentContent
+    const contentActuallyChanged = pendingText !== ''
     logDebug(`DialogForTaskItems/handleButtonClick`, `- button clicked on ID: ${ID} for controlStr: ${controlStr}, handlingFunction: ${handlingFunction}, itemType: ${itemType}, filename: ${filename}, contentHasChanged: ${String(contentHasChanged)}, contentActuallyChanged: ${String(contentActuallyChanged)}`)
 
     // Resolve ITEM_ORIG_SECTION -> thisSectionCode; no longer auto-prepend source section
@@ -521,22 +657,24 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       if (contentActuallyChanged) {
         logDebug(`DialogForTaskItems/handleButtonClick`, ` - orig content: {${currentContent}} / updated content: {${inputValue}}`)
         const dataToSend = {
-          ...detailsMessageObject,
+          ...getMessageWithCurrentContent(),
           actionType: 'updateItemContent',
           controlStr: 'updateItemContent',
           updatedContent: inputValue,
           sectionCodes: sectionCodesToSend,
         }
         sendActionToPlugin('updateItemContent', dataToSend, `Dialog requesting call to updateItemContent`, true)
+        setSavedContent(inputValue)
       } else {
         logDebug('DialogForTaskItems/handleButtonClick', ` - skipping no-op updateItemContent (content unchanged)`)
       }
       setContentHasChanged(false)
+      setShowRawText(false)
     } else {
       // Other buttons: always send the clicked action. If the user also edited content, pass updatedContent so
       // bridgeClickDashboardItem can apply the content change before the action (#778 / combined-update path).
       const dataToSend = {
-        ...detailsMessageObject,
+        ...getMessageWithCurrentContent(),
         actionType: handlingFunction,
         controlStr: controlStr,
         updatedContent: contentActuallyChanged ? inputValue : '',
@@ -726,7 +864,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     const isoDateStr = hyphenatedDateString(date) // to avoid TZ issues
     sendActionToPlugin(
       dateChangeFunctionToUse,
-      { ...detailsMessageObject, actionType: dateChangeFunctionToUse, controlStr: isoDateStr },
+      // Pass any unsaved text edit too, so it isn't lost (bridgeClickDashboardItem applies it first)
+      { ...getMessageWithCurrentContent(), actionType: dateChangeFunctionToUse, controlStr: isoDateStr, updatedContent: getPendingTextEdit() },
       `${isoDateStr} selected in date picker`,
       true,
     )
@@ -859,40 +998,65 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
         <div className="dialogBody taskDialogBody">
           {/* Item content editor, with status + Update in its footer ---------------- */}
           <div className={`taskEditor ${contentHasChanged ? 'isDirty' : ''}`}>
-            <div className="taskEditorText">
-              {/* $FlowFixMe[incompatible-type] */}
-              <EditableInput
-                key={editorKey}
-                ref={inputRef}
-                initialValue={content}
-                className="fullTextInput dialogItemContent"
-                useTextArea={true}
-                onEnterPress={handleEnterPress}
-                onChange={handleContentChange}
-                onFocus={handleEditorFocus}
-                onBlur={handleEditorBlur}
-                autofocusMe={!isTouchDevice /* on iOS, focusing brings up the keyboard, hiding most of the dialog */}
+            {showEditor ? (
+              <div className="taskEditorText">
+                {/* $FlowFixMe[incompatible-type] */}
+                <EditableInput
+                  key={editorKey}
+                  ref={inputRef}
+                  initialValue={editorBaseContent}
+                  className="fullTextInput dialogItemContent"
+                  useTextArea={true}
+                  onEnterPress={handleEnterPress}
+                  onChange={handleContentChange}
+                  onFocus={handleEditorFocus}
+                  onBlur={handleEditorBlur}
+                  // Focus when you chose to edit. Otherwise not on iOS, where focusing brings up the keyboard and hides most of the dialog
+                  autofocusMe={showRawText || !isTouchDevice}
+                />
+              </div>
+            ) : (
+              <div
+                className="taskEditorRendered"
+                title="Click to edit the raw text"
+                onClick={handleRenderedTextClick}
+                dangerouslySetInnerHTML={{ __html: renderedHtml }}
               />
-            </div>
+            )}
             <div className="taskEditorFooter">
               <span className={`taskEditorStatus ${dueStatus?.isUrgent ? 'isUrgent' : ''}`}>{dueStatus?.text ?? ''}</span>
               {/* Revert / Update (and the Return hint) only appear once the text has been changed */}
               {contentHasChanged ? (
                 <>
-                  <span className="taskEditorHint">{isDesktop ? <><kbd>↩</kbd> to update</> : null}</span>
+                  <span className="taskEditorHint">{isDesktop ? <><kbd>↩</kbd> save &amp; {interactiveProcessing ? 'next' : 'close'}</> : null}</span>
                   <button className="PCButton taskRevertButton" title="Discard your edits" onPointerDown={(e) => e.preventDefault()} onClick={handleRevert}>
                     Revert
                   </button>
                   <button
                     className="updateItemContentButton PCButton"
-                    title={'Update the content of this item'}
+                    title={'Save the text and keep this dialog open, to make other changes'}
                     onPointerDown={(e) => e.preventDefault()}
-                    onClick={(e) => handleButtonClick(e, 'updateItemContent', 'updateItemContent', ['ITEM_ORIG_SECTION'])}
+                    onClick={handleSaveTextAndStay}
                   >
                     Update
                   </button>
                 </>
-              ) : null}
+              ) : (
+                <>
+                  <span className="taskEditorHint"></span>
+                  {/* Switch between the formatted text and the raw text (markdown, block IDs etc.) for editing */}
+                  {renderedHtml !== '' ? (
+                    <button
+                      className="PCButton taskRawToggleButton"
+                      title={showEditor ? 'Show the text formatted' : 'Show the raw text, to edit it'}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onClick={handleRawToggleClick}
+                    >
+                      <i className={showEditor ? 'fa-regular fa-eye' : 'fa-regular fa-pen'}></i>
+                    </button>
+                  ) : null}
+                </>
+              )}
             </div>
           </div>
 

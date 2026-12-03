@@ -1,6 +1,6 @@
 // @flow
 /* globals describe, expect, test */
-import { addDaysISO, daysFromToday, formatShortDate, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, parseISODateLocal } from '../taskDialogHelpers.js'
+import { addDaysISO, daysFromToday, formatShortDate, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, mapRenderedOffsetToRaw, parseISODateLocal } from '../taskDialogHelpers.js'
 
 const TODAY = '2026-11-19'
 const LOCALE = 'en-US'
@@ -136,4 +136,29 @@ describe('taskDialogHelpers', () => {
       expect(isSkipSwipe(-150, 0, 1200)).toBe(false)
     })
   })
+
+  describe('mapRenderedOffsetToRaw', () => {
+    const raw = 'Call [Bob](https://example.com/people/bob) about #budget ^abc123'
+    const rendered = 'Call Bob about #budget '
+    test('plain text before any markup maps straight across', () => {
+      expect(mapRenderedOffsetToRaw(rendered, raw, 2)).toBe(2) // 'Ca|ll'
+    })
+    test('inside link text lands inside the [link text]', () => {
+      expect(mapRenderedOffsetToRaw(rendered, raw, 7)).toBe(raw.indexOf('Bob') + 2) // 'Bo|b'
+    })
+    test('after a link skips over its URL', () => {
+      const at = rendered.indexOf('about') + 2 // 'ab|out'
+      expect(mapRenderedOffsetToRaw(rendered, raw, at)).toBe(raw.indexOf('about') + 2)
+    })
+    test('repeated words map to the same occurrence', () => {
+      const r = 'do it, then do it again'
+      const w = '!! do it, then do it again ^x1y2z3'
+      expect(mapRenderedOffsetToRaw(r, w, r.lastIndexOf('do it') + 5)).toBe(w.lastIndexOf('do it') + 5)
+    })
+    test('start and end map to start and end', () => {
+      expect(mapRenderedOffsetToRaw(rendered, raw, 0)).toBe(0)
+      expect(mapRenderedOffsetToRaw('abc', 'abc ^x', 3)).toBe(3)
+    })
+  })
 })
+
