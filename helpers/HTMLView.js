@@ -13,6 +13,7 @@ import { getStoredWindowRect, getWindowFromCustomId, isHTMLWindowOpen, storeWind
 import { generateCSSFromTheme, RGBColourConvert } from '@helpers/NPThemeToCSS'
 import { isTermInEventLinkHiddenPart, isTermInNotelinkOrURI, isTermInMarkdownPath } from '@helpers/paragraph'
 import { RE_EVENT_LINK, RE_SYNC_MARKER } from '@helpers/regex'
+import { getPriorityLevel } from '@helpers/taskPriority'
 import { getTimeBlockString, isTimeBlockLine } from '@helpers/timeblocks'
 import { usersVersionHas } from '@helpers/NPVersions'
 
@@ -192,17 +193,14 @@ function taskStateFromBox(box: string, marker: string): string {
 }
 
 /**
- * Leading `!` / `!!` / `!!!` / `>>` on the task text. These are the only supported priority markers.
+ * Leading `!` / `!!` / `!!!` / `>>` on the task text, followed by a space. These are the only supported priority markers
+ * (see helpers/taskPriority.js).
  * @param {string} text
  * @returns {string} `priority1`..`priority4`, or ''
  */
 function priorityClassFromTaskText(text: string): string {
-  const match = text.match(/^(!!!|!!|!|>>)(?=\s|$)/)
-  if (!match) return ''
-  if (match[1] === '>>') return 'priority4'
-  if (match[1] === '!!!') return 'priority3'
-  if (match[1] === '!!') return 'priority2'
-  return 'priority1'
+  const level = getPriorityLevel(text)
+  return level > 0 ? `priority${String(level)}` : ''
 }
 
 /**

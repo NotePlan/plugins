@@ -630,6 +630,19 @@ describe('sorting.js', () => {
       expect(result).toEqual(defaultPriority)
     })
 
+    test.each([
+      ['!>2026-12-05 due date at the start', 0],
+      ['!2026-12-05 due date at the start', 0],
+      ['!x no space after the marker', 0],
+      ['!!!! four is not a NotePlan marker', 0],
+      ['>>x no space after the marker', 0],
+      ['!! x', 2],
+      ['! Pay rent !>2026-12-05', 1],
+    ])('NotePlan priority rules: %j -> %i', (content, expected) => {
+      const paragraph = new Paragraph({ type: 'open', content, filename: 'testFile.md' })
+      expect(s.getNumericPriority(s.getSortableTask(paragraph))).toEqual(expected)
+    })
+
     test('should return -1 for unknown priority', () => {
       const paragraph = new Paragraph({ type: 'open', content: 'test content ??', filename: 'testFile.md' })
       const result = s.getNumericPriority(s.getSortableTask(paragraph))

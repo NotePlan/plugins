@@ -3,6 +3,7 @@
 import get from 'lodash/get'
 import { isScheduled } from './dateTime'
 import { clo, logDebug, logError } from './dev'
+import { getPriorityMarker } from './taskPriority'
 
 // Note: an object type, not an `interface`, so it can be spread (`{ ...t, duration: 0 }`).
 // Kept INEXACT (trailing `...`) because .flowconfig sets exact_by_default=true and callers
@@ -74,7 +75,9 @@ const RE_HASHTAGS: RegExp = /\B(?:#|＃)((?![\p{N}\-_\/]+(?:$|[^\p{L}\p{M}\p{N}\
 // Mentions follow the same rule. NotePlan reports "@estimate(2)" as the mention "@estimate", so the
 // trailing "(...)" is left out here too -- which also keeps @estimate(2) and @estimate(5) in one sort group.
 const RE_MENTIONS: RegExp = /\B@((?![\p{N}\-_\/]+(?:$|[^\p{L}\p{M}\p{N}\p{S}\-_\/]))[\p{L}\p{M}\p{N}\p{S}\-_\/]{0,59}[\p{L}\p{M}\p{N}\p{S}\-_])/gu
-const RE_LEADING_EXCLAMATIONS: RegExp = /^\s*(!+)/g // at start of content, though allowing for leading whitespace (as NP does)
+// A NotePlan priority marker: '!', '!!' or '!!!' at the start of the content (leading whitespace allowed, as NP does), followed
+// by a space. So '!!!! x', '!x' and due dates like '!>2026-12-05' at the start are not priorities. See helpers/taskPriority.js.
+const RE_LEADING_EXCLAMATIONS: RegExp = /^\s*(!{1,3})\s/g
 const RE_LEADING_PARENS_PRIORITY: RegExp = /^\s*\(([a-zA-z])\)\B/g // must be at start of content
 export const TASK_TYPES: Array<string> = ['open', 'scheduled', 'done', 'cancelled', 'checklist', 'checklistDone', 'checklistCancelled', 'checklistScheduled']
 export const isTask = (para: TParagraph): boolean => TASK_TYPES.indexOf(para.type) >= 0
@@ -191,6 +194,7 @@ export function getElementsFromTask(content: string, reSearch: RegExp): Array<st
  * @author @dwertheimer extended by @jgclark
  * @param {SortableParagraphSubset} item
  * @returns {number} priority from 3, 2, 1, 4 for >>, 0 for not priority markers, or -1 (for error or empty item)
+ * Note: only NotePlan's markers count: '!', '!!', '!!!' or '>>' at the start of the content, followed by a space.
  * Note: -1 is a special value in Dashboard:
  * - Sentinel value: indicates "no priority set" or "no items found"
  * - Initialization: default for max priority calculations
@@ -207,7 +211,8 @@ export function getNumericPriority(item: SortableParagraphSubset): number {
   } else if (item.parensPriority[0]) {
     prio = item.parensPriority[0].charCodeAt(0) - 'A'.charCodeAt(0) + 1
     if (prio === 23) prio = 4
-  } else if (item.content.startsWith('>>')) {
+  } else if (getPriorityMarker(item.content) === '>>') {
+    // '>>' (working on) only counts at the start and followed by a space, like the '!' markers
     prio = 4
   }
     return prio

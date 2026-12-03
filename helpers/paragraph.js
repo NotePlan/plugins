@@ -18,6 +18,7 @@ import {
 } from '@helpers/regex'
 import { getLineMainContentPos } from '@helpers/search'
 import { getElementsFromTask } from '@helpers/sorting'
+import { getPriorityLevel, nextPriorityLevel, PRIORITY_MARKERS, removePriorityMarker, setPriorityLevel } from '@helpers/taskPriority'
 import { stripBlockIDsFromString, stripDateRefsFromString, stripAllTagssFromString, stripLinksFromString } from '@helpers/stringTransforms'
 import { parseTeamspaceFilename } from '@helpers/teamspace'
 
@@ -899,44 +900,31 @@ export function removeDuplicateSyncedLines(paras: $ReadOnlyArray<TParagraph>): $
 }
 
 /**
- * Get number of consecutive '!' in 'content' that aren't at the start/end of a word, or preceding a '['
- * From 3.9.4 there are also `>>` working-on markers at the start of 'content', which are treated as priority 4.
+ * The task's priority level, as NotePlan reads it: a leading '!', '!!', '!!!' or '>>' followed by a space.
+ * (Before 2026-12 this counted any run of '!' anywhere in the line, including the '!' of a due date like '!>2026-12-05'.)
  * @param {string} content
- * @returns {string} number of !, or 4 if line is flagged as 'working-on', or -1
+ * @returns {number} 1-3 for '!' to '!!!', 4 for '>>' (working on), or 0 for none
  */
 export function getTaskPriority(content: string): number {
-  if (content.match(/\B\!+\B(?!\[)/)) {
-    // not in middle of word, or starting an image tag
-    // Note: this second (unanchored) match is guaranteed to succeed if the test above did, but it can find an earlier
-    // run of '!'s than the one the test matched, so keep it as a separate match rather than re-using the test's result.
-    const exclamationMatch = content.match(/\B\!+\B/)
-    if (exclamationMatch) {
-      return exclamationMatch[0].length
-    }
-  }
-  if (content.match(/^>>/)) {
-    return 4
-  }
-  return 0
+  return getPriorityLevel(content)
 }
 
 /**
- * Remove task Priority Indicators (!, !!, !!!, >>) from start of content (was: any where in line except starting an image tag, or at start/end of a word).
+ * Remove the task's priority marker ('!', '!!', '!!!' or '>>' plus a space, at the start of the content).
  * @param {string} content
- * @returns {string} content minus any priority indicators
+ * @returns {string} content minus its priority marker
  */
 export function removeTaskPriorityIndicators(content: string): string {
-  // let output = content.replace(/\B\!+\B(?!\[)/g, '') // not in middle of word, or starting an image tag
-  let output = content.replace(/^!{1,3}\s/, '') // start of line only
-  output = output.replace(/^>>\s?/, '') // start of line only
-  return output
+  return removePriorityMarker(content)
 }
 
 /**
- * Change the priority in a task to '!', '!!', '!!!', '>>' (or remove priority)
+ * Change the priority in a task to '!', '!!', '!!!', '>>' (or remove priority).
+ * Only the leading marker is replaced: any other '!' in the text (e.g. a due date '!>2026-12-05', an image '![..](..)',
+ * or 'Wow!') is left alone. (Before 2026-12 every '!' in the line was removed.)
  * @author @dwertheimer updated by @jgclark
  * @param {TParagraph} input - the task/pagraph to be processed
- * @param {string} priorityString - the new priority (!,!!,!!! or '' for none)
+ * @param {string} priorityString - the new priority ('!', '!!', '!!!', '>>', or '' for none)
  * @param {boolean} - commit the change after the change is made (default false)
  * @returns {string} the resulting updated paragraph's content
  * Note: If the third param is missing or false, THE CHANGE HAS NOT BEEN COMMITTED YET. You should use note.updateParagraph(s) to commit the change you receive back.
@@ -944,13 +932,14 @@ export function removeTaskPriorityIndicators(content: string): string {
  */
 export function changePriority(inputPara: TParagraph, prioStr: string, commitChange?: boolean = false): string {
   const outputPara = inputPara
-  outputPara.content = outputPara.content.replace(/!\s*/g, '').replace(/\s+!/g, '').replace(/^>>\s/, '')
-  outputPara.content = `${prioStr ? `${prioStr} ` : ''}${outputPara.content}`.trim()
+  const level = PRIORITY_MARKERS.indexOf(prioStr ?? '')
+  if (level === -1) {
+    logWarn('changePriority', `'${prioStr}' isn't a NotePlan priority marker; removing the priority instead`)
+  }
+  outputPara.content = setPriorityLevel(outputPara.content, Math.max(level, 0))
   commitChange && outputPara.note ? outputPara.note.updateParagraph(outputPara) : null
   return outputPara.content
 }
-
-const PRIORITY_LEVELS = ['', '!', '!!', '!!!', '>>']
 
 /**
  * Cycle the priority level of a task up: none -> ! -> !! -> !!! -> >> -> none
@@ -960,22 +949,21 @@ const PRIORITY_LEVELS = ['', '!', '!!', '!!!', '>>']
  * @returns {string} the resulting updated paragraph's content
  */
 export function cyclePriorityStateUp(input: TParagraph): string {
-  const currentPriorityLevel = getTaskPriority(input.content)
-  const newPriorityLevel = (currentPriorityLevel + 1) % 5
-  return changePriority(input, PRIORITY_LEVELS[newPriorityLevel], true)
+  const newPriorityLevel = nextPriorityLevel(getPriorityLevel(input.content), 'up')
+  return changePriority(input, PRIORITY_MARKERS[newPriorityLevel], true)
 }
 
 /**
  * Cycle the priority level of a task down: none -> >> -> !!! -> !! -> ! -> none
+ * (Before 2026-12, down from none stayed at none.)
  * Written for the Dashboard.
  * @author @jgclark
  * @param {TParagraph} input - the task/pagraph to be processed
  * @returns {string} the resulting updated paragraph's content
  */
 export function cyclePriorityStateDown(input: TParagraph): string {
-  const currentPriorityLevel = getTaskPriority(input.content)
-  const newPriorityLevel = (currentPriorityLevel - 1) % 5
-  return changePriority(input, PRIORITY_LEVELS[newPriorityLevel], true)
+  const newPriorityLevel = nextPriorityLevel(getPriorityLevel(input.content), 'down')
+  return changePriority(input, PRIORITY_MARKERS[newPriorityLevel], true)
 }
 
 export type TagsList = { hashtags: Array<string>, mentions: Array<string> } //include the @ and # characters

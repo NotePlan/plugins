@@ -947,3 +947,41 @@ describe('paragraph.js', () => {
     })
   })
 })
+
+describe('priority markers (NotePlan: leading !, !!, !!! or >> followed by a space)', () => {
+  const para = (content: string): any => ({ content, note: null })
+  describe('getTaskPriority()', () => {
+    test('reads only a leading marker followed by a space', () => {
+      expect(p.getTaskPriority('!! x')).toBe(2)
+      expect(p.getTaskPriority('>> x')).toBe(4)
+      expect(p.getTaskPriority('x !!')).toBe(0)
+      expect(p.getTaskPriority('Pay rent !>2026-12-05')).toBe(0)
+      expect(p.getTaskPriority('!>2026-12-05 Pay rent')).toBe(0)
+    })
+  })
+  describe('changePriority()', () => {
+    test('keeps due dates, images and other ! in the text', () => {
+      expect(p.changePriority(para('Pay rent !>2026-12-05'), '!!')).toBe('!! Pay rent !>2026-12-05')
+      expect(p.changePriority(para('Wow! Great ![img](a.png)'), '!')).toBe('! Wow! Great ![img](a.png)')
+    })
+    test('replaces or removes an existing marker', () => {
+      expect(p.changePriority(para('! x'), '>>')).toBe('>> x')
+      expect(p.changePriority(para('>> x'), '')).toBe('x')
+    })
+    test("treats a marker that isn't NotePlan's (e.g. '!!!!') as no priority", () => {
+      expect(p.changePriority(para('! x'), '!!!!')).toBe('x')
+    })
+  })
+  describe('cyclePriorityStateUp() / cyclePriorityStateDown()', () => {
+    test('up keeps a due date', () => {
+      expect(p.cyclePriorityStateUp(para('Pay rent !>2026-12-05'))).toBe('! Pay rent !>2026-12-05')
+    })
+    test('down from none goes to >>', () => {
+      expect(p.cyclePriorityStateDown(para('x'))).toBe('>> x')
+    })
+    test('round trip', () => {
+      expect(p.cyclePriorityStateUp(para('>> x'))).toBe('x')
+      expect(p.cyclePriorityStateDown(para('! x'))).toBe('x')
+    })
+  })
+})
