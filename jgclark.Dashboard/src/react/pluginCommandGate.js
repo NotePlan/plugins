@@ -17,14 +17,6 @@ const MUTATION_COMMANDS = [
   'convertReminderToTask',
 ]
 
-// These run on the plugin JSContext for a long time (Reminders, calendar search).
-// A second one started while the first is awaiting deadlocks that context.
-const SECTION_REFRESH_COMMANDS = [
-  'refreshSomeSections',
-  'refreshEnabledSections',
-  'incrementallyRefreshSomeSections',
-]
-
 const OPEN_NOTE_COMMANDS = [
   'showLineInEditorFromFilename',
   'showNoteInEditorFromFilename',
@@ -71,27 +63,4 @@ export function pluginDataLooksBusy(pluginDataIn: any): boolean {
       pluginDataIn?.refreshing === true ||
       (Array.isArray(pluginDataIn?.refreshing) && pluginDataIn.refreshing.length > 0),
   )
-}
-
-/**
- * True for a full or partial section regeneration (including the Time Block timer).
- * @param {string} command
- * @returns {boolean}
- */
-export function isSectionRefreshCommand(command: string): boolean {
-  return SECTION_REFRESH_COMMANDS.includes(command)
-}
-
-/**
- * True when the 30s in-flight watchdog must not release the lock.
- * Section refreshes stay locked even if the WebView has not yet shown `refreshing`,
- * until sections update or the busy flag clears. Releasing at 30s let the Time Block
- * timer (54s) start a second refresh, and both commands then hung the JSContext.
- * @param {string} command
- * @param {any} pluginDataIn
- * @returns {boolean}
- */
-export function watchdogMustKeepLock(command: string, pluginDataIn: any): boolean {
-  if (pluginDataLooksBusy(pluginDataIn)) return true
-  return isSectionRefreshCommand(command)
 }

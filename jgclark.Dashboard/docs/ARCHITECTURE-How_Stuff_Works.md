@@ -95,6 +95,12 @@ The WebView sends **only one non-REQUEST plugin command at a time** (`pluginComm
 
 Startup also has a one-tick `suppressPluginCommandsRef` gate so mount effects do not call the plugin in the same turn as the window opening.
 
+#### Plugin generation lock (`generationLock.js`)
+
+The WebView lock above is for clicks. It is not what keeps section generation single-flight. `pluginData.refreshing` can still be invisible when the next timer tick is due, and the 30s watchdog then lets another command through.
+
+`tryBeginGeneration()` / `endGeneration()` live on the plugin. `refreshSomeSections`, `incrementallyRefreshSomeSections`, and `batchReplaceSections` take the lock **before any `await`**. A second generation (Time Block tick, full refresh, perspective replace) logs and returns without calling `getGlobalSharedData` or Reminders. The lock is released in `finally`, including when the window is not visible or the call throws. `incrementallyRefreshSomeSections` holds the lock for the whole loop and passes that into each `refreshSomeSections` call so the inner call does not take it again.
+
 
 ## Dashboard Settings
 As of 2.0.1, there are 4 types of settings:
@@ -446,45 +452,25 @@ Used in `AppContext.jsx`. Keeps React `perspectiveSettings` in sync with `plugin
 
 Typical triggers:
 1. **Plugin cache bust:** `pluginData.startDelayedRefreshTimer` is set (e.g. after some bridge commands). Dashboard's `useEffect` calls `refreshTimer()` unless interactive processing is active. [Many plugin paths that would set this are currently turned off.]
-2. **Not** used for the user's "Automatic Update interval" setting -- that is **IdleTimer** (below).
+2. **Not** used for the user's "Automatic Update interval" setting -- that is **useDashboardRefreshScheduler** (below).
 
 Calling `refreshTimer()` again cancels any pending timeout and starts a new 5s countdown.
 
 
-## Auto-refresh (idle interval and midnight)
+## Scheduled refresh (`useDashboardRefreshScheduler.js`)
 
-Dashboard has **two** refresh mechanisms with **three** different timers:
+One 15s clock in `Dashboard.jsx` sends at most one generation per tick. The interval is not reset when `refreshing` changes. `chooseRefreshRequest()` decides:
 
-| Mechanism | Setting / trigger | Interval | Action |
-|-----------|-------------------|----------|--------|
-| **IdleTimer** | `dashboardSettings.autoUpdateAfterIdleTime` (minutes; `0` = off) | User-configured idle period (default 15 if unset) | `refreshEnabledSections` |
-| **useRefreshTimer** | Plugin flag or post-command delay | 5s | `refreshEnabledSections` |
-| **useMidnightRollover** | Calendar date change while window open | 15s poll | `refreshEnabledSections` (independent of idle setting) |
-| **TB section timer** | Time Block and/or Reminders enabled; `isViewVisible` | ~54s | `refreshSomeSections(['TB'])` |
+- **Paused** (demo mode, window hidden, or a task/project/settings dialog or header dropdown is open): send nothing.
+- **Full refresh** (`refreshEnabledSections`) when `autoUpdateAfterIdleTime` minutes have passed since `lastFullRefresh` (0 = off), or the local calendar day of `lastFullRefresh` is not today. A full refresh includes Time Block, so that tick does not also send a TB refresh. A due full refresh that was sent less than 60s ago waits, and does not start a TB refresh in that gap.
+- **Time Block** (`refreshSomeSections` for `TB`) when Time Block and/or Current Reminders is enabled and the last TB attempt was at least 60s ago.
 
-### IdleTimer (`IdleTimer.jsx`)
-Rendered from `Dashboard.jsx` only when **all** of:
-- `autoUpdateAfterIdleTime` > 0 (Settings -> "Automatic Update interval"),
-- not demo mode,
-- Dashboard view is visible (`onViewDidAppear` / `onViewWillDisappear` on the WebView).
+The attempt time is recorded when the command is sent, not when `refreshing` appears. A late tick (sleep, or the window in the background) still requests a full refresh if `lastFullRefresh` is old enough. The plugin generation lock drops a second generation if one is already running, so a retry cannot deadlock the JSContext.
 
-**Behaviour:**
-- Invisible component; ticks every **15 seconds**.
-- Compares elapsed time since `lastActivity` to `idleTime` (minutes x 60 x 1000 from settings).
-- On timeout, calls `onIdleTimeout` -> Dashboard's `autoRefresh()` -> `sendActionToPlugin('refreshEnabledSections', ...)`.
-- **Sleep/wake:** if elapsed time is far beyond `idleTime` (>=10s over threshold), treats it as sleep and resets without refreshing.
-- **Midnight:** if the tick falls in the first minute after midnight, also calls `onIdleTimeout` once per calendar day (when auto-update is enabled).
-- **Paused** while `userIsInteracting` is true: task/project dialogs, Settings dialog, or any Header dropdown open (`dialogsOpen` in `Dashboard.jsx`).
-
-Idle only applies to activity **inside the Dashboard WebView**, not the main NotePlan editor.
-
-`IdleTimer` intentionally does **not** listen for `mousemove` (would prevent timeout). Comments refer to "meaningful" interaction; reset of `lastActivity` currently happens on mount and after each fired timeout.
-
-### useMidnightRollover (`useMidnightRollover.jsx`)
-Separate hook in `Dashboard.jsx`, enabled when not in demo mode. Polls every 15s for a **calendar date** change and queues `handleDateRollover` -> `refreshEnabledSections` once the view is visible and dialogs are closed. Runs even when `autoUpdateAfterIdleTime` is `0`.
+Showing the window again (`onViewDidAppear`, after the open that is skipped) still sends one `refreshEnabledSections` directly. That path is not on this clock. The generation lock covers an overlap with a tick.
 
 ### View visibility
-When the Dashboard WebView is hidden, `isViewVisible` is false: IdleTimer is not mounted, `cancelRefreshTimer()` clears any pending 5s refresh, and the TB ~54s interval in `Section.jsx` is cleared (it restarts when the view becomes visible again).
+When the Dashboard WebView is hidden, `isViewVisible` is false: the scheduler sends nothing, and `cancelRefreshTimer()` clears any pending 5s refresh. The scheduler resumes on the next tick after the window is visible again.
 
 ## CSS Notes
 
@@ -515,6 +501,4 @@ However, in most cases it is more portable to check for screen height or width a
 - Date Picker (.rdp): 10
 - combobox-dropdown: 10
 - Dropdown Menus (e.g. filter): 5
-
-
 

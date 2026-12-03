@@ -4,12 +4,13 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
 ## [2.6.2] 2026-12-03
-- Fix: Changing a task's priority in the task dialog no longer marks that task as having children. Shortening the line (`!!` to `!`, `!` to none, `>>` to none) left `children()` on the paragraph just written reporting an empty child on the next line.
 - Fix: Automatic refresh could stop working if the Time Block section was on after waking the device from sleep or changing to being the foreground window. dev: A second Time Block refresh was allowed to start while the first was still running, and both then stuck the plugin thread. The idle timer also skipped a refresh when its check ran late (sleep, or the window in the background) and started the wait over.
-- Fix: Changing a task's priority (the priority buttons in the task dialog, including Interactive Processing) no longer deletes `!` characters elsewhere in the line. (Thanks, @dwertheimer.)
 - Fix: A task that starts with a due date (e.g. `!>date`) is no longer treated as priority 1.
-- Change: Priority down from "no priority" now goes to `>>`. 
-- Change: Priority markers now count only at the start of the main content, with whitespace after it. Indent and a task marker may come before it. So `>>Urgent` or `!Pay` with no space is not a priority.
+- Fix: If a task was edited in a dialog, and was shortened by just 1 character, then it could wrongly show the parent task marker. dev: Shortening the line by 1 character triggered a bug in `children()` on the paragraph just written reporting an empty child on the next line.
+- Fixes/Changes to task priorities:
+  - Fix: Changing a task's priority (the priority buttons in the task dialog, including Interactive Processing) no longer deletes `!` characters elsewhere in the line. (Thanks, @dwertheimer.)
+  - Change: Priority markers now count only at the start of the main content, with whitespace after it. Indent and a task marker may come before it. So `>>Urgent` or `!Pay` with no space is not a priority.
+  - Changing Priority down from "no priority" now goes to `>>`. 
 
 ## [2.6.1] 2026-12-02
 - Fix: In Compact display, project-name rows no longer overlap the lines around them. Later project names have a gap above them; the first project row keeps the same top inset as the first task row. The progress circle lines up with the name, and a progress comment stays indented under the name.

@@ -36,9 +36,7 @@ import { clo, logDebug, logError } from '@helpers/dev'
 import {
   isQueueableUserMutationCommand,
   isQueueableWhilePluginBusy,
-  isSectionRefreshCommand,
   pluginDataLooksBusy,
-  watchdogMustKeepLock,
 } from '../pluginCommandGate.js'
 
 /**
@@ -141,9 +139,6 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
   // Mutations (complete/delete) never set refreshing; release the lock when sections change from REMOVE_LINE.
   const mutationCommandInFlightRef = useRef(false)
   const sectionsAtMutationSendRef = useRef<?Array<any>>(null)
-  // Which command holds the lock. Section refreshes must not be released by the 30s watchdog.
-  const inFlightCommandRef = useRef('')
-  const sectionsAtRefreshSendRef = useRef<?Array<any>>(null)
 
   useEffect(() => {
     const openGate = setTimeout(() => {
@@ -246,21 +241,18 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
     if (!isPluginRequest) {
       pluginCommandInFlightRef.current = true
       pluginCommandSawBusyRef.current = false
-      inFlightCommandRef.current = command
       mutationCommandInFlightRef.current = isQueueableUserMutationCommand(command)
       sectionsAtMutationSendRef.current = mutationCommandInFlightRef.current ? pluginData.sections : null
-      sectionsAtRefreshSendRef.current = isSectionRefreshCommand(command) ? pluginData.sections : null
       const armPluginCommandWatchdog = () => {
         if (pluginCommandWatchdogRef.current) clearTimeout(pluginCommandWatchdogRef.current)
         // Commands that never set refreshing/firstRun still need the lock released (30s watchdog).
         // If pluginData is still busy, keep the lock so a queued open-note click is not fired
         // into a search that has not finished. Mutations also release when sections change.
-        // Section refreshes stay locked even when `refreshing` has not shown up yet: the Time
-        // Block timer fires every 54s, and a second refresh on this JSContext hangs both.
+        // Section generation is single-flight in generationLock.js, not this watchdog.
         pluginCommandWatchdogRef.current = setTimeout(() => {
           if (!pluginCommandInFlightRef.current) return
-          if (watchdogMustKeepLock(inFlightCommandRef.current, pluginDataRef.current)) {
-            logDebug('WebView', 'Plugin command still in flight; keeping the in-flight lock')
+          if (pluginDataLooksBusy(pluginDataRef.current)) {
+            logDebug('WebView', 'Plugin command still busy; keeping the in-flight lock')
             armPluginCommandWatchdog()
             return
           }
@@ -285,10 +277,8 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
       logDebug('WebView', `Releasing in-flight lock (${reason})`)
       pluginCommandInFlightRef.current = false
       pluginCommandSawBusyRef.current = false
-      inFlightCommandRef.current = ''
       mutationCommandInFlightRef.current = false
       sectionsAtMutationSendRef.current = null
-      sectionsAtRefreshSendRef.current = null
       if (pluginCommandWatchdogRef.current) {
         clearTimeout(pluginCommandWatchdogRef.current)
         pluginCommandWatchdogRef.current = null
@@ -324,18 +314,10 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
 
   // completeTask / completeReminder only splice sections (no refreshing). Passthrough UPDATE_DATA keeps
   // the same sections ref; REMOVE_LINE sends a new sections array -- use that to release + flush queue.
-  // A section refresh also releases when its new sections arrive, including when `refreshing` never
-  // flipped through a render the busy-effect could see.
   useEffect(() => {
-    if (!pluginCommandInFlightRef.current) return
-    if (mutationCommandInFlightRef.current) {
-      if (pluginData.sections === sectionsAtMutationSendRef.current) return
-      releasePluginCommandLockAndFlush('mutation sections updated')
-      return
-    }
-    if (!isSectionRefreshCommand(inFlightCommandRef.current)) return
-    if (pluginData.sections === sectionsAtRefreshSendRef.current) return
-    releasePluginCommandLockAndFlush('refresh sections updated')
+    if (!mutationCommandInFlightRef.current || !pluginCommandInFlightRef.current) return
+    if (pluginData.sections === sectionsAtMutationSendRef.current) return
+    releasePluginCommandLockAndFlush('mutation sections updated')
   }, [pluginData.sections])
 
   /**

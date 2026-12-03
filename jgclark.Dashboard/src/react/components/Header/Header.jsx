@@ -34,7 +34,7 @@ import { clo, logDebug, logInfo, logError } from '@helpers/dev'
 
 type Props = {
   lastFullRefresh: Date,
-  /** Called when any header dropdown menu opens or closes. Used to pause IdleTimer while a dropdown is open. */
+  /** Called when any header dropdown menu opens or closes. Used to pause the refresh scheduler while a dropdown is open. */
   onDropdownMenuOpenChange?: (open: boolean) => void,
 }
 
@@ -70,7 +70,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
   // ----------------------------------------------------------------------
   // Effects
   // ----------------------------------------------------------------------
-  // Notify parent when any dropdown menu opens or closes (so IdleTimer can pause)
+  // Notify parent when any dropdown menu opens or closes (so the refresh scheduler can pause)
   useEffect(() => {
     onDropdownMenuOpenChange?.(openDropdownMenu !== null)
   }, [openDropdownMenu, onDropdownMenuOpenChange])

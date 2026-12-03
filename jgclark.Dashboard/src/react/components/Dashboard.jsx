@@ -11,7 +11,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useRefreshTimer from '../customHooks/useRefreshTimer.jsx'
 import useWatchForResizes from '../customHooks/useWatchForResizes.jsx'
-import useMidnightRollover from '../customHooks/useMidnightRollover.jsx'
+import useDashboardRefreshScheduler from '../customHooks/useDashboardRefreshScheduler.js'
 import { DONT_DEDUPE_SECTION_CODES, SECTION_PRIORITY_FOR_DEDUPING, DEFAULT_SECTION_DISPLAY_ORDER } from '../../constants.js'
 import { copyUpdatedSectionItemData } from '../../dataGeneration.js'
 import { injectSyntheticWinsSection } from '../../dataGenerationPriority'
@@ -20,10 +20,9 @@ import { dashboardSettingDefs, dashboardFilterDefs } from '../../dashboardSettin
 import type { TActionButton, TSettingItem } from '../../types.js'
 import { useAppContext } from './AppContext.jsx'
 import Dialog from './Dialog.jsx'
-import { getSectionsWithoutDuplicateLines, countTotalVisibleSectionItems, countSectionsThatWouldDisplay, sortSections, showSectionSettingItems, removeRemindersDuplicatedByLinkedTasks } from './Section/sectionHelpers.js'
+import { getSectionsWithoutDuplicateLines, countTotalVisibleSectionItems, countSectionsThatWouldDisplay, sortSections, showSectionSettingItems, removeRemindersDuplicatedByLinkedTasks, isTBSectionVisibleInSettings } from './Section/sectionHelpers.js'
 import { calculateMaxPriorityAcrossAllSections } from './Section/useSectionSortAndFilter.jsx'
 import Header from './Header'
-import IdleTimer from './IdleTimer.jsx'
 import Section from './Section/Section.jsx'
 import '../css/Dashboard.css'
 // JS import, not a CSS @import: rollup-plugin-postcss inlines this file. A CSS @import is left as a URL the webview cannot load.
@@ -151,14 +150,19 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
     [],
   )
 
-  // Disable auto-update in Demo mode
-  const autoUpdateEnabled = parseInt(dashboardSettings?.autoUpdateAfterIdleTime || '0') > 0 && !pluginData.demoMode && isViewVisible
-
-  // Pause IdleTimer while any of the edit/settings dialogs or dropdown menus are open (DialogForTaskItems, DialogForProjectItems, Dashboard Settings, Header dropdowns)
+  // Pause the refresh scheduler while any edit/settings dialog or header dropdown is open
   const dialogsOpen =
     (reactSettings?.dialogData?.isOpen ?? false) ||
     (reactSettings?.settingsDialog?.isOpen ?? false) ||
     dropdownMenuOpen
+
+  const idleMinutes = parseInt(dashboardSettings?.autoUpdateAfterIdleTime || '0', 10)
+  useDashboardRefreshScheduler({
+    paused: Boolean(pluginData.demoMode) || !isViewVisible || dialogsOpen,
+    idleMinutes: Number.isFinite(idleMinutes) && idleMinutes > 0 ? idleMinutes : 0,
+    tbEnabled: isTBSectionVisibleInSettings(dashboardSettings),
+    lastFullRefresh: lastFullRefresh,
+  })
 
   const showDebugPanel = (pluginData?.logSettings?._logLevel === 'DEV' && dashboardSettings?.FFlag_DebugPanel) || false
   const testGroups = useMemo(() => getTestGroups(getContext), [getContext])
@@ -404,19 +408,6 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
     }))
   }
 
-  const autoRefresh = useCallback(() => {
-    logDebug('Dashboard', `${new Date().toString()} Auto-Refresh time!`)
-    const actionType = 'refreshEnabledSections'
-    sendActionToPlugin(actionType, { actionType }, 'Auto-Refresh time!', true)
-  }, [sendActionToPlugin])
-
-  // Trigger a once-per-day refresh of enabled sections, independent of idle auto-update settings.
-  const handleDateRollover = useCallback(() => {
-    const actionType = 'refreshEnabledSections'
-    logDebug('Dashboard', 'Date rollover detected; sending refreshEnabledSections')
-    sendActionToPlugin(actionType, { actionType }, 'Date rollover detected; sending refreshEnabledSections', true)
-  }, [sendActionToPlugin])
-
   // Skip the appear event that fires while the window is first shown. A refresh then is redundant
   // (sections were loaded before open) and used to contend with the open path.
   const skipOpeningAppearRef = useRef(true)
@@ -448,13 +439,6 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
     }
   }, [pauseHiddenDashboard, refreshVisibleDashboard])
 
-  useMidnightRollover({
-    enabled: !pluginData.demoMode,
-    userIsInteracting: dialogsOpen,
-    isViewVisible,
-    onDateRollover: handleDateRollover,
-  })
-
   const hidePerspectivesTable = () => {
     setReactSettings((prevReactSettings) => ({ ...prevReactSettings, perspectivesTableVisible: false }))
   }
@@ -474,14 +458,7 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
       ref={containerRef}
         className={`dashboard-app ${pluginData.platform ?? ''}${dashboardSettings?.displayDensity === 'Compact' ? ' density-compact' : ''}`.trim()}
     >
-      {autoUpdateEnabled && (
-          <IdleTimer
-            idleTime={parseInt(dashboardSettings?.autoUpdateAfterIdleTime ? dashboardSettings.autoUpdateAfterIdleTime : '15') * 60 * 1000}
-            onIdleTimeout={autoRefresh}
-            userIsInteracting={dialogsOpen}
-          />
-      )}
-      {/* Note: this is where I might want to put further periodic data generation functions: completed task counter etc. */}
+      {/* Periodic refresh is useDashboardRefreshScheduler, not a child timer. */}
       {reactSettings?.perspectivesTableVisible && (
         // $FlowFixMe[incompatible-type]
         <PerspectivesTable perspectives={perspectiveSettings} settingDefs={settingDefs} onSave={hidePerspectivesTable} onCancel={hidePerspectivesTable} />
@@ -490,7 +467,7 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
           <Header lastFullRefresh={lastFullRefresh} onDropdownMenuOpenChange={setDropdownMenuOpen} />
           <main className="dashboard-sections">
           {sections.map((section, index) => (
-            <Section key={`${section.sectionCode}-${index}`} section={section} onButtonClick={handleSectionButtonClick} isViewVisible={isViewVisible} />
+            <Section key={`${section.sectionCode}-${index}`} section={section} onButtonClick={handleSectionButtonClick} />
           ))}
         </main>
         <Dialog
