@@ -1754,6 +1754,8 @@ lineIndex: number;
    * If it returns undefined, it means there has been a failure.
    * Note: Available from v3.3
    * Note: this can become inaccurate if other content changes in the note; it is not automatically recalculated. Re-fetch paragraphs to avoid this.
+   * BUG (NotePlan Beta 3.22.1, 2026-12-03): after note.updateParagraph() on this same object, if the new content is shorter than the old content (priority `!!` -> `!`, `!` -> none, `>>` -> none), contentRange is left at the old end. children() then returns one phantom child: the next line, indent 0, empty content and rawContent, and a zero-width contentRange (start === end). Lengthening the line does not do this. Loading the paragraph again from the note returns the real children.
+   * Workaround: helpers/parentsAndChildren.js childrenExcludingStalePhantoms() drops entries whose content and rawContent are both empty. Callers that have just written the paragraph should also re-read it from the note before calling children() (Dashboard rereadParagraph()).
    * WARNING: appears to be unreliable on iOS.
    * @return {$ReadOnlyArray<TParagraph> | void}
    */

@@ -65,6 +65,30 @@ export function removeParentsWhoAreChildren(everyParaIsAParent: Array<ParentPara
 }
 
 /**
+ * Drop the phantom child that Paragraph.children() reports after note.updateParagraph()
+ * when the new line is shorter than the old one (e.g. when changing priority from `!!` -> `!`, `!` -> none, `>>` -> none).
+ * contentRange on that same object is not recalculated, so children() returns one empty
+ * zero-width paragraph at the next line.
+ * A fresh paragraph from the note does not.
+ * A real child has text. An empty content and rawContent entry does not.
+ * See the Paragraph.children() note in flow-typed/Noteplan.js.
+ * @param {Array<TParagraph>} children
+ * @returns {Array<TParagraph>}
+ */
+export function childrenExcludingStalePhantoms(children: Array<TParagraph>): Array<TParagraph> {
+  const real = []
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]
+    if (!child) continue
+    const content = child.content ?? ''
+    const raw = child.rawContent ?? ''
+    if (content === '' && raw === '') continue
+    real.push(child)
+  }
+  return real
+}
+
+/**
  * Get the direct children paragraphs of a given paragraph (ignore [great]grandchildren)
  * NOTE: the passed "paragraphs" array can be mutated if removeChildrenFromTopLevel is true
  * @tests in jest file

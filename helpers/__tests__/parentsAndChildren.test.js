@@ -383,7 +383,24 @@ describe('getChildParas', () => {
   })
 })
 
-  describe('getIndentedNonTaskLinesUnderPara', () => {
+describe('childrenExcludingStalePhantoms()', () => {
+  test('drops the empty phantom child left after a shorter updateParagraph()', () => {
+    const phantom = { content: '', rawContent: '', indents: 0, lineIndex: 5, contentRange: { start: 118, end: 118 } }
+    const real = { content: 'Chase down', rawContent: '  * Chase down', indents: 1, lineIndex: 2 }
+    expect(pac.childrenExcludingStalePhantoms([phantom, real, null])).toEqual([real])
+  })
+
+  test('keeps a child that has raw text even when content is empty', () => {
+    const child = { content: '', rawContent: '\tnote', indents: 1, lineIndex: 2 }
+    expect(pac.childrenExcludingStalePhantoms([child])).toEqual([child])
+  })
+
+  test('returns an empty array when every entry is a phantom', () => {
+    expect(pac.childrenExcludingStalePhantoms([{ content: '', rawContent: '' }])).toEqual([])
+  })
+})
+
+describe('getIndentedNonTaskLinesUnderPara', () => {
     // Mock data
     const mockParagraphs = [
       { lineIndex: 1, indents: 0, type: 'text' },

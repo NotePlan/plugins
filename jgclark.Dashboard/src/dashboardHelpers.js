@@ -60,7 +60,7 @@ import { getFrontmatterAttributes } from '@helpers/NPFrontMatter'
 import { getNoteFromFilename, getReferencedParagraphs } from '@helpers/NPnote'
 import { usersVersionHas } from '@helpers/NPVersions'
 import { getIndentLevelFromRawContent } from '@helpers/paragraph'
-import { getParentTaskPara } from '@helpers/parentsAndChildren'
+import { childrenExcludingStalePhantoms, getParentTaskPara } from '@helpers/parentsAndChildren'
 import { caseInsensitiveStartsWith, caseInsensitiveSubstringArrayIncludes } from '@helpers/search'
 import { getNumericPriorityFromPara } from '@helpers/sorting'
 import { eliminateDuplicateParagraphs } from '@helpers/syncedCopies'
@@ -1021,7 +1021,7 @@ export function buildAddTaskButton(opts: {
  */
 export function getListOfEnabledSections(config: TDashboardSettings): Array<TSectionCode> {
   // Work out which sections to show
-  // TODO: somehow make this automatically work for all new sections added in the future
+  // TODO(later): ideally somehow make this automatically work for all new sections added in the future
   const sectionsToShow: Array<TSectionCode> = []
   // TB when Time Block and/or Current Reminders enabled (timed reminders live in TB)
   if (isTBSectionEnabled(config)) sectionsToShow.push('TB')
@@ -1057,6 +1057,26 @@ function getChildrenFromPara(para: TParagraph): Array<TParagraph> {
     return (para.children(): any) ?? []
   }
   return []
+}
+
+/**
+ * Read this paragraph again after updateParagraph(). children() and contentRange on the
+ * object just written are stale until the note is loaded again.
+ * @param {TParagraph} para
+ * @returns {TParagraph}
+ */
+export function rereadParagraph(para: TParagraph): TParagraph {
+  const filename = para?.filename || para?.note?.filename || ''
+  if (!filename) return para
+  const note = getNoteFromFilename(filename)
+  const paras = note?.paragraphs
+  if (!paras || paras.length === 0 || typeof para.lineIndex !== 'number') return para
+  const atIndex = paras[para.lineIndex]
+  if (atIndex && atIndex.lineIndex === para.lineIndex) return atIndex
+  for (let i = 0; i < paras.length; i++) {
+    if (paras[i] && paras[i].lineIndex === para.lineIndex) return paras[i]
+  }
+  return para
 }
 
 /**
@@ -1169,20 +1189,21 @@ export function makeDashboardParas(origParas: Array<TParagraph>, checkForPriorit
       let priorityDelta = 0
       if (note) {
         // Note: seems to be a quick operation (1ms), but leaving a timer for now to indicate if >10ms
-        const anyChildren = getChildrenFromPara(p)
+        const apiChildren = getChildrenFromPara(p)
+        const anyChildren = childrenExcludingStalePhantoms(apiChildren)
         const hasChild = anyChildren.length > 0
         const parentTask = getParentTaskPara(p, note)
         const isAChild = parentTask != null
 
         // Note: debugging why sometimes hasChild is wrong
-        // TODO(later): remove this debugging
-        if (hasChild && p.content.toUpperCase().includes('TEST')) {
-          logDebug('makeDashboardParas', `FYI 👉 makeDashboardParas: found indented children for #${p.lineIndex}:in "${note.filename}" (indents:${effectiveIndents}) {${p.rawContent}}`)
-          clo(p.contentRange, `contentRange for paragraph`)
-          clof(anyChildren, `Children of paragraph`, ['lineIndex', 'indents', 'content'])
-          clo(anyChildren[0].contentRange, `contentRange for child[0]`)
-
-        }
+        // Dec 2026 think we found this, as a weakness in .children() API call, see Issue #800. So turning off the logging.
+        // TODO(later): remove this debugging, when Issue #800 is fixed.
+        // if (hasChild && p.content.toUpperCase().includes('TEST')) {
+        //   logDebug('makeDashboardParas', `FYI 👉 makeDashboardParas: found indented children for #${p.lineIndex}:in "${note.filename}" (indents:${effectiveIndents}) {${p.rawContent}}`)
+        //   clo(p.contentRange, `contentRange for paragraph`)
+        //   clof(anyChildren, `Children of paragraph`, ['lineIndex', 'indents', 'content'])
+        //   clo(anyChildren[0].contentRange, `contentRange for child[0]`)
+        // }
         if (checkForPriorityDelta) {
           priorityDelta = getPriorityDeltaFromNote(note)
         }
