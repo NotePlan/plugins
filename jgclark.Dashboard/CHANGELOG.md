@@ -3,7 +3,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
-## [2.6.1] 2026-12-02
+## [2.7.0] 2026-12-02
 ### Changes
 - Redesigned task actions / Interactive Processing dialog:
   - The item text now wraps and grows on macOS too, instead of being cut off in a one-line box.
@@ -17,6 +17,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
   - On iPhone/iPad, swipe the Interactive Processing dialog left to skip to the next item.
   - Interactive Processing now animates between items: each new item slides in from the side (a plain fade with Reduce Motion on). Previously the 'transitions' setting only animated the first item. A swipe carries the old item off to the left first.
   - Opening the date picker keeps the top of the dialog where it is and only extends it downward.
+  - 'New Task' opens the Dashboard's own Add dialog (set to this item's note when it's a regular note, otherwise today) instead of the Quick Capture command sheet. The task dialog slides out and the Add dialog slides in at the same spot, then the task dialog slides back on the same item when you're done, so Interactive Processing carries on where you were.
 
 ## [2.6.0] 2026-11-07
 ### New: Due dates

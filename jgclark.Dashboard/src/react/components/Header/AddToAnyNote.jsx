@@ -1,13 +1,14 @@
 // @flow
 // --------------------------------------------------------------------------
 // AddToAnyNote Component - One dialog to add a task, checklist, or reminder
-// Last updated: 2026-11-01 for 2.6.0.b by @CursorAI
+// Last updated: 2026-12-02 by @dwertheimer & @Claude (open in place of the task dialog for New Task)
 // --------------------------------------------------------------------------
 
-import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react'
+import React, { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
 import './AddToAnyNote.css' // Import CSS for dialog positioning
 import { useAppContext } from '../AppContext'
 import type { TSectionCode } from '../../../types'
+import { playDialogEnterAnimation } from '../dialogTransitions.js'
 import { registerOpenAddDialog, type TOpenAddDialogOptions } from './openAddDialog'
 import { logDebug, logError } from '@helpers/dev'
 import { pluginEnvelopeFromResponsePayload, unwrapPluginRequestData } from '@helpers/react/pluginRequestEnvelope'
@@ -16,6 +17,25 @@ import type { TSettingItem } from '@helpers/react/DynamicDialog/DynamicDialog'
 import DynamicDialog from '@helpers/react/DynamicDialog/DynamicDialog'
 import DropdownSelect, { type Option } from '@helpers/react/DynamicDialog/DropdownSelect.jsx'
 import type { NoteOption } from '@helpers/react/DynamicDialog/NoteChooser'
+
+/**
+ * Position for a dialog opened in place of another one (the task dialog's New Task): its top-left corner goes where
+ * that dialog's was, nudged in only as far as needed to keep the whole width on screen.
+ * @param {{top: number, left: number}} anchor - viewport px
+ * @returns {Object} CSS variables object with --add-dialog-top and --add-dialog-left
+ */
+function calculateAnchoredPosition(anchor: { top: number, left: number }): { [string]: string } {
+  const edgePadding = 10
+  const estimatedDialogWidth = Math.min(700, Math.max(380, window.innerWidth * 0.86)) // matches DynamicDialog.css
+  const maxLeft = Math.max(edgePadding, window.innerWidth - estimatedDialogWidth - edgePadding)
+  const left = Math.min(Math.max(anchor.left, edgePadding), maxLeft)
+  const top = Math.max(anchor.top, edgePadding)
+  return {
+    '--add-dialog-top': `${Math.round(top)}px`,
+    '--add-dialog-left': `${Math.round(left)}px`,
+    '--add-dialog-right': 'auto',
+  }
+}
 
 type Props = {
   sendActionToPlugin: (actionType: string, dataToSend?: any, message?: string, isUrgent?: boolean) => boolean,
@@ -53,6 +73,9 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
     const reminderListTitlesRef = useRef<?Array<string>>(null) // null until getReminderAddOptions returns
     const reminderListsPromiseRef = useRef<?Promise<Array<string>>>(null) // shared so Reminder click waits for the open-dialog fetch
     const sectionCodesRef = useRef<?Array<TSectionCode>>(null) // sections to refresh after a task/checklist save opened from a section button
+    const onDoneRef = useRef<?(added: boolean) => void>(null)
+    const anchorRef = useRef<?{ top: number, left: number }>(null) // set when opened in place of another dialog
+    const slideInRef = useRef<boolean>(false) // play the slide-in once the dialog has mounted // caller to notify when this add session ends
 
     // ----------------------------------------------------------------------
     // Request/Response handling
@@ -287,6 +310,7 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
         return {
           '--add-dialog-top': '50px',
           '--add-dialog-right': `${Math.max(20, (window.innerWidth - estimatedDialogWidth) / 2)}px`,
+          '--add-dialog-left': 'auto',
         }
       }
 
@@ -352,19 +376,39 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
       const positionStyle = {
         '--add-dialog-top': `${finalTop}px`,
         '--add-dialog-right': `${distanceFromRight}px`,
+        '--add-dialog-left': 'auto',
       }
       return positionStyle
     }, [])
 
+    /** Where the dialog goes now: in place of the dialog that opened it, if any, else under the header button */
+    const getDialogPosition = useCallback((): { [string]: string } => {
+      if (anchorRef.current) return calculateAnchoredPosition(anchorRef.current)
+      const button = buttonRef.current
+      return button ? calculateDialogPosition(button) : {}
+    }, [calculateDialogPosition])
+
     // ----------------------------------------------------------------------
     // Dialog handlers
     // ----------------------------------------------------------------------
+    /** Tell whoever opened this session (e.g. the task dialog's New Task button) that it is over, once. */
+    const finishAddSession = (added: boolean) => {
+      const onDone = onDoneRef.current
+      onDoneRef.current = null
+      if (onDone) onDone(added)
+    }
+
     /**
      * Open the dialog for the header button or a section button.
      * A new session remounts the form so the note, heading, and kind are the ones just requested.
      */
     const beginAddDialog = useCallback(
       (opts: TOpenAddDialogOptions) => {
+        // A new session ends any earlier one that is still waiting to hear back
+        finishAddSession(false)
+        onDoneRef.current = opts.onDone || null
+        anchorRef.current = opts.anchor || null
+        slideInRef.current = Boolean(opts.anchor)
         currentSpaceRef.current = null
         reminderListTitlesRef.current = null
         reminderListsPromiseRef.current = null
@@ -375,11 +419,10 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
         setCanAddReminder(null)
         setErrorMessage(null)
         setDialogSession((session) => session + 1)
-        const button = buttonRef.current
-        setDialogStyle(button ? calculateDialogPosition(button) : {})
+        setDialogStyle(getDialogPosition())
         setIsDialogOpen(true)
       },
-      [calculateDialogPosition],
+      [getDialogPosition],
     )
 
     const handleOpenDialog = useCallback(() => {
@@ -396,6 +439,7 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
     const handleCloseDialog = useCallback(() => {
       setIsDialogOpen(false)
       setDialogStyle({})
+      finishAddSession(false)
     }, [])
 
     /**
@@ -601,6 +645,7 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
 
         // Close the dialog immediately for better UX
         setIsDialogOpen(false)
+        finishAddSession(true)
 
         try {
           // Use request/response pattern to add the task and get result
@@ -775,6 +820,14 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
       return () => clearTimeout(timeoutId)
     }, [isDialogOpen, dialogStyle])
 
+    // Opened in place of another dialog: slide in from the right, as that one slid out to the left
+    useLayoutEffect(() => {
+      if (!isDialogOpen || !slideInRef.current) return
+      slideInRef.current = false
+      const dialogElement = document.querySelector('.add-to-any-note-dialog.dynamic-dialog')
+      if (dialogElement instanceof HTMLElement) playDialogEnterAnimation(dialogElement, true)
+    }, [isDialogOpen, dialogSession])
+
     // Handle window resize to reposition dialog
     useEffect(() => {
       if (!isDialogOpen || !buttonRef.current) return
@@ -784,12 +837,8 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
         // Debounce resize events to avoid excessive recalculations
         clearTimeout(resizeTimeout)
         resizeTimeout = setTimeout(() => {
-          const button = buttonRef.current
-          if (button) {
-            const positionStyle = calculateDialogPosition(button)
-            setDialogStyle(positionStyle)
-            // CSS variables will be synced by the useEffect above
-          }
+          setDialogStyle(getDialogPosition())
+          // CSS variables will be synced by the useEffect above
         }, 100) // 100ms debounce
       }
 
@@ -798,7 +847,7 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
         window.removeEventListener('resize', handleResize)
         clearTimeout(resizeTimeout)
       }
-    }, [isDialogOpen, calculateDialogPosition])
+    }, [isDialogOpen, getDialogPosition])
 
     return (
       <>

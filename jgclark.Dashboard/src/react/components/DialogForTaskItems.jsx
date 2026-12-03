@@ -17,6 +17,8 @@ import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
 import ItemNoteLink from './ItemNoteLink.jsx'
 import { buildReactSettingsAfterIPAdvance, ipItemsHaveBeenSkipped } from './interactiveProcessingHelpers.js'
 import { getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe } from './taskDialogHelpers.js'
+import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
+import { playDialogEnterAnimation as playIPEnterAnimation, playDialogExitAnimation as playIPExitAnimation } from './dialogTransitions.js'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
 import { getTodaysDateHyphenated, hyphenatedDateString } from '@helpers/dateTime'
 import { daysBeforeDueDate } from '@helpers/dueStartDates'
@@ -31,6 +33,7 @@ type Props = {
   onClose: (xWasClicked: boolean) => void,
   details: MessageDataObject,
   positionDialog: (dialogRef: { current: ?HTMLElement }) => void, // matches the React$RefObject<?HTMLElement> declared below
+  setHiddenForAdd?: (hidden: boolean) => void, // hide this dialog (kept mounted) while New Task's Add dialog is open
 }
 
 type DialogButtonProps = {
@@ -97,53 +100,7 @@ function useOnScreenKeyboardVisible(enabled: boolean): boolean {
   return visible
 }
 
-//--------------------------------------------------------------------------
-// Interactive Processing item transitions (Web Animations API, so they sit on top of
-// the CSS zoom-in animation's held transform/opacity without fighting it).
-//--------------------------------------------------------------------------
-const IP_EXIT_MS = 150
-const IP_ENTER_MS = 200
-const IP_ENTER_OFFSET_PX = 40
-
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-/**
- * Slide (or with Reduce Motion, fade) the dialog out to the left, continuing a swipe.
- * Holds the end state until the next item's enter animation cancels it.
- * @returns {any} the Animation, or null if the API isn't available
- */
-function playIPExitAnimation(dialog: HTMLElement): any {
-  if (typeof (dialog: any).animate !== 'function') return null
-  const distance = Math.round(dialog.getBoundingClientRect().width * 0.6)
-  const frames = prefersReducedMotion()
-    ? [{ opacity: 1 }, { opacity: 0 }]
-    : [
-        { transform: 'translateX(0)', opacity: 1 },
-        { transform: `translateX(-${distance}px)`, opacity: 0 },
-      ]
-  return (dialog: any).animate(frames, { duration: IP_EXIT_MS, easing: 'ease-in', fill: 'forwards' })
-}
-
-/**
- * Slide (or with Reduce Motion, fade) the next IP item into place.
- * @param {HTMLElement} dialog
- * @param {boolean} fromRight - true when moving forward through the list
- */
-function playIPEnterAnimation(dialog: HTMLElement, fromRight: boolean): void {
-  if (typeof (dialog: any).animate !== 'function') return
-  const offset = fromRight ? IP_ENTER_OFFSET_PX : -IP_ENTER_OFFSET_PX
-  const frames = prefersReducedMotion()
-    ? [{ opacity: 0 }, { opacity: 1 }]
-    : [
-        { transform: `translateX(${offset}px)`, opacity: 0 },
-        { transform: 'translateX(0)', opacity: 1 },
-      ]
-  ;(dialog: any).animate(frames, { duration: IP_ENTER_MS, easing: 'ease-out' })
-}
-
-const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDialog }: Props): React.Node => {
+const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDialog, setHiddenForAdd }: Props): React.Node => {
   //----------------------------------------------------------------------
   // Refs
   //----------------------------------------------------------------------
@@ -482,7 +439,67 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   }
 
   // Handle button clicks to trigger its handler, and generally close the dialog
+  /**
+   * New Task: show the Dashboard's own Add dialog (preset to this item's note if it's a regular note, else today) in place of this one,
+   * then bring this dialog back, on the same item, when it is submitted or cancelled.
+   * Falls back to the plugin's Quick Capture command if the Add dialog isn't mounted.
+   * @returns {boolean} true if the Add dialog was opened
+   */
+  function openAddDialogForNewTask(): boolean {
+    if (!setHiddenForAdd || !canOpenAddDialog()) return false
+    if (isEditing) dismissKeyboard()
+    const dialog = dialogRef.current
+    const rect = dialog?.getBoundingClientRect()
+
+    // Bring this dialog back where it was, sliding in from the left (the way it went out)
+    const comeBack = (added: boolean) => {
+      logDebug('DialogForTaskItems', `Add dialog for New Task closed (added=${String(added)}); showing this dialog again`)
+      setHiddenForAdd(false)
+      requestAnimationFrame(() => {
+        if (exitAnimationRef.current) {
+          exitAnimationRef.current.cancel()
+          exitAnimationRef.current = null
+        }
+        const shown = dialogRef.current
+        if (shown) playIPEnterAnimation(shown, false)
+      })
+    }
+
+    let handedOver = false
+    const handOver = () => {
+      if (handedOver) return
+      handedOver = true
+      const opened = requestOpenAddDialog({
+        itemKind: 'task',
+        // A project note is a sensible home for a follow-up task. A calendar note isn't: for Overdue items it is usually an old
+        // daily note nobody looks at, so leave the note unset and the Add dialog defaults to today.
+        noteFilename: noteType === 'Calendar' ? undefined : filename,
+        // Same top and left edge as this dialog, so it reads as one dialog changing, not a jump across the screen
+        anchor: rect ? { top: rect.top, left: rect.left } : undefined,
+        onDone: comeBack,
+      })
+      if (opened) {
+        setHiddenForAdd(true)
+      } else if (exitAnimationRef.current) {
+        exitAnimationRef.current.cancel()
+        exitAnimationRef.current = null
+      }
+    }
+
+    // Slide this dialog out to the left, then the Add dialog slides in from the right in its place
+    const exit = dialog ? playIPExitAnimation(dialog) : null
+    if (exit) {
+      exitAnimationRef.current = exit
+      exit.onfinish = handOver
+      setTimeout(handOver, 400) // in case onfinish never fires
+    } else {
+      handOver()
+    }
+    return true
+  }
+
   function handleButtonClick(event: MouseEvent, controlStr: string, handlingFunction: string, sectionCodesToRefresh: Array<TSectionCodeOrLogical>) {
+    if (controlStr === 'qath' && openAddDialogForNewTask()) return
     const { metaKey } = extractModifierKeys(event) // Indicates whether ⌘-key was pressed
     // clo(detailsMessageObject, 'handleButtonClick detailsMessageObject')
     const currentContent = para.content

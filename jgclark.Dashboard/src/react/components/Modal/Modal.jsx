@@ -18,7 +18,7 @@ import './Modal.css'
  * @param {Props} props - Component props
  * @returns {Node} Rendered component
  */
-const Modal = ({ onClose, children }: { onClose: () => void, children: Node }): Node => {
+const Modal = ({ onClose, children, hidden = false }: { onClose: () => void, children: Node, hidden?: boolean }): Node => {
 
   const handleBackdropClick = (event: SyntheticEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) {
@@ -27,7 +27,8 @@ const Modal = ({ onClose, children }: { onClose: () => void, children: Node }): 
   }
 
   return (
-    <div className="modal-backdrop" onClick={handleBackdropClick}>
+    // hidden: keep the dialog mounted (and its state) but off screen, e.g. while another dialog is shown in its place
+    <div className="modal-backdrop" onClick={handleBackdropClick} style={hidden ? { display: 'none' } : undefined}>
       {children}
     </div>
   )
