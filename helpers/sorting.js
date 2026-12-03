@@ -74,10 +74,32 @@ const RE_HASHTAGS: RegExp = /\B(?:#|＃)((?![\p{N}\-_\/]+(?:$|[^\p{L}\p{M}\p{N}\
 // Mentions follow the same rule. NotePlan reports "@estimate(2)" as the mention "@estimate", so the
 // trailing "(...)" is left out here too -- which also keeps @estimate(2) and @estimate(5) in one sort group.
 const RE_MENTIONS: RegExp = /\B@((?![\p{N}\-_\/]+(?:$|[^\p{L}\p{M}\p{N}\p{S}\-_\/]))[\p{L}\p{M}\p{N}\p{S}\-_\/]{0,59}[\p{L}\p{M}\p{N}\p{S}\-_])/gu
-// Leading '!' only (leading whitespace allowed, as NotePlan does) that needs to be followed by whitespace,
-// to distinguish from !>dates, !dates, ![](image-URL) etc.
-// See getLeadingPriorityMarkerLevel().
-const RE_LEADING_EXCLAMATIONS: RegExp = /^\s*(!+)(?!>?\d{4}-)(?!\[)/g
+// '!' at the start of the main content only, and only when whitespace follows it.
+// That excludes !>dates, !dates, and ![](image) links. Indent is allowed before the marker.
+// Apply this to the main content (see mainContentOfLine), not to a raw line that still has its task marker.
+// See getLeadingPriorityMarkerLevel(). RE_STRIP_LEADING_PRIORITY and RE_INDENT_AND_TASK_PREFIX are built from this.
+const RE_LEADING_EXCLAMATIONS: RegExp = /^\s*(!+)(?!>?\d{4}-)(?!\[)(?=\s)/g
+// `(!+)(?!>?\d{4}-)(?!\[)` — RE_LEADING_EXCLAMATIONS without its leading indent or its trailing space lookahead.
+const LEADING_EXCLAMATION_MARKER: string = RE_LEADING_EXCLAMATIONS.source.replace(/^\^\\s\*/, '').replace(/\(\?=\\s\)$/, '')
+// The `\s*` indent RE_LEADING_EXCLAMATIONS allows before '!'.
+const LEADING_INDENT: string = (RE_LEADING_EXCLAMATIONS.source.match(/^\^(\\s\*)/) || ['', '\\s*'])[1]
+// Same '!' rule as RE_LEADING_EXCLAMATIONS, and the same following-whitespace rule for >>.
+// Group 1 is the indent in front of the marker (kept when the marker is removed).
+const RE_STRIP_LEADING_PRIORITY: RegExp = new RegExp(`^(\\s*)(?:${LEADING_EXCLAMATION_MARKER}|>>)\\s+`)
+// Indent, then an optional task marker (`* `, `- [ ] `, `+ [x] `, ...).
+// The indent is the same `\s*` as RE_LEADING_EXCLAMATIONS. A leading `>` is not part of this: `>>` is a priority marker, not a blockquote.
+const RE_INDENT_AND_TASK_PREFIX: RegExp = new RegExp(`^(${LEADING_INDENT}(?:[*+-]\\s(?:\\[[ >x-]\\])?\\s*)?)`)
+
+/**
+ * Index where the main content starts. Indent and a task marker before it are skipped.
+ * @param {string} content
+ * @returns {number}
+ */
+function indexAfterIndentAndTaskMarker(content: string): number {
+  if (!content) return 0
+  const prefix = content.match(RE_INDENT_AND_TASK_PREFIX)
+  return prefix ? prefix[0].length : 0
+}
 const RE_LEADING_PARENS_PRIORITY: RegExp = /^\s*\(([a-zA-z])\)\B/g // e.g. "(A)" or "(w)". Must be at start of content
 export const TASK_TYPES: Array<string> = ['open', 'scheduled', 'done', 'cancelled', 'checklist', 'checklistDone', 'checklistCancelled', 'checklistScheduled']
 export const isTask = (para: TParagraph): boolean => TASK_TYPES.indexOf(para.type) >= 0
@@ -191,17 +213,63 @@ export function getElementsFromTask(content: string, reSearch: RegExp): Array<st
 }
 
 /**
- * Priority from a marker at the start of the line only: `!` / `!!` / `!!!` / `!!!!` / `>>`.
- * A leading due date is 0. `>>` (with or without a following space) is 4.
- * This is the same reading getNumericPriority uses for `!` and `>>` (not `(A)` / `(W)` parens).
+ * Text after indent and a task marker (`* `, `- [ ] `, ...).
+ * Priority is read from the start of this. A leading `>>` stays here, because it is a marker, not a quote.
  * @param {string} content
- * @returns {number} 0 when the line has no leading marker
+ * @returns {string}
+ */
+export function mainContentOfLine(content: string): string {
+  if (!content) return ''
+  return content.slice(indexAfterIndentAndTaskMarker(content))
+}
+
+/**
+ * Priority from a marker at the start of the main content: `!` / `!!` / `!!!` / `!!!!` / `>>`.
+ * Whitespace has to follow the marker. A due date, an image, or `!` / `>>` glued to the next word is 0.
+ * Indent and a task marker before the main content are ignored. This is the same reading
+ * getNumericPriority uses for `!` and `>>` (not `(A)` / `(W)` parens).
+ * @param {string} content
+ * @returns {number} 0 when there is no such marker
  */
 export function getLeadingPriorityMarkerLevel(content: string): number {
   if (!content) return 0
-  if (/^\s*>>/.test(content)) return 4
-  const marks = getElementsFromTask(content, RE_LEADING_EXCLAMATIONS)
+  const main = mainContentOfLine(content)
+  if (/^\s*>>\s/.test(main)) return 4
+  const marks = getElementsFromTask(main, RE_LEADING_EXCLAMATIONS)
   return marks[0] ? marks[0].length : 0
+}
+
+/**
+ * Remove a leading `!` / `>>` marker from the main content. Indent and a task marker stay.
+ * A marker with no whitespace after it is left in place.
+ * @param {string} content
+ * @returns {string}
+ */
+export function stripLeadingPriorityMarker(content: string): string {
+  if (!content) return ''
+  const pos = indexAfterIndentAndTaskMarker(content)
+  const prefix = content.slice(0, pos)
+  const main = content.slice(pos).replace(RE_STRIP_LEADING_PRIORITY, '$1')
+  return `${prefix}${main}`
+}
+
+/**
+ * Replace the leading priority marker, writing `prioStr` at the start of the main content.
+ * An empty `prioStr` only removes the marker. Indent and a task marker stay in front.
+ * @param {string} content
+ * @param {string} prioStr `!`, `!!`, `!!!`, `>>`, `!!!!`, or `''`
+ * @returns {string}
+ */
+export function setLeadingPriorityMarker(content: string, prioStr: string): string {
+  const stripped = stripLeadingPriorityMarker(content || '')
+  const pos = indexAfterIndentAndTaskMarker(stripped)
+  const prefix = stripped.slice(0, pos)
+  const main = stripped.slice(pos)
+  const indentMatch = /^\s*/.exec(main)
+  const indent = indentMatch ? indentMatch[0] : ''
+  const rest = main.slice(indent.length).trim()
+  if (!prioStr) return `${prefix}${indent}${rest}`.trimEnd()
+  return `${prefix}${indent}${prioStr} ${rest}`.trimEnd()
 }
 
 /*
@@ -226,7 +294,7 @@ export function getNumericPriority(item: SortableParagraphSubset): number {
   } else if (item.parensPriority[0]) {
     prio = item.parensPriority[0].charCodeAt(0) - 'A'.charCodeAt(0) + 1
     if (prio === 23) prio = 4
-  } else if (/^\s*>>/.test(item.content)) {
+  } else if (/^\s*>>\s/.test(mainContentOfLine(item.content))) {
     prio = 4
   }
     return prio
@@ -340,7 +408,7 @@ export function getSortableTask(para: TParagraph): SortableParagraphSubset {
   const content = para.content
   const hashtags = getElementsFromTask(content, RE_HASHTAGS)
   const mentions = getElementsFromTask(content, RE_MENTIONS)
-  const exclamations = getElementsFromTask(content, RE_LEADING_EXCLAMATIONS)
+  const exclamations = getElementsFromTask(mainContentOfLine(content), RE_LEADING_EXCLAMATIONS)
   const parensPriority = getElementsFromTask(content, RE_LEADING_PARENS_PRIORITY)
   const task: SortableParagraphSubset = {
     content: para.content,

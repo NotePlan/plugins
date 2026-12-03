@@ -947,14 +947,14 @@ describe('paragraph.js', () => {
     })
   })
 
-  // Issue #796. A due date is not a priority, and '!' / '>>' count only at the start of the line.
+  // Issue #796. A marker counts only at the start of the main content, with whitespace after it.
   describe('getTaskPriority()', () => {
     test.each([
       ['Pay rent !>2026-12-05', 0],
       ['Pay rent !2026-12-05', 0],
       ['Wow! Great news', 0],
       ['See ![chart](img.png) here', 0],
-      ['>>Urgent no space', 4],
+      ['>>Urgent no space', 0],
       ['Plain task', 0],
       ['!!! Top task', 3],
       ['!>2026-12-05 Pay rent', 0],
@@ -962,11 +962,19 @@ describe('paragraph.js', () => {
       ['!>2026-W01 Pay rent', 0],
       ['!2026-W01 Pay rent', 0],
       ['! Pay rent !>2026-12-05', 1],
-      ['!Pay rent', 1],
+      ['!Pay rent', 0],
       ['Pay rent !!', 0],
       ['!!!! Four', 4],
-      ['>>Urgent', 4],
+      ['>>Urgent', 0],
+      ['>> Urgent', 4],
       ['![chart](img.png) here', 0],
+      ['* ! Pay rent', 1],
+      ['  - [ ] !! Pay rent', 2],
+      ['\t* [x] >> done today', 4],
+      ['+ [ ] ! checklist', 1],
+      ['* !Pay', 0],
+      ['* Pay ! rent', 0],
+      ['    ! indented', 1],
     ])('reads "%s" as priority %i', (content, expected) => {
       expect(p.getTaskPriority(content)).toEqual(expected)
     })
@@ -988,11 +996,18 @@ describe('paragraph.js', () => {
       expect(p.changePriority(task('![chart](img.png) here'), '!')).toEqual('! ![chart](img.png) here')
     })
 
-    test('replaces a leading marker, including >> with no space and !!!!', () => {
+    test('replaces a leading marker that has whitespace after it, including !!!!', () => {
       expect(p.changePriority(task('!!! Top task'), '')).toEqual('Top task')
-      expect(p.changePriority(task('>>Urgent no space'), '!')).toEqual('! Urgent no space')
+      expect(p.changePriority(task('>>Urgent no space'), '!')).toEqual('! >>Urgent no space')
       expect(p.changePriority(task('! Pay rent !>2026-12-05'), '!!!!')).toEqual('!!!! Pay rent !>2026-12-05')
       expect(p.changePriority(task('Pay rent !!'), '!')).toEqual('! Pay rent !!')
+    })
+
+    test('keeps indent and a task marker, and writes the new marker at the start of the main content', () => {
+      expect(p.changePriority(task('* ! Pay rent'), '!!')).toEqual('* !! Pay rent')
+      expect(p.changePriority(task('  - [ ] >> Pay rent'), '')).toEqual('  - [ ] Pay rent')
+      expect(p.changePriority(task('\t* [x] done'), '!')).toEqual('\t* [x] ! done')
+      expect(p.changePriority(task('    ! indented'), '!!')).toEqual('    !! indented')
     })
   })
 
@@ -1004,16 +1019,18 @@ describe('paragraph.js', () => {
       ['Pay rent !2026-12-05', '! Pay rent !2026-12-05', '>> Pay rent !2026-12-05'],
       ['Wow! Great news', '! Wow! Great news', '>> Wow! Great news'],
       ['See ![chart](img.png) here', '! See ![chart](img.png) here', '>> See ![chart](img.png) here'],
-      ['>>Urgent no space', 'Urgent no space', '!!! Urgent no space'],
+      ['>>Urgent no space', '! >>Urgent no space', '>> >>Urgent no space'],
       ['Plain task', '! Plain task', '>> Plain task'],
       ['!!! Top task', '>> Top task', '!! Top task'],
       ['!>2026-12-05 Pay rent', '! !>2026-12-05 Pay rent', '>> !>2026-12-05 Pay rent'],
       ['!2026-12-05 Pay rent', '! !2026-12-05 Pay rent', '>> !2026-12-05 Pay rent'],
       ['! Pay rent !>2026-12-05', '!! Pay rent !>2026-12-05', 'Pay rent !>2026-12-05'],
-      ['!Pay rent', '!! Pay rent', 'Pay rent'],
+      ['!Pay rent', '! !Pay rent', '>> !Pay rent'],
       ['Pay rent !!', '! Pay rent !!', '>> Pay rent !!'],
       ['!!!! Four', 'Four', '!!! Four'],
-      ['>>Urgent', 'Urgent', '!!! Urgent'],
+      ['>>Urgent', '! >>Urgent', '>> >>Urgent'],
+      ['* ! Pay rent', '* !! Pay rent', '* Pay rent'],
+      ['\t- [ ] >> done', '\t- [ ] done', '\t- [ ] !!! done'],
     ])('cycles "%s"', (content, cycledUp, cycledDown) => {
       expect(p.cyclePriorityStateUp(task(content))).toEqual(cycledUp)
       expect(p.cyclePriorityStateDown(task(content))).toEqual(cycledDown)

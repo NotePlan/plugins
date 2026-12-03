@@ -18,7 +18,7 @@ import {
 } from '@helpers/regex'
 import { collapseRepeatedSpaces, stripLinksFromString } from '@helpers/stringTransforms'
 import { getLineMainContentPos } from '@helpers/search'
-import { getElementsFromTask, getLeadingPriorityMarkerLevel, getNumericPriorityFromPara } from '@helpers/sorting'
+import { getElementsFromTask, getLeadingPriorityMarkerLevel, getNumericPriorityFromPara, setLeadingPriorityMarker, stripLeadingPriorityMarker } from '@helpers/sorting'
 import { parseTeamspaceFilename } from '@helpers/teamspace'
 
 //-----------------------------------------------------------------------------
@@ -899,7 +899,8 @@ export function removeDuplicateSyncedLines(paras: $ReadOnlyArray<TParagraph>): $
 }
 
 /**
- * Return numeric Priority of a task from a marker at the start of the line only (`!`, `!!`, `!!!`, `!!!!`, `>>`).
+ * Return numeric Priority of a task from a marker at the start of the main content (`!`, `!!`, `!!!`, `!!!!`, `>>`).
+ * Whitespace has to follow the marker. Indent and a task marker before that are ignored.
  * `>>` is priority 4. No priority is 0.
  * Same reading as sorting's getNumericPriority for these markers (see getLeadingPriorityMarkerLevel).
  * @param {string} content
@@ -916,15 +917,11 @@ export function getTaskPriority(content: string): number {
  */
 export function removeTaskPriorityIndicators(content: string): string {
   // let output = content.replace(/\B\!+\B(?!\[)/g, '') // not in middle of word, or starting an image tag
-  let output = content.replace(/^!{1,3}\s/, '') // start of line only
-  output = output.replace(/^>>\s?/, '') // start of line only
-  return output
+  return stripLeadingPriorityMarker(content)
 }
 
-// Leading marker only. `!` / `>>` anywhere else (a due date, "Wow!", an image) stays.
-// `!{1,4}` is not enough: TaskAutomations can write `!!!!`, and a longer run should clear too.
-// A leading due date (`!>2026-12-05`, `!2026-W01`, ...) must not match, or it becomes a scheduled date.
-const RE_LEADING_PRIORITY_MARKER: RegExp = /^\s*(?:!+(?!>?\d{4}-)(?!\[)|>>)\s*/
+// Leading marker only, and only with whitespace after it. `!` / `>>` anywhere else
+// (a due date, "Wow!", an image, `>>Urgent`) stays. Indent and a task marker in front stay too.
 
 /**
  * Change the priority in a task to '!', '!!', '!!!', '>>' (or remove priority)
@@ -938,8 +935,7 @@ const RE_LEADING_PRIORITY_MARKER: RegExp = /^\s*(?:!+(?!>?\d{4}-)(?!\[)|>>)\s*/
  */
 export function changePriority(inputPara: TParagraph, prioStr: string, commitChange?: boolean = false): string {
   const outputPara = inputPara
-  outputPara.content = outputPara.content.replace(RE_LEADING_PRIORITY_MARKER, '')
-  outputPara.content = `${prioStr ? `${prioStr} ` : ''}${outputPara.content}`.trim()
+  outputPara.content = setLeadingPriorityMarker(outputPara.content, prioStr)
   commitChange && outputPara.note ? outputPara.note.updateParagraph(outputPara) : null
   return outputPara.content
 }
