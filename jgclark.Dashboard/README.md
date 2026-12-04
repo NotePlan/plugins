@@ -343,7 +343,7 @@ _The settings in the 'Moving/Scheduling Items' section are covered above_.
 - Show referenced items in separate section? Whether to show Today's open tasks and checklists in two separate sections: first from the daily note itself, and second referenced from project notes. The same also goes for Weekly/Monthly/Quarterly notes.
 - Show completed task count?: Show the number of tasks completed today at the top of the Dashboard. This total is not filtered by the current Perspective (see [Other notes about the Dashboard display](#other-notes-about-the-dashboard-display)). Note: For this to work, you need to have enabled "Append Completion Date" in the NotePlan Preferences/Todo section.
 - How to show progress in Calendar sections?: If set to 'number closed', shows how many tasks were completed in the section heading (with a progress circle). If set to 'number open', shows how many tasks are still open instead. These counts are not filtered by the current Perspective. Today’s progress is tasks for today completed today; other calendar periods use `@done` dates inside that period in that calendar note. The header total remains all tasks completed today anywhere. Set to 'none' to hide.
-- Hide priority markers? Hide the `>>`, `!!`, `!`, and `!!` priority markers (if your theme uses priorities markers).
+- Hide priority markers? Hide the `>>`, `!!!`, `!!`, and `!` priority markers (if your theme uses priorities markers).
 - Show note link for tasks? Whether to show the note link for an open task or checklist.
 - Show folder name in note link? Whether to include the folder name when showing a note link
 - Show scheduled date for tasks? Whether to display scheduled >dates for tasks in dashboard view.

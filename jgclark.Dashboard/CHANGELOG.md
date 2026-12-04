@@ -20,6 +20,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
   - Interactive Processing now animates between items: each new item slides in from the side (a plain fade with Reduce Motion on). Previously the 'transitions' setting only animated the first item. A swipe carries the old item off to the left first.
   - Opening the date picker keeps the top of the dialog where it is and only extends it downward.
   - 'New Task' opens the Dashboard's own Add dialog (set to this item's note when it's a regular note, otherwise today) instead of the Quick Capture command sheet. The task dialog slides out and the Add dialog slides in at the same spot, then the task dialog slides back on the same item when you're done, so Interactive Processing carries on where you were.
+Change: No match NotePlan app, more than three leading `!` no longer are treated as a priority indicator. For NotePlan only recognises `!`, `!!`, `!!!` and `>>`.
 
 ## [2.6.2] 2026-12-03
 - Fix: Automatic refresh could stop working if the Time Block section was on after waking the device from sleep or changing to being the foreground window. dev: A second Time Block refresh was allowed to start while the first was still running, and both then stuck the plugin thread. The idle timer also skipped a refresh when its check ran late (sleep, or the window in the background) and started the wait over.
