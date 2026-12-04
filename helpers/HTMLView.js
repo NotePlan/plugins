@@ -11,7 +11,7 @@ import { getFolderFromFilename } from '@helpers/folders'
 import { clo, logDebug, logError, logInfo, logWarn, JSP, timer } from '@helpers/dev'
 import { getStoredWindowRect, getWindowFromCustomId, isHTMLWindowOpen, storeWindowRect } from '@helpers/NPWindows'
 import { generateCSSFromTheme, RGBColourConvert } from '@helpers/NPThemeToCSS'
-import { isTermInEventLinkHiddenPart, isTermInNotelinkOrURI, isTermInMarkdownPath } from '@helpers/paragraph'
+import { getTaskPriority, isTermInEventLinkHiddenPart, isTermInNotelinkOrURI, isTermInMarkdownPath } from '@helpers/paragraph'
 import { RE_EVENT_LINK, RE_SYNC_MARKER } from '@helpers/regex'
 import { getTimeBlockString, isTimeBlockLine } from '@helpers/timeblocks'
 import { usersVersionHas } from '@helpers/NPVersions'
@@ -197,12 +197,8 @@ function taskStateFromBox(box: string, marker: string): string {
  * @returns {string} `priority1`..`priority4`, or ''
  */
 function priorityClassFromTaskText(text: string): string {
-  const match = text.match(/^(!!!|!!|!|>>)(?=\s|$)/)
-  if (!match) return ''
-  if (match[1] === '>>') return 'priority4'
-  if (match[1] === '!!!') return 'priority3'
-  if (match[1] === '!!') return 'priority2'
-  return 'priority1'
+  const level = getTaskPriority(text)
+  return level > 0 ? `priority${String(level)}` : ''
 }
 
 /**

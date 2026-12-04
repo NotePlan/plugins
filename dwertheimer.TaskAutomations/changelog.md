@@ -7,6 +7,11 @@
 
 NOTE: A COUPLE OF RELEASES AFTER 3.0.0 DELETE THE SETTINGS THAT PERTAIN TO TASKS
 
+## [3.2.2] @dwertheimer 2026-12-03
+
+- Fix: In the overdue review, the "!!!! Set priority to p4" option is gone. NotePlan has no `!!!!` marker, so it wrote a line that NotePlan showed with no priority. Use ">> Set task as next up" for the highest priority.
+- Fix: Setting or removing a priority no longer touches due dates (`!>2026-12-05`) or other `!` in the line, and only a leading `!`, `!!`, `!!!` or `>>` followed by a space counts as a priority (shared helpers, matching NotePlan).
+
 ## [3.2.1] @dwertheimer 2026-08-01
 
 - Change: "Use simplified (re)scheduling method?" now defaults to **on**, so rescheduling an overdue item keeps the in-place behaviour it had before 3.2.0. NotePlan's normal scheduling method (mark the original `[>]` plus a back-linked copy in the destination calendar note) is now opt-in — turn the setting off to get it. 3.2.0 shipped this the other way round, which changed the default behaviour of the overdue review for everyone.

@@ -74,12 +74,13 @@ const RE_HASHTAGS: RegExp = /\B(?:#|＃)((?![\p{N}\-_\/]+(?:$|[^\p{L}\p{M}\p{N}\
 // Mentions follow the same rule. NotePlan reports "@estimate(2)" as the mention "@estimate", so the
 // trailing "(...)" is left out here too -- which also keeps @estimate(2) and @estimate(5) in one sort group.
 const RE_MENTIONS: RegExp = /\B@((?![\p{N}\-_\/]+(?:$|[^\p{L}\p{M}\p{N}\p{S}\-_\/]))[\p{L}\p{M}\p{N}\p{S}\-_\/]{0,59}[\p{L}\p{M}\p{N}\p{S}\-_])/gu
-// '!' at the start of the main content only, and only when whitespace follows it.
+// '!', '!!' or '!!!' at the start of the main content only, and only when whitespace follows it.
+// NotePlan has no '!!!!' marker, so a run of four or more '!' is not a priority.
 // That excludes !>dates, !dates, and ![](image) links. Indent is allowed before the marker.
 // Apply this to the main content (see mainContentOfLine), not to a raw line that still has its task marker.
 // See getLeadingPriorityMarkerLevel(). RE_STRIP_LEADING_PRIORITY and RE_INDENT_AND_TASK_PREFIX are built from this.
-const RE_LEADING_EXCLAMATIONS: RegExp = /^\s*(!+)(?!>?\d{4}-)(?!\[)(?=\s)/g
-// `(!+)(?!>?\d{4}-)(?!\[)` — RE_LEADING_EXCLAMATIONS without its leading indent or its trailing space lookahead.
+const RE_LEADING_EXCLAMATIONS: RegExp = /^\s*(!{1,3})(?!>?\d{4}-)(?!\[)(?=\s)/g
+// `(!{1,3})(?!>?\d{4}-)(?!\[)` — RE_LEADING_EXCLAMATIONS without its leading indent or its trailing space lookahead.
 const LEADING_EXCLAMATION_MARKER: string = RE_LEADING_EXCLAMATIONS.source.replace(/^\^\\s\*/, '').replace(/\(\?=\\s\)$/, '')
 // The `\s*` indent RE_LEADING_EXCLAMATIONS allows before '!'.
 const LEADING_INDENT: string = (RE_LEADING_EXCLAMATIONS.source.match(/^\^(\\s\*)/) || ['', '\\s*'])[1]
@@ -224,7 +225,7 @@ export function mainContentOfLine(content: string): string {
 }
 
 /**
- * Priority from a marker at the start of the main content: `!` / `!!` / `!!!` / `!!!!` / `>>`.
+ * Priority from a marker at the start of the main content: `!` / `!!` / `!!!` / `>>` (NotePlan has no `!!!!`).
  * Whitespace has to follow the marker. A due date, an image, or `!` / `>>` glued to the next word is 0.
  * Indent and a task marker before the main content are ignored. This is the same reading
  * getNumericPriority uses for `!` and `>>` (not `(A)` / `(W)` parens).
@@ -257,7 +258,7 @@ export function stripLeadingPriorityMarker(content: string): string {
  * Replace the leading priority marker, writing `prioStr` at the start of the main content.
  * An empty `prioStr` only removes the marker. Indent and a task marker stay in front.
  * @param {string} content
- * @param {string} prioStr `!`, `!!`, `!!!`, `>>`, `!!!!`, or `''`
+ * @param {string} prioStr `!`, `!!`, `!!!`, `>>`, or `''`
  * @returns {string}
  */
 export function setLeadingPriorityMarker(content: string, prioStr: string): string {
