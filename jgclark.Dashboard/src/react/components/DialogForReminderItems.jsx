@@ -492,6 +492,7 @@ actionButtons.push(
               resetDateToDefault={resetCalendar}
               startingSelectedDate={startingSelectedDate || new Date()}
               shouldStartOpen={shouldStartCalendarOpen}
+              buttonText="Pick date"
             />
           </div>
 

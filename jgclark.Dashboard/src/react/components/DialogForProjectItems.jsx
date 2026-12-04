@@ -347,7 +347,8 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
                 numberOfMonths={monthsToShow}
                 resetDateToDefault={resetCalendar}
                 startingSelectedDate={new Date()}
-                shouldStartOpen={shouldStartCalendarOpen} />
+                shouldStartOpen={shouldStartCalendarOpen}
+                buttonText="Pick date" />
             </div>
 
             {/* line2: Project Actions ---------------- */}

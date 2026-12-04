@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for tasks
 // Called by TaskItem component
-// Last updated 2026-12-02 for v2.7.0 by @dwertheimer & @Claude (formatted item text, with a raw-text toggle)
+// Last updated 2026-12-02 for v2.7.0 by @dwertheimer & @Claude, tweaked by @jgclark
 //--------------------------------------------------------------------------
 // Notes:
 // - onClose & detailsMessageObject are passed down from Dashboard.jsx::handleDialogClose
@@ -317,10 +317,10 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     { label: '+1b', group: 'day', controlStr: '+1b', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], description: 'Re-schedule to next business day' },
     { label: '+2d', group: 'day', controlStr: '+2d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 2 days later' },
     { label: 'this week', group: 'later', controlStr: '+0w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'W'], description: 'Re-schedule to this week' },
-    { label: '+1w', group: 'later', controlStr: '+1w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next week' },
-    { label: '+2w', group: 'later', controlStr: '+2w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 2 weeks later' },
+    { label: 'next week', group: 'later', controlStr: '+1w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next week' },
+    { label: 'in 2 weeks', group: 'later', controlStr: '+2w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 2 weeks later' },
     { label: 'this month', group: 'later', controlStr: '+0m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'M'], description: 'Re-schedule to this month' },
-    { label: '+1m', group: 'later', controlStr: '+1m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next month' },
+    { label: 'next month', group: 'later', controlStr: '+1m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next month' },
     { label: 'this quarter', group: 'later', controlStr: '+0q', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'Q'], description: 'Re-schedule to this quarter' },
   ]
 
@@ -414,7 +414,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
     },
     {
-      label: 'Unsched',
+      label: 'Unschedule',
       controlStr: 'unsched',
       description: 'Remove date from this item',
       handlingFunction: 'unscheduleItem',
@@ -1110,6 +1110,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                   }))}
                 />
               ) : null}
+              {/* TODO: copy next to DialogForProjectItems as well */}
               <CalendarPicker
                 onSelectDate={handleDateSelect}
                 positionFunction={repositionCalendarForPicker}
@@ -1118,8 +1119,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                 startingSelectedDate={new Date()}
                 shouldStartOpen={shouldStartCalendarOpen}
                 iconClassName="fa-regular fa-calendar-plus"
+                buttonText="Pick date"
               />
-              {/* TODO: when this does work, it needs copying to DialogForProjectItems as well */}
             </div>
           </div>
 
@@ -1138,9 +1139,9 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                 ) : null}
                 <DialogMenuButton
                   className="changeTypeControl"
-                  label="Type"
-                  ariaLabel="Change type"
-                  title="Change the paragraph type of this item"
+                  label="Line Type"
+                  ariaLabel="Change line type"
+                  title="Change the line type of this item"
                   items={PARAGRAPH_TYPE_CHOICES.map((choice) => ({
                     key: choice.value,
                     label: choice.label,

@@ -2,7 +2,7 @@
 //----------------------------------------------------------
 // Calendar Picker component.
 // Used in DialogFor*Items components.
-// Last updated 2026-05-04 for v2.4.0.b31 by @CursorAI
+// Last updated 2026-12-03 by @CursorAI
 //----------------------------------------------------------
 import React, { useState, useEffect } from 'react'
 import { DayPicker } from 'react-day-picker'
@@ -18,6 +18,7 @@ type Props = {
   positionFunction?: () => void, // Function to call to reposition the dialog because it will be taller when calendar is open
   resetDateToDefault?: boolean,
   shouldStartOpen?: boolean, // Default is false, so the calendar is closed when it is first rendered
+  buttonText?: string, // Text shown before the icon in the trigger button
   iconClassName?: string, // Icon classes for the trigger button (callers that space icons themselves can drop the pad-* classes)
 }
 
@@ -28,6 +29,7 @@ const CalendarPicker = ({
   positionFunction,
   resetDateToDefault,
   shouldStartOpen = false,
+  buttonText = '',
   iconClassName = 'fa-regular fa-calendar-plus pad-left pad-right',
 }: Props): React.Node => {
   const [selectedDate, setSelectedDate] = useState <? Date > (startingSelectedDate)
@@ -59,6 +61,7 @@ const CalendarPicker = ({
   return (
     <>
       <button className="PCButton" title="Open calendar to pick a specific day" onClick={toggleDatePicker}>
+        {buttonText !== '' ? <span className="buttonLabel">{buttonText}</span> : null}
         <i className={iconClassName}></i>
       </button>
       {isOpen && (

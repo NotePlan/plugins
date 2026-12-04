@@ -1,6 +1,6 @@
 /**
   CSS for the items Actions Dialog 
-  Last updated 2026-11-19 for v2.6.x by @dwertheimer & @Claude (task dialog layout)
+  Last updated 2026-12-03 for v2.7.0 by @dwertheimer & @Claude, tweaked by @jgclark
   */
 
 dialog {
@@ -44,6 +44,16 @@ dialog:modal {
 
 .dialogItemNote {
   font-weight: 500;
+}
+
+/* Gap between the note icon and title in the dialog headers.
+   The task dialog sets border-box on every element, and the icon has a fixed width,
+   so padding is swallowed inside that width. Margin sits outside it. */
+.taskControlDialog .dialogTitle .noteTitle > i {
+  margin-inline-end: 0.35rem;
+}
+.projectControlDialog .dialogTitle .noteTitle > i {
+  padding-inline-end: 0.35rem !important;
 }
 
 .dialogItemNoteType {
@@ -568,10 +578,9 @@ dialog:modal {
   align-items: start;
 }
 .taskDialogLabel {
-  font-size: 0.68rem;
+  /* font-size: 0.68rem; */
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  /* letter-spacing: 0.02em; */
   color: var(--fg-placeholder-color);
   text-align: end;
   line-height: var(--td-h); /* centre on the first row of controls */
@@ -615,10 +624,15 @@ dialog:modal {
   white-space: nowrap;
 }
 .taskControlDialog .taskDialogControls i,
-.taskControlDialog .taskQuickStrip i {
+.taskControlDialog .taskQuickStrip i,
+.taskControlDialog .buttonSegment i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   margin: 0;
   line-height: 1;
+  height: 1em;
 }
 /* Trim each label's line box to cap height + baseline, so the visible letters (not the font's
    ascender/descender space) are what gets centred against the icon, whatever the theme font */
@@ -626,15 +640,8 @@ dialog:modal {
   line-height: 1;
   text-box: trim-both cap alphabetic;
 }
-/* Optical nudge: icon glyphs sit ~0.07em high against cap-trimmed text in side-by-side buttons
-   (measured from rendered pixels). Not applied to the phone's stacked tiles. */
-.taskControlDialog .taskDialogControls button:has(.buttonLabel) > i,
-.taskControlDialog .taskQuickStrip button:has(.buttonLabel) > i {
-  position: relative;
-  top: 0.07em;
-}
-/* Calendar picker trigger: square icon button */
-.taskControlDialog .taskRescheduleControls > button.PCButton {
+/* Calendar picker trigger: square when it's icon-only; a label uses the normal button padding */
+.taskControlDialog .taskRescheduleControls > button.PCButton:not(:has(.buttonLabel)) {
   width: var(--td-h);
   padding: 0;
 }
@@ -861,7 +868,6 @@ dialog:modal {
   }
   .taskControlDialog .taskOutcomeButtons > button i {
     font-size: 1.15rem;
-    top: 0;
   }
   .taskControlDialog .taskOutcomeButtons .buttonLabel {
     max-width: 100%;
