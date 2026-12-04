@@ -1721,6 +1721,7 @@ lineIndex: number;
   /**
    * Paragraph.indents
    * Get/Set the amount of indentations.
+   * WARNING: Long-standing BUG: updateParagraph() keeps .indents for type 'text', and drops it when the line is recognized as 'list' or 'quote' (content starts with `- ` or `> `). See https://github.com/NotePlan/plugins/issues/803, raised 2026-12-04
    */
   indents: number;
   /**
@@ -1754,7 +1755,8 @@ lineIndex: number;
    * If it returns undefined, it means there has been a failure.
    * Note: Available from v3.3
    * Note: this can become inaccurate if other content changes in the note; it is not automatically recalculated. Re-fetch paragraphs to avoid this.
-   * BUG (NotePlan Beta 3.22.1, 2026-12-03): after note.updateParagraph() on this same object, if the new content is shorter than the old content (priority `!!` -> `!`, `!` -> none, `>>` -> none), contentRange is left at the old end. children() then returns one phantom child: the next line, indent 0, empty content and rawContent, and a zero-width contentRange (start === end). Lengthening the line does not do this. Loading the paragraph again from the note returns the real children.
+   * WARNING: BUG (NotePlan Beta 3.22.1, 2026-12-03): after note.updateParagraph() on this same object, if the new content is shorter than the old content (priority `!!` -> `!`, `!` -> none, `>>` -> none), contentRange is left at the old end. children() then returns one phantom child: the next line, indent 0, empty content and rawContent, and a zero-width contentRange (start === end). Lengthening the line does not do this. Loading the paragraph again from the note returns the real children.
+   *  TODO: @EduardMe reports that is fixed in the next beta after b1556 (3.22.1). Test and then remove workarounds and this warning.
    * Workaround: helpers/parentsAndChildren.js childrenExcludingStalePhantoms() drops entries whose content and rawContent are both empty. Callers that have just written the paragraph should also re-read it from the note before calling children() (Dashboard rereadParagraph()).
    * WARNING: appears to be unreliable on iOS.
    * @return {$ReadOnlyArray<TParagraph> | void}
