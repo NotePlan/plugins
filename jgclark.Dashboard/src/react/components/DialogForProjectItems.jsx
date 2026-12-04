@@ -35,6 +35,8 @@ type DialogButtonProps = {
   description?: string,
   icons?: Array<{ className: string, position: 'left' | 'right' }>,
   notOnMobile: boolean, // If true, the button will only be shown on macOS, because of limitations on iOS/iPadOS
+  /** Skip-offset buttons sit together in one segment; omitted for Start / Finish. */
+  group?: 'skip',
 }
 
 /** Actions that open the project note / editor and should not advance IP. */
@@ -280,8 +282,8 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
   }
 
   // Skip offsets sit together, like the task dialog's day buttons. Start / Finish stay separate.
-  const reviewSkipButtons = reviewButtons.filter((button) => button.controlStr.startsWith('nr'))
-  const reviewActionButtons = reviewButtons.filter((button) => !button.controlStr.startsWith('nr'))
+  const reviewSkipButtons = reviewButtons.filter((button) => button.group === 'skip')
+  const reviewActionButtons = reviewButtons.filter((button) => button.group !== 'skip')
 
   const ipPosition = typeof currentIPIndex === 'number' ? currentIPIndex + 1 : 0
   const showIPStatus = Boolean(interactiveProcessing) && ipPosition > 0
