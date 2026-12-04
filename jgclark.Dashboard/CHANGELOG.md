@@ -3,24 +3,22 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
-## [2.7.0] 2026-12-02
+## [2.7.0] 2026-12-04
 ### Changes
-- Redesigned task actions / Interactive Processing dialog:
-  - The item text now wraps and grows on macOS too, instead of being cut off in a one-line box.
-  - Phones: full-width sheet near the top, one column, bigger buttons. Week/month/quarter reschedule options move into a 'Later' menu so nothing runs off the edge.
-  - On iPhone/iPad the dialog no longer opens with the keyboard up. While you type with the on-screen keyboard showing, it shrinks to the editor plus Complete, the first two date buttons and a hide-keyboard button.
-  - The date picker shows two months on phones too, with arrows on the month line, and its day cells no longer pick up the dialog's button borders.
+- Change: Redesigned Edit / Interactive Processing dialog for Tasks, Reminders and Projects. It should be more responsive on smaller devices, and provides clearer button labels. Changes include:
+  - The item text shows more formatting, as on Dashboard rows (links, tags and priorities styled). Click the text to edit the raw text, with the cursor where you clicked (or use the pencil in its footer); the eye button, Revert or Update go back to the formatted view.
+  - Some move/reschedule-to dates are now in a "Later" sub-menu.
+  - On iPhone/iPad the dialog no longer opens with the keyboard showing.
   - The 'Type' and 'Later' menus open upward when there isn't room below.
-  - The item text shows formatted, as on Dashboard rows (links, tags and priorities styled; markdown link syntax and block IDs hidden). Click the text to edit the raw text, with the cursor where you clicked (or use the pencil in its footer); the eye button, Revert or Update go back to the formatted view.
-  - The editor footer shows when the item is due or how overdue it is, using the due date (`!date`) when there is one. Update and Revert only appear once you change the text; undoing your edits by hand hides them again. **Update** now saves the text and keeps the dialog open, so you can go on to reschedule the item, change its type, etc. **Return** saves and closes (or moves to the next item in Interactive Processing), and the footer says which. An unsaved edit is no longer lost when you pick a date from the calendar.
-  - Pressing the priority up/down buttons more than once in the dialog now works. Before, the second press said it was "Unable to find para", because the dialog still had the line's old text.
-  - 'Complete' is now the primary button, and 'then' shows the date it will complete on (e.g. 'Done Jul 15').
-  - Interactive Processing shows 'N of M' with a progress bar.
+  - The editor footer shows when the item is due or how overdue it is, using the due date (`!date`) when there is one.
+  - New: 'Add text note' asks for text, then inserts it under the item (after any children it already has), indented one level deeper. (for @Doug)
+  - 'Complete' is now the primary button, and 'Complete then' instead shows the date it was scheduled to (e.g. 'Done Jul 15') if available.
   - On iPhone/iPad, swipe the Interactive Processing dialog left to skip to the next item.
-  - Interactive Processing now animates between items: each new item slides in from the side (a plain fade with Reduce Motion on). Previously the 'transitions' setting only animated the first item. A swipe carries the old item off to the left first.
+  - Interactive Processing now animates between items, not just into the first item.
   - Opening the date picker keeps the top of the dialog where it is and only extends it downward.
-  - 'New Task' opens the Dashboard's own Add dialog (set to this item's note when it's a regular note, otherwise today) instead of the Quick Capture command sheet. The task dialog slides out and the Add dialog slides in at the same spot, then the task dialog slides back on the same item when you're done, so Interactive Processing carries on where you were.
-Change: No match NotePlan app, more than three leading `!` no longer are treated as a priority indicator. For NotePlan only recognises `!`, `!!`, `!!!` and `>>`.
+  - 'New Task' opens the Dashboard's own Add dialog instead of the Quick Capture command sheet.
+- Fix: A task added from Dashboard's Add dialog now shows in Today (or the other section that was refreshed) without waiting for a full refresh. The refresh was reading the note before the new line's heading was reliable, so a perspective that only shows one calendar heading (such as Home) left the task out.
+- Change: To match Priority markers in the main app, more than three leading `!`s are no longer are treated as a priority indicator. For NotePlan only recognises `!`, `!!`, `!!!` and `>>`.
 
 ## [2.6.2] 2026-12-03
 - Fix: Automatic refresh could stop working if the Time Block section was on after waking the device from sleep or changing to being the foreground window. dev: A second Time Block refresh was allowed to start while the first was still running, and both then stuck the plugin thread. The idle timer also skipped a refresh when its check ran late (sleep, or the window in the background) and started the wait over.

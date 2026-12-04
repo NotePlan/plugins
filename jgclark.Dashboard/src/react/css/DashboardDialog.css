@@ -272,109 +272,64 @@ dialog:modal {
   margin-top: 2px;
 }
 
-/* Reminder IP / actions dialog (#779, #2.4.2 edit/reschedule)
- * Fixed width for a given viewport (wider than the old content-sized dialog).
- */
-.reminderControlDialog {
-  width: min(38rem, calc(100vw - 1rem));
-  box-sizing: border-box;
-
-  /* A couple of overrides are necessary to look good */
-  .dialogBody {
-    padding-block-start: 0.5rem;
-    padding-inline-start: 1rem;
-  }
-  .dialogTitle {
-    padding-inline-start: 3rem;
-  }
-}
-
-.buttonGrid.reminderButtonGrid {
-  grid-template-columns: auto minmax(0, 1fr);
-}
-
-.buttonGrid.reminderButtonGrid > div.preText.reminderDialogRowLabel {
-  align-self: auto; /* baseline; */
-  padding-block-start: 0;
-  padding-block-end: 0;
-  line-height: 1.35;
-}
-
-.buttonGrid.reminderButtonGrid > div.reminderDialogLine {
-  align-self: baseline;
-  line-height: 1.35;
-  margin: 0;
-  padding: 0;
-}
-
-.reminderDialogEditLine {
+/* Reminder dialog shares the task dialog chrome (taskControlDialog on the same element).
+   These rules only cover the reminder fields that the task dialog does not have. */
+.reminderControlDialog .reminderDialogFromLabel {
   display: inline-flex;
   align-items: center;
+  gap: 0.35rem;
+  font-weight: 500;
+}
+.reminderControlDialog .reminderDialogBellIcon {
+  flex: none;
+}
+
+.reminderControlDialog .reminderDialogEditLine {
   flex-wrap: nowrap;
-  gap: 0.25rem;
-  width: 100%;
 }
-
-.reminderDialogEditLine .fullTextInput {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-
-.reminderDialogEditLine .reminderNotesInput {
+.reminderControlDialog .reminderDialogEditLine .fullTextInput,
+.reminderControlDialog .reminderDialogEditLine .fullTextArea {
   flex: 1 1 auto;
-  max-width: calc(100% - 4.75rem); /* leave room for Update on the same row */
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--td-line);
+  border-radius: var(--td-radius);
+  background-color: var(--bg-main-color);
+  font-size: var(--td-font);
   font-weight: 500;
 }
-
-.reminderDialogEditLine .updateItemContentButton {
-  flex: 0 0 auto;
+.reminderControlDialog .reminderDialogEditLine .fullTextInput:not(.fullTextArea) {
+  height: var(--td-h);
+  padding: 0 0.55rem;
+}
+.reminderControlDialog .reminderDialogEditLine .fullTextArea {
+  min-height: calc(var(--td-h) * 2);
+  padding: 0.4rem 0.55rem;
+  line-height: 1.35;
+}
+.reminderControlDialog .reminderDialogEditLine .updateItemContentButton {
+  flex: none;
 }
 
-.reminderDialogScheduleLine {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.15rem;
-}
-
-.reminderTimeInput {
-  font-size: 0.9rem;
-  font-weight: 500;
-  width: 4.5rem;
-  flex: 0 0 auto;
-  padding: 1px 4px 1px 4px;
-  margin-right: 0.25rem;
-  border: 1px solid var(--divider-color);
-  border-radius: 4px;
-  background-color: var(--bg-mid-color);
+.reminderControlDialog .reminderTimeInput {
+  height: var(--td-h);
+  width: 5.5rem;
+  margin: 0;
+  padding: 0 0.55rem;
+  border: 1px solid var(--td-line);
+  border-radius: var(--td-radius);
+  background-color: var(--bg-main-color);
   color: var(--fg-sidebar-color);
-}
-
-.reminderDialogNotesLine {
-  color: var(--fg-placeholder-color);
-  font-size: 0.9rem;
-}
-
-.reminderDialogActions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  /* gap: 0.35rem; */
-}
-
-.reminderDialogTitleLine {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-}
-
-.reminderDialogTitleText {
+  font-size: var(--td-font);
   font-weight: 500;
-  line-height: inherit;
 }
 
-.reminderDialogFromLabel {
-  font-weight: 500;
+/* Complete and Update sit in the controls row, not in .taskOutcomeButtons */
+.reminderControlDialog .taskDialogControls > button.primaryAction {
+  background: var(--tint-color);
+  border-color: var(--tint-color);
+  color: var(--bg-main-color);
+  font-weight: 600;
 }
 
 /* ------------------------------------------------------------------ */
@@ -529,8 +484,50 @@ dialog:modal {
 }
 .taskControlDialog .taskDialogBody > .taskEditor,
 .taskControlDialog .taskDialogBody > .childDetails,
-.taskControlDialog .taskDialogBody > .taskQuickStrip {
+.taskControlDialog .taskDialogBody > .taskQuickStrip,
+.taskControlDialog .taskDialogBody > .taskCommentPrompt {
   grid-column: 1 / -1;
+}
+
+.taskControlDialog .taskCommentFields {
+  flex-wrap: wrap;
+}
+.taskControlDialog .taskCommentInput {
+  flex: 1 1 100%;
+  box-sizing: border-box;
+  min-height: 4.5rem;
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--td-line);
+  border-radius: var(--td-radius);
+  background-color: var(--bg-main-color);
+  color: var(--fg-main-color);
+  font: inherit;
+  font-size: var(--td-font);
+  line-height: 1.35;
+  resize: vertical;
+}
+.taskControlDialog .taskCommentFields > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--td-h);
+  margin: 0;
+  padding: 0 0.6rem;
+  border: 1px solid var(--td-line);
+  border-radius: var(--td-radius);
+  background-color: var(--bg-main-color);
+  font-size: var(--td-font);
+  font-weight: 500;
+  line-height: 1;
+}
+.taskControlDialog .taskCommentFields > button.primaryAction {
+  background: var(--tint-color);
+  border-color: var(--tint-color);
+  color: var(--bg-main-color);
+}
+.taskControlDialog .taskCommentFields > button:disabled {
+  opacity: 0.45;
 }
 
 /* Editor: one bordered box holding the wrapping text and a footer with status + Update */
@@ -1015,6 +1012,12 @@ dialog:modal {
 */ 
 @media screen and (width <= 420px) {
   .fullTextInput {
+    font-size: 11pt;
+  }
+  /* Keep reminder fields at the same size, or iOS zooms the dialog when they focus */
+  .reminderControlDialog .reminderDialogEditLine .fullTextInput,
+  .reminderControlDialog .reminderDialogEditLine .fullTextArea,
+  .reminderControlDialog .reminderTimeInput {
     font-size: 11pt;
   }
 }

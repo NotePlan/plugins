@@ -165,6 +165,9 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const [showRawText, setShowRawText] = useState(false)
   // Text just sent with Update, shown until this item's data catches up (or we move to another item)
   const [savedContent, setSavedContent] = useState<?string>(null)
+  // Add text note: prompt for text, then insert it as an indented child paragraph
+  const [textNotePromptOpen, setTextNotePromptOpen] = useState(false)
+  const [textNoteDraft, setTextNoteDraft] = useState('')
 
   // Each new item (e.g. the next one in Interactive Processing) starts formatted again
   const itemIDForReset = detailsMessageObject?.item?.ID
@@ -186,6 +189,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   useEffect(() => {
     setShowRawText(false)
     setSavedContent(null)
+    setTextNotePromptOpen(false)
+    setTextNoteDraft('')
   }, [itemIDForReset])
 
   // Editor just swapped in for the formatted text: focus it with the caret where the user clicked.
@@ -429,7 +434,14 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       icons: [{ className: 'fa-regular fa-square-plus', position: 'left' }],
       sectionCodesToRefresh: [],
     },
-    // TODO: Add a 'Add comment' button for @Garba
+    {
+      label: 'Add text note',
+      controlStr: 'addtextnote',
+      description: 'Add a text note to the item',
+      handlingFunction: 'addTextNote',
+      icons: [{ className: 'fa-regular fa-comment', position: 'left' }],
+      sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
+    },
   ]
 
   // Now filter out some that cannot be shown:
@@ -648,8 +660,13 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     return true
   }
 
-  function handleButtonClick(event: MouseEvent, controlStr: string, handlingFunction: string, sectionCodesToRefresh: Array<TSectionCodeOrLogical>) {
+  function handleButtonClick(event: MouseEvent | KeyboardEvent, controlStr: string, handlingFunction: string, sectionCodesToRefresh: Array<TSectionCodeOrLogical>, commentText?: string) {
     if (controlStr === 'qath' && openAddDialogForNewTask()) return
+    // Add comment asks for the text first. The text arrives on the second call, after the prompt is submitted.
+    if (controlStr === 'addtextnote' && (commentText == null || commentText.trim() === '')) {
+      setTextNotePromptOpen(true)
+      return
+    }
     const { metaKey } = extractModifierKeys(event) // Indicates whether ⌘-key was pressed
     // clo(detailsMessageObject, 'handleButtonClick detailsMessageObject')
     const currentContent = savedContent ?? para.content
@@ -693,6 +710,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
         actionType: handlingFunction,
         controlStr: controlStr,
         updatedContent: contentActuallyChanged ? inputValue : '',
+        // Comment text is separate from updatedContent, which is a pending edit of the item itself
+        userInputObj: controlStr === 'addcomment' ? { commentText: (commentText ?? '').trim() } : undefined,
         sectionCodes: sectionCodesToSend,
       }
       if (contentActuallyChanged) {
@@ -702,8 +721,12 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       setContentHasChanged(false)
     }
 
-    // Don't close dialog yet if openNote button or one of the priority buttons clicked
-    if (controlStr === 'openNote' || controlStr.startsWith('pri')) {
+    // Don't close dialog yet if openNote, a priority button, or Add comment was clicked
+    if (controlStr === 'openNote' || controlStr.startsWith('pri') || controlStr === 'addtextnote') {
+      if (controlStr === 'addtextnote') {
+        setTextNotePromptOpen(false)
+        setTextNoteDraft('')
+      }
       return
     }
 
@@ -1151,6 +1174,47 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
               </div>
             </div>
           </div>
+
+          {textNotePromptOpen ? (
+            <div className="taskDialogSection taskCommentPrompt">
+              <div className="taskDialogLabel">Text note</div>
+              <div className="taskDialogControls taskCommentFields">
+                <textarea
+                  className="taskCommentInput"
+                  rows={3}
+                  autoFocus={true}
+                  placeholder="Add text note line(s) under this item"
+                  aria-label="Text note"
+                  value={textNoteDraft}
+                  onChange={(e) => setTextNoteDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.stopPropagation()
+                      setTextNotePromptOpen(false)
+                      setTextNoteDraft('')
+                      return
+                    }
+                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                      e.preventDefault()
+                      const text = textNoteDraft.trim()
+                      if (text !== '') handleButtonClick(e, 'addtextnote', 'addTextNote', ['ITEM_ORIG_SECTION'], text)
+                    }
+                  }}
+                />
+                <button className="PCButton" title="Close the text note box" onClick={() => { setTextNotePromptOpen(false); setTextNoteDraft('') }}>
+                  Cancel
+                </button>
+                <button
+                  className="PCButton primaryAction"
+                  title="Add this text as indented line(s) under the item"
+                  disabled={textNoteDraft.trim() === ''}
+                  onClick={(e) => handleButtonClick(e, 'addtextnote', 'addTextNote', ['ITEM_ORIG_SECTION'], textNoteDraft.trim())}
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       </dialog>
     </>

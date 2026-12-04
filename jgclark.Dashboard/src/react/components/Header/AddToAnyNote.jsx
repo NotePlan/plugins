@@ -674,7 +674,7 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
             if (codesToRefresh && codesToRefresh.length > 0) {
               sendActionToPlugin(
                 'refreshSomeSections',
-                { actionType: 'refreshSomeSections', sectionCodes: codesToRefresh },
+                { actionType: 'refreshSomeSections', sectionCodes: codesToRefresh, useEditorWherePossible: true },
                 'Refresh after add',
                 false,
               )

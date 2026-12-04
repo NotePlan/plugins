@@ -254,10 +254,10 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
   let reviewButtons: Array<DialogButtonProps> = [
     { label: 'Start', controlStr: 'start', description: 'Open the project note in the Editor', handlingFunction: 'startReview', icons: [{ className: 'fa-solid fa-play', position: 'left' }], notOnMobile: false },
     { label: 'Finish Review', controlStr: 'finish', description: 'Update the @review(...) date on the project to today', handlingFunction: 'reviewFinished', icons: [{ className: 'fa-regular fa-calendar-check', position: 'left' }], notOnMobile: false },
-    { label: 'Skip 1w', controlStr: 'nr+1w', description: 'Add a @nextReview(...) date for 1 week to the project metadata', handlingFunction: 'setNextReviewDate', icons: [{ className: 'fa-solid fa-forward', position: 'left' }], notOnMobile: false },
-    { label: 'Skip 2w', controlStr: 'nr+2w', description: 'Add a @nextReview(...) date for 2 weeks to the project metadata', handlingFunction: 'setNextReviewDate', icons: [{ className: 'fa-solid fa-forward', position: 'left' }], notOnMobile: false },
-    { label: 'Skip 1m', controlStr: 'nr+1m', description: 'Add a @nextReview(...) date for 1 month to the project metadata', handlingFunction: 'setNextReviewDate', icons: [{ className: 'fa-solid fa-forward', position: 'left' }], notOnMobile: false },
-    { label: 'Skip 1q', controlStr: 'nr+1q', description: 'Add a @nextReview(...) date for 1 quarter to the project metadata', handlingFunction: 'setNextReviewDate', icons: [{ className: 'fa-solid fa-forward', position: 'left' }], notOnMobile: false },
+    { label: 'Skip 1w', group: 'skip', controlStr: 'nr+1w', description: 'Add a @nextReview(...) date for 1 week to the project metadata', handlingFunction: 'setNextReviewDate', icons: [{ className: 'fa-solid fa-forward', position: 'left' }], notOnMobile: false },
+    { label: '2w', group: 'skip', controlStr: 'nr+2w', description: 'Add a @nextReview(...) date for 2 weeks to the project metadata', handlingFunction: 'setNextReviewDate', notOnMobile: false },
+    { label: '1m', group: 'skip', controlStr: 'nr+1m', description: 'Add a @nextReview(...) date for 1 month to the project metadata', handlingFunction: 'setNextReviewDate', notOnMobile: false },
+    { label: '1q', group: 'skip', controlStr: 'nr+1q', description: 'Add a @nextReview(...) date for 1 quarter to the project metadata', handlingFunction: 'setNextReviewDate', notOnMobile: false },
   ]
 
   let projectButtons: Array<DialogButtonProps> = [
@@ -385,6 +385,7 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
                   {reviewSkipButtons.map((button) => renderActionButton(button))}
                 </div>
               ) : null}
+              {/* TODO: Ideally combine this into the "Skip review" group above */}
               <CalendarPicker
                 onSelectDate={handleDateSelect}
                 positionFunction={repositionCalendarForPicker}
@@ -393,7 +394,7 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
                 startingSelectedDate={new Date()}
                 shouldStartOpen={shouldStartCalendarOpen}
                 iconClassName="fa-regular fa-calendar-plus"
-                buttonText="Pick date"
+                buttonText="Skip to Date"
               />
             </div>
           </div>

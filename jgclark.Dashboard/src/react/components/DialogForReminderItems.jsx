@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React dialog for Apple Reminder items (Interactive Processing + actions).
 // Edit title/notes/time, reschedule, complete / convert to today / delete / open in Reminders.
-// Last updated 2026-10-02 for v2.5.1 by @CursorAI
+// Last updated 2026-12-04 for v2.7.0 by @CursorAI
 //--------------------------------------------------------------------------
 
 import React, { useRef, useLayoutEffect, useState, useCallback } from 'react'
@@ -68,7 +68,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
   // Prefer TSectionCode | '' (not | string) so unshift into Array<TSectionCode> type-checks after the truthiness guard.
   const sectionCode: TSectionCode | '' = item?.sectionCode || detailsMessageObject.sectionCodes?.[0] || ''
   const canOpenInReminders = Boolean(pluginData?.appleAppCallbacksAvailable && reminder?.id)
-  const monthsToShow = pluginData.platform === 'iOS' ? 1 : 2
+  const monthsToShow = 2 // fits on phones too, with the smaller cells set in DashboardDialog.css
   const shouldStartCalendarOpen = Boolean(detailsMessageObject.modifierKey)
   const startingSelectedDate = reminder?.date ? getDateObjFromDateString(reminder.date) : new Date()
 
@@ -325,63 +325,73 @@ const repositionCalendarForPicker = useCallback((): void => {
     return null
   }
 
-// Day-scale reschedule only (week/month/quarter shortcuts omitted for reminders)
-// ITEM_ORIG_SECTION resolves at click time to the open item's sectionCode (source section to refresh).
-const moveButtons: Array<DialogButtonProps> = [
-  { label: 'today', controlStr: 't', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT', 'TB'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to today' },
-  { label: '+1d', controlStr: '+1d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to tomorrow' },
-  { label: '+1b', controlStr: '+1b', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to next business day' },
-  { label: '+2d', controlStr: '+2d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to 2 days later' },
-  { label: '+3d', controlStr: '+3d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to 3 days later' },
-  { label: 'Unsched', controlStr: 'unsched', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'REM'], handlingFunction: 'rescheduleReminder', description: 'Remove due date from this reminder' },
-]
+  // Day-scale reschedule only (week/month/quarter shortcuts omitted for reminders)
+  // ITEM_ORIG_SECTION resolves at click time to the open item's sectionCode (source section to refresh).
+  const dayButtons: Array<DialogButtonProps> = [
+    { label: 'today', controlStr: 't', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT', 'TB'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to today' },
+    { label: '+1d', controlStr: '+1d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to tomorrow' },
+    { label: '+1b', controlStr: '+1b', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to next business day' },
+    { label: '+2d', controlStr: '+2d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to 2 days later' },
+    { label: '+3d', controlStr: '+3d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to 3 days later' },
+  ]
 
-if (sectionCode === 'DT') {
-  moveButtons.splice(0, 1) // remove 'today' when already in Today
-}
+  if (sectionCode === 'DT') {
+    dayButtons.splice(0, 1) // remove 'today' when already in Today
+  }
 
-const actionButtons: Array<DialogButtonProps> = [
-  {
-    label: '',
-    controlStr: 'completereminder',
-    description: 'Complete reminder',
-    handlingFunction: 'completeReminder',
-    icons: [{ className: 'fa-regular fa-circle-check', position: 'left' }],
-    sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
-  },
-  {
-    label: 'Convert to',
-    controlStr: 'converttotoday',
-    description: "Convert to task in today's note (and delete reminder)",
-    handlingFunction: 'convertReminderToTask',
-    icons: [{ className: 'fa-regular fa-circle', position: 'right' }],
-    sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT', 'TB'],
-  },
-]
+  const actionButtons: Array<DialogButtonProps> = [
+    {
+      label: 'Complete',
+      controlStr: 'completereminder',
+      description: 'Complete reminder',
+      handlingFunction: 'completeReminder',
+      icons: [{ className: 'fa-regular fa-circle-check', position: 'left' }],
+      sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
+    },
+    {
+      label: 'Convert to',
+      controlStr: 'converttotoday',
+      description: "Convert to task in today's note (and delete reminder)",
+      handlingFunction: 'convertReminderToTask',
+      icons: [{ className: 'fa-regular fa-circle', position: 'right' }],
+      sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT', 'TB'],
+    },
+  ]
 
-if (canOpenInReminders) {
-  actionButtons.push({
-    label: 'Open',
-    controlStr: 'openreminder',
-    description: 'Open in Apple Reminders',
-    handlingFunction: 'openURL',
-    icons: [{ className: 'fa-regular fa-arrow-up-right-from-square', position: 'right' }],
-    sectionCodesToRefresh: [],
-  })
-}
+  if (canOpenInReminders) {
+    actionButtons.push({
+      label: 'Open',
+      controlStr: 'openreminder',
+      description: 'Open in Apple Reminders',
+      handlingFunction: 'openURL',
+      icons: [{ className: 'fa-regular fa-arrow-up-right-from-square', position: 'right' }],
+      sectionCodesToRefresh: [],
+    })
+  }
 
-actionButtons.push(
-  {
-    label: '',
-    controlStr: 'deletereminder',
-    description: 'Delete reminder',
-    handlingFunction: 'deleteReminder',
-    icons: [{ className: 'fa-regular fa-trash-can', position: 'left' }],
-    sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
-  },
-)
+  actionButtons.push(
+    {
+      label: 'Unschedule',
+      controlStr: 'unsched',
+      description: 'Remove due date from this reminder',
+      handlingFunction: 'rescheduleReminder',
+      icons: [{ className: 'fa-regular fa-calendar-xmark', position: 'left' }],
+      sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'REM'],
+    },
+    {
+      label: 'Delete',
+      controlStr: 'deletereminder',
+      description: 'Delete reminder',
+      handlingFunction: 'deleteReminder',
+      icons: [{ className: 'fa-regular fa-trash-can', position: 'left' }],
+      sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
+    },
+  )
 
   const showBackNavigate = canNavigateBackInIP(currentIPIndex)
+  const ipPosition = typeof currentIPIndex === 'number' ? currentIPIndex + 1 : 0
+  const showIPStatus = Boolean(interactiveProcessing) && ipPosition > 0
+  const ipProgressPercent = showIPStatus && totalTasks ? Math.min(100, Math.round((ipPosition / totalTasks) * 1000) / 10) : 0
 
   const titleParts: Array<string> = []
   if (reminder.listname) titleParts.push(reminder.listname)
@@ -391,41 +401,81 @@ actionButtons.push(
 
   logDebug('DialogForReminderItems', `Rendering reminder "${reminder.title || ''}" section=${String(sectionCode)}`)
 
+  // Same button markup as DialogForTaskItems: icon, then .buttonLabel, so shared CSS can centre them
+  const renderActionButton = (button: DialogButtonProps, extraClassName: string = ''): React.Node => (
+    <button
+      key={button.controlStr}
+      className={`PCButton ${extraClassName}`}
+      title={button.description ?? ''}
+      onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction, button.sectionCodesToRefresh ?? [])}
+    >
+      {button.icons
+        ?.filter((icon) => icon.position === 'left')
+        .map((icon) => (
+          <i key={icon.className} className={icon.className}></i>
+        ))}
+      {button.label !== '' ? <span className="buttonLabel">{button.label}</span> : null}
+      {button.icons
+        ?.filter((icon) => icon.position === 'right')
+        .map((icon) => (
+          <i key={icon.className} className={icon.className}></i>
+        ))}
+    </button>
+  )
+
+  const renderDateButton = (button: DialogButtonProps): React.Node => (
+    <button
+      key={button.controlStr}
+      className="PCButton"
+      title={button.description ?? ''}
+      onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction, button.sectionCodesToRefresh ?? [])}
+    >
+      <span className="buttonLabel">{button.label}</span>
+    </button>
+  )
+
   return (
-    <dialog className={`itemControlDialog reminderControlDialog ${animationClass}`} aria-labelledby="Reminder Actions Dialog" ref={dialogRef}>
+    <dialog className={`itemControlDialog taskControlDialog reminderControlDialog ${animationClass}`} aria-labelledby="Reminder Actions Dialog" ref={dialogRef}>
       <div className="dialogTitle">
         <div className="preText">List:</div>
         <div className="dialogItemNote reminderDialogFromLabel">
           <i
-            className="fa-regular fa-bell pad-right reminderDialogBellIcon"
+            className="fa-regular fa-bell reminderDialogBellIcon"
             style={reminder.color ? { color: reminder.color } : undefined}
           />
           {fromLabel}
         </div>
         <div className="dialog-top-right">
-          {interactiveProcessing && currentIPIndex !== undefined && (
+          {showIPStatus && (
             <span className="interactive-processing-status">
               {showBackNavigate && (
                 <button className="skip-button" onClick={handleBackNavigateClick} title="Go back to previous item">
                   <i className="fa-solid fa-backward"></i>
                 </button>
               )}
-              <span>{currentIPIndex + 1}</span>/<span>{totalTasks}</span>
+              <span className="ipCount">
+                <b>{ipPosition}</b> of {totalTasks}
+              </span>
               <button className="skip-button" onClick={() => handleSkipClick(true)} title="Skip this item">
                 <i className="fa-solid fa-forward"></i>
               </button>
             </span>
           )}
-          <button className="closeButton" onClick={() => closeDialog(true)}>
+          <button className="closeButton" onClick={() => closeDialog(true)} title="Close">
             <i className="fa-solid fa-circle-xmark"></i>
           </button>
         </div>
       </div>
+      {showIPStatus ? (
+        <div className="ipProgress" role="progressbar" aria-valuemin={0} aria-valuemax={totalTasks} aria-valuenow={ipPosition}>
+          <span style={{ width: `${ipProgressPercent}%` }}></span>
+        </div>
+      ) : null}
 
-      <div className="dialogBody">
-        <div className="buttonGrid reminderButtonGrid">
-          <div className="preText reminderDialogRowLabel">Reminder:</div>
-          <div id="reminderControlLine1" className="reminderDialogEditLine">
+      <div className="dialogBody taskDialogBody">
+        <div className="taskDialogSection">
+          <div className="taskDialogLabel">Reminder</div>
+          <div id="reminderControlLine1" className="taskDialogControls reminderDialogEditLine">
             {/* $FlowFixMe[incompatible-type] */}
             <EditableInput
               ref={inputRef}
@@ -437,9 +487,11 @@ actionButtons.push(
               autofocusMe={true}
             />
           </div>
+        </div>
 
-          <div className="preText reminderDialogRowLabel">Notes:</div>
-          <div id="reminderControlLineNotes" className="reminderDialogEditLine">
+        <div className="taskDialogSection">
+          <div className="taskDialogLabel">Notes</div>
+          <div id="reminderControlLineNotes" className="taskDialogControls reminderDialogEditLine">
             {/* $FlowFixMe[incompatible-type] */}
             <EditableInput
               ref={notesInputRef}
@@ -452,22 +504,25 @@ actionButtons.push(
               autofocusMe={false}
             />
             <button
-              className="updateItemContentButton PCButton"
+              className="updateItemContentButton PCButton primaryAction"
               title="Update the reminder text, notes, and time"
               onClick={(e) => handleButtonClick(e, 'updateReminderContent', 'updateReminderContent', ['ITEM_ORIG_SECTION'])}
             >
-              Update
+              <span className="buttonLabel">Update</span>
             </button>
           </div>
+        </div>
 
-          <div className="preText reminderDialogRowLabel">Schedule:</div>
-          <div id="reminderControlDialogMoveControls" className="reminderDialogScheduleLine">
+        <div className="taskDialogSection">
+          <div className="taskDialogLabel">Time</div>
+          <div className="taskDialogControls reminderDialogTimeLine">
             <input
               ref={timeInputRef}
-              className="fullTextInput reminderTimeInput"
+              className="reminderTimeInput"
               defaultValue={reminder.time || ''}
               placeholder="HH:MM"
               title="Due time (optional)"
+              aria-label="Due time"
               onChange={handleTimeChange}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -475,16 +530,13 @@ actionButtons.push(
                 }
               }}
             />
-            {moveButtons.map((button, index) => (
-              <button
-                key={index}
-                className="PCButton"
-                title={button.description ?? ''}
-                onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction, button.sectionCodesToRefresh ?? [])}
-              >
-                {button.label}
-              </button>
-            ))}
+          </div>
+        </div>
+
+        <div className="taskDialogSection">
+          <div className="taskDialogLabel">Schedule</div>
+          <div id="reminderControlDialogMoveControls" className="taskDialogControls taskRescheduleControls">
+            <div className="buttonSegment daySegment">{dayButtons.map(renderDateButton)}</div>
             <CalendarPicker
               onSelectDate={handleDateSelect}
               positionFunction={repositionCalendarForPicker}
@@ -492,32 +544,16 @@ actionButtons.push(
               resetDateToDefault={resetCalendar}
               startingSelectedDate={startingSelectedDate || new Date()}
               shouldStartOpen={shouldStartCalendarOpen}
+              iconClassName="fa-regular fa-calendar-plus"
               buttonText="Pick date"
             />
           </div>
+        </div>
 
-          <div className="preText reminderDialogRowLabel">Actions:</div>
-          <div id="reminderControlDialogActions" className="reminderDialogActions">
-            {actionButtons.map((button, index) => (
-              <button
-                key={index}
-                className="PCButton"
-                title={button.description ?? ''}
-                onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction, button.sectionCodesToRefresh ?? [])}
-              >
-                {button.icons
-                  ?.filter((i) => i.position === 'left')
-                  .map((icon, i) => (
-                    <i key={`L${i}`} className={`${icon.className} ${button.label !== '' ? 'pad-right' : ''}`} />
-                  ))}
-                {button.label}
-                {button.icons
-                  ?.filter((i) => i.position === 'right')
-                  .map((icon, i) => (
-                    <i key={`R${i}`} className={`${icon.className} ${button.label !== '' ? 'pad-left' : ''}`} />
-                  ))}
-              </button>
-            ))}
+        <div className="taskDialogSection">
+          <div className="taskDialogLabel">Actions</div>
+          <div id="reminderControlDialogActions" className="taskDialogControls">
+            {actionButtons.map((button) => renderActionButton(button, button.controlStr === 'completereminder' ? 'primaryAction' : ''))}
           </div>
         </div>
       </div>

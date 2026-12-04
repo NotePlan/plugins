@@ -205,6 +205,41 @@ describe('helpers/headings', () => {
     })
   })
 
+  describe('getHeadingHierarchyForThisPara', () => {
+    test('walks from the paragraph position when lineIndex is stale after an insert', () => {
+      const note = {
+        filename: '20261204.md',
+        paragraphs: [
+          { type: 'title', content: 'Home', headingLevel: 2, lineIndex: 0 },
+          { type: 'open', content: 'older', lineIndex: 1 },
+          { type: 'open', content: 'Give feedback on Books app manual tracking', lineIndex: 4 },
+          { type: 'title', content: 'NotePlan', headingLevel: 2, lineIndex: 3 },
+          { type: 'open', content: 'other', lineIndex: 4 },
+        ],
+      }
+      note.paragraphs.forEach((p) => {
+        p.note = note
+      })
+      // lineIndex 4 is the following section. The task itself sits under Home.
+      expect(h.getHeadingHierarchyForThisPara(note.paragraphs[2])).toEqual(['Home'])
+    })
+
+    test('falls back to lineIndex when the paragraph object is not in the note array', () => {
+      const note = {
+        filename: '20261204.md',
+        paragraphs: [
+          { type: 'title', content: 'Home', headingLevel: 2, lineIndex: 0 },
+          { type: 'open', content: 'older', lineIndex: 1 },
+        ],
+      }
+      note.paragraphs.forEach((p) => {
+        p.note = note
+      })
+      const orphan = { type: 'open', content: 'x', lineIndex: 1, note }
+      expect(h.getHeadingHierarchyForThisPara(orphan)).toEqual(['Home'])
+    })
+  })
+
   describe('stripFoldedHeadingEllipsis', () => {
     test('strips unicode ellipsis', () => {
       expect(h.stripFoldedHeadingEllipsis('Done …')).toBe('Done')

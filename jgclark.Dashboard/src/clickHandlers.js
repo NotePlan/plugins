@@ -45,6 +45,7 @@ import { sendToHTMLWindow } from '@helpers/HTMLView'
 import { coreAddChecklistToNoteHeading, coreAddTaskToNoteHeading } from '@helpers/NPAddItems'
 import { smartOpenNoteInEditorFromFilename, smartShowLineInEditorFromFilename } from '@helpers/NPEditor'
 import { cancelItem, completeItem, completeItemEarlier, deleteItem, findParaFromStringAndFilename } from '@helpers/NPParagraph'
+import { getIndentLevelFromRawContent } from '@helpers/paragraph'
 import { addAppleReminder, buildOpenTaskContentFromReminder, completeReminderById, deleteReminderById, mapCalendarItemToReminder, mapNotePlanPriorityToAppleReminder, parseLeadingPriorityFromReminderText, updateReminderById, type TUpdateAppleReminderParams } from '@helpers/NPReminders'
 import { unscheduleItem } from '@helpers/NPScheduleItems'
 import { generateCSSFromTheme } from '@helpers/NPThemeToCSS'
@@ -894,6 +895,107 @@ export function doChangeParagraphType(data: MessageDataObject): TBridgeClickHand
     logError('doChangeParagraphType', error.message)
     const sectionCode = data.item?.sectionCode || error.cause?.sectionCode
     return handlerResult(false, sectionCode ? ['REFRESH_SECTION_IN_JSON'] : [], { sectionCodes: sectionCode ? [sectionCode] : undefined, errorMsg: error.message, errorMessageLevel: 'ERROR' })
+  }
+}
+
+/**
+ * The paragraph a new comment should follow: the parent, or its last descendant so existing children stay above it.
+ * @param {TParagraph} parentPara
+ * @returns {TParagraph}
+ */
+function paragraphToInsertCommentAfter(parentPara: TParagraph): TParagraph {
+  const children = parentPara.children() || []
+  let last = parentPara
+  for (const child of children) {
+    if (child && typeof child.lineIndex === 'number' && child.lineIndex > last.lineIndex) last = child
+  }
+  return last
+}
+
+/**
+ * Text of a comment line with a list or quote marker removed, so we can find the paragraph after NotePlan parses it.
+ * @param {string} line
+ * @returns {string}
+ */
+function commentLineBody(line: string): string {
+  if (line.startsWith('- ')) return line.slice(2)
+  if (line.startsWith('> ')) return line.slice(2)
+  if (line.startsWith('>')) return line.slice(1).trimStart()
+  return line
+}
+
+/**
+ * True when this paragraph is the comment line we just inserted.
+ * NotePlan may keep the marker in content, or move it into the paragraph type and leave only the body.
+ * @param {TParagraph} para
+ * @param {string} line - the comment line as typed, without the indent we add
+ * @returns {boolean}
+ */
+function paragraphIsInsertedComment(para: TParagraph, line: string): boolean {
+  const raw = String(para.rawContent || '')
+  const body = String(para.content || '')
+  const markerStripped = commentLineBody(line)
+  return body === line || body === markerStripped || raw.endsWith(line) || (markerStripped !== '' && raw.endsWith(markerStripped))
+}
+
+/**
+ * Add one or more indented paragraphs under the item (a comment).
+ * The comment text arrives in userInputObj.commentText, not updatedContent, so a pending edit of the item itself still applies first.
+ * Leading tabs are part of the inserted text. Setting .indents and then updateParagraph keeps the indent for plain text,
+ * but drops it when the line is recognized as a list (`-`) or a quote (`>`).
+ * @param {MessageDataObject} data
+ * @returns {Promise<TBridgeClickHandlerResult>}
+ */
+export async function doAddComment(data: MessageDataObject): Promise<TBridgeClickHandlerResult> {
+  const validated = validateMessageDataForHandler(data, 'doAddComment')
+  if (!validated.ok) return validated.result
+  const { filename, content, sectionCode } = validated.data
+  const commentInput = data.userInputObj
+  const rawComment = commentInput && typeof commentInput.commentText === 'string' ? commentInput.commentText : ''
+  const lines = rawComment.split('\n').map((line) => line.trim()).filter((line) => line !== '')
+  if (lines.length === 0) {
+    logWarn('doAddComment', 'No comment text')
+    return handlerResult(false, [], { errorMsg: 'Type a comment to add under this item.', errorMessageLevel: 'WARN' })
+  }
+
+  const possiblePara = findParaFromStringAndFilename(filename, content)
+  if (typeof possiblePara === 'boolean' || !possiblePara) {
+    logWarn('doAddComment', `unable to find para {${content}} in filename ${filename}`)
+    return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes: [sectionCode], errorMsg: `Unable to find para "${content}" in filename: "${filename}". I will refresh this section, then please try again.`, errorMessageLevel: 'WARN' })
+  }
+  const note = possiblePara.note
+  if (!note) {
+    return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes: [sectionCode], errorMsg: `Could not get note for filename ${filename}.`, errorMessageLevel: 'ERROR' })
+  }
+
+  try {
+    const parentIndents = Math.max(
+      typeof possiblePara.indents === 'number' ? possiblePara.indents : 0,
+      getIndentLevelFromRawContent(String(possiblePara.rawContent || '')),
+    )
+    const childIndents = parentIndents + 1
+    const indentPrefix = '\t'.repeat(childIndents)
+    let anchor = paragraphToInsertCommentAfter(possiblePara)
+    for (const line of lines) {
+      const insertedAt = anchor.lineIndex + 1
+      // Tabs go in the inserted text. updateParagraph after setting .indents rewrites list and quote lines without them.
+      // The API is typed as void but resolves asynchronously in the app.
+      await note.insertParagraphAfterParagraph(`${indentPrefix}${line}`, anchor, 'text')
+      const newPara = note.paragraphs[insertedAt]
+      if (!newPara || !paragraphIsInsertedComment(newPara, line)) {
+        throw new Error(`Inserted comment was not found under "${content}"`)
+      }
+      anchor = newPara
+    }
+    DataStore.updateCache(note, false)
+    logDebug('doAddComment', `added ${lines.length} comment line(s) under "${content}" at indent ${childIndents}`)
+    return handlerResult(true, ['UPDATE_LINE_IN_JSON', 'REFRESH_SECTION_IN_JSON'], {
+      updatedParagraph: makeDashboardParas([rereadParagraph(possiblePara)])[0],
+      sectionCodes: [sectionCode],
+    })
+  } catch (error) {
+    logError('doAddComment', error.message)
+    return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes: [sectionCode], errorMsg: `${error.message}. I will refresh this Section; please then try again.`, errorMessageLevel: 'ERROR' })
   }
 }
 
