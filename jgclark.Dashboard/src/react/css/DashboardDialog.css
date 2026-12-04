@@ -1,7 +1,14 @@
 /**
-  CSS for the items Actions Dialog 
+  CSS for the items Actions Dialog
   Last updated 2026-12-04 for v2.7.0 by @dwertheimer & @Claude, tweaked by @jgclark & CursorAI
+
+  Shared chrome, then task + project (the reminder dialog also has .taskControlDialog),
+  then reminder-only overrides, then the compact-density reset.
   */
+
+/* ------------------------------------------------------------------ */
+/* Shared chrome                                                      */
+/* ------------------------------------------------------------------ */
 
 dialog {
   /* Unset the margin around it, to allow absolute positioning by left/top */
@@ -32,7 +39,7 @@ dialog:modal {
   border-radius: 0.5rem 0.5rem 0px 0px; /* mimic the dialog border radius only at the top */
   grid-template-columns: max-content auto max-content;
   /* vertically align content items in center */
-  align-items: center; 
+  align-items: center;
   gap: 0.6rem;
 }
 
@@ -46,69 +53,11 @@ dialog:modal {
   font-weight: 500;
 }
 
-/* Gap between the note icon and title in the dialog headers.
-   The task dialog sets border-box on every element, and the icon has a fixed width,
-   so padding is swallowed inside that width. Margin sits outside it. */
-.taskControlDialog .dialogTitle .noteTitle > i {
-  margin-inline-end: 0.35rem;
-}
-.projectControlDialog .dialogTitle .noteTitle > i {
-  padding-inline-end: 0.35rem !important;
-}
-
-.dialogItemNoteType {
-  font-weight: 400;
-}
-
 .dialogBody {
   padding-block-start: 0.3rem;
   padding-inline-start: 0.5rem;
   padding-inline-end: 0.5rem;
   padding-block-end: 0.6rem;
-}
-
-.buttonGrid {
-  display: grid;
-  grid-template-columns: auto minmax(15rem, auto);
-  column-gap: 0.3rem;
-  row-gap: 0.2rem;
-  /* vertically align content items in center */
-  align-items: center; 
-}
-
-/* Tweak the first column labels */
-.buttonGrid div.preText {
-  align-self: self-start;
-  padding-block-start: 5px;
-  justify-self: end; /* container */
-  text-align: end; /* content */
-}
-
-/* Task dialog: centre For / Move to / Other actions against the controls in that row */
-.buttonGrid.taskButtonGrid > div.preText {
-  align-self: top;
-  padding-block-start: 2px;
-}
-
-/* Put very last div (Close button) on RHS -- no longer used */
-/* .buttonGrid div:nth-last-child(1) {
-  justify-self: end;
-} */
-
-/* .buttonGrid div:nth-child(1) { */
-  /* Put very first div down a bit to try to align with input field */
-  /* padding-block-start: 6px; */
-/* } */
-
-/* for Dialog main buttons: a little more pronounced */
-.mainButton {
-  color: var(--tint-color);
-	background-color: var(--bg-alt-color);
-	font-size: 0.9rem;
-	font-weight: 600;
-	border: 1px solid var(--divider-color);
-	padding: 2px 5px 2px 5px;
-	margin: 2px 4px;
 }
 
 .dialogBody button {
@@ -163,6 +112,12 @@ dialog:modal {
 .dialogMenu-start { left: 0; }
 .dialogMenu-end { right: 0; }
 
+/* Menus can open upward when there's no room below (see DialogMenuButton) */
+.dialogMenu.dialogMenu-up {
+  top: auto;
+  bottom: calc(100% + 2px);
+}
+
 .dialogBody button.dialogMenuItem {
   display: flex;
   align-items: center;
@@ -205,10 +160,6 @@ dialog:modal {
   padding: 0;
 }
 
-.itemActionsDialog {
-  max-width: 32rem;
-}
-
 .fullTextInput {
   font-size: 0.9rem;
   font-weight: 600;
@@ -221,7 +172,8 @@ dialog:modal {
   background-color: var(--bg-mid-color);
 }
 
-/* for iphone, allow the text to wrap */
+/* for iphone, allow the text to wrap.
+   EditableInput adds fullTextArea (and a .placeholder span) when useTextArea is set. */
 .fullTextArea {
   box-sizing: border-box; /* Include padding and border in the element's total width and height */
   width: 100%; /* Adjust the width as needed */
@@ -248,7 +200,7 @@ dialog:modal {
 }
 
 .closeButton {
-	font-size: unset;
+  font-size: unset;
   color: var(--tint-color);
   background-color: transparent;
   border: none;
@@ -259,7 +211,7 @@ dialog:modal {
 }
 
 .skip-button {
-	font-size: unset;
+  font-size: unset;
   background-color: transparent;
   border: none;
   /* outline: none; -- requested by DBW but not good for accessibility? */
@@ -270,183 +222,6 @@ dialog:modal {
 .interactive-processing-status {
   margin-right: 5px;
   margin-top: 2px;
-}
-
-/* Reminder IP / actions dialog (DialogForReminderItems).
- * It also has the .taskControlDialog class, so it shares the task dialog's layout and sizes (below).
- * These are only the reminder-only parts: the notes field and the time field in the editor box.
- */
-.reminderControlDialog .reminderDialogFromLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-weight: 500;
-}
-/* Notes: a second, quieter text area under the title, inside the same editor box */
-.reminderControlDialog .reminderNotesText {
-  border-top: 1px solid var(--divider-color);
-  margin: 0 0.65rem;
-}
-.reminderControlDialog .taskEditor .reminderNotesText .fullTextArea.dialogItemContent {
-  padding: 0.35rem 0 0.25rem;
-  font-size: 0.85rem;
-  font-weight: 400;
-  color: var(--fg-sidebar-color);
-}
-.reminderControlDialog .reminderNotesText .placeholder {
-  color: var(--fg-placeholder-color);
-}
-/* Time: small field at the start of the editor footer */
-.reminderControlDialog .reminderTimeField {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  flex: none;
-  color: var(--fg-placeholder-color);
-  font-size: 0.78rem;
-}
-.reminderControlDialog .reminderTimeInput {
-  width: 3.6rem;
-  height: calc(var(--td-h) - 0.5rem);
-  padding: 0 0.3rem;
-  margin: 0;
-  border: 1px solid var(--divider-color);
-  border-radius: 4px;
-  background-color: var(--bg-main-color);
-  color: var(--fg-main-color);
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
-}
-.reminderControlDialog .reminderTimeInput:focus {
-  outline: none;
-  border-color: var(--tint-color);
-}
-
-/* ------------------------------------------------------------------ */
-/* Task actions / Interactive Processing dialog (DialogForTaskItems)   */
-/* One set of size tokens drives every control, so heights, gaps and   */
-/* radii always match. Desktop: label column. Phone (<= 500px): one    */
-/* column, labels above, bigger targets. Touch + keyboard up: only the */
-/* editor and the quick strip.                                         */
-/* ------------------------------------------------------------------ */
-.taskControlDialog,
-.projectControlDialog {
-  --td-h: 1.75rem;          /* control height */
-  --td-gap: 0.4rem;         /* gap between controls */
-  --td-section-gap: 0.65rem;/* gap between sections */
-  --td-pad: 0.75rem;        /* dialog body padding */
-  --td-radius: 6px;
-  --td-line: rgb(from var(--fg-main-color) r g b / 0.45); /* strong enough that outlined buttons read the same size as the filled one */
-  --td-font: 0.85rem;
-  width: min(38rem, calc(100vw - 1rem));
-  box-sizing: border-box;
-}
-.taskControlDialog *,
-.taskControlDialog *::before,
-.taskControlDialog *::after,
-.projectControlDialog *,
-.projectControlDialog *::before,
-.projectControlDialog *::after {
-  box-sizing: border-box;
-}
-
-/* Title bar: From: + note chip on the left, IP status + close on the right */
-.taskControlDialog .dialogTitle,
-.projectControlDialog .dialogTitle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem var(--td-pad);
-}
-.taskControlDialog .dialogTitle .dialogItemNote,
-.projectControlDialog .dialogTitle .dialogItemNote {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.taskControlDialog .dialog-top-right,
-.projectControlDialog .dialog-top-right {
-  margin-inline-start: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  flex: none;
-}
-.taskControlDialog .interactive-processing-status,
-.projectControlDialog .interactive-processing-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin: 0;
-}
-.taskControlDialog .skip-button,
-.taskControlDialog .closeButton,
-.projectControlDialog .skip-button,
-.projectControlDialog .closeButton {
-  margin: 0;
-  padding: 0.15rem;
-  line-height: 1;
-}
-.taskControlDialog .ipCount,
-.projectControlDialog .ipCount {
-  font-size: 0.85rem;
-  color: var(--fg-placeholder-color);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.taskControlDialog .ipCount b,
-.projectControlDialog .ipCount b {
-  color: var(--fg-sidebar-color);
-  font-weight: 600;
-}
-/* The note title and review interval share one flex item (the tooltip wrapper).
-   Its inline style is display:inline, which would baseline-align the name under the circle. */
-.projectControlDialog .dialogTitle > span {
-  display: inline-flex !important;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.projectControlDialog .dialogTitle .reviewDetailsText {
-  margin-left: 0;
-}
-.projectControlDialog .dialogTitle .itemNoteLink,
-.projectControlDialog .dialogTitle .noteTitle {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-}
-/* .projectIcon is align-self:start for dashboard rows; in this bar it shares the row's centre line */
-.projectControlDialog .projectIcon {
-  align-self: center;
-  margin-block-start: 0 !important;
-  margin-right: 0;
-  flex: none;
-  display: flex;
-  align-items: center;
-  line-height: 0;
-}
-.projectControlDialog .svg-pi {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-/* Compact density scales this SVG from the top, which lifts the circle off the name */
-.density-compact .projectControlDialog .svg-pi-wrapper {
-  transform: none;
-}
-.projectControlDialog .dialog-top-right {
-  align-self: center;
-}
-.projectControlDialog .skip-button,
-.projectControlDialog .closeButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
 /* Thin progress bar under the title in Interactive Processing */
@@ -461,66 +236,413 @@ dialog:modal {
   transition: width 0.25s ease;
 }
 
-.taskControlDialog .taskDialogBody,
-.projectControlDialog .taskDialogBody {
-  display: grid;
-  /* One shared label column, only as wide as the longest label. Sections subgrid into it. */
-  grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: 0.75rem;
-  row-gap: var(--td-section-gap);
-  padding: var(--td-pad);
-  /* Label column starts 1rem in from the dialog's left edge */
-  padding-inline-start: 1rem;
-}
-.taskControlDialog .taskDialogBody > .taskEditor,
-.taskControlDialog .taskDialogBody > .childDetails,
-.taskControlDialog .taskDialogBody > .taskQuickStrip,
-.taskControlDialog .taskDialogBody > .taskCommentPrompt {
-  grid-column: 1 / -1;
-}
+/* ------------------------------------------------------------------ */
+/* Task and Project dialogs                                            */
+/* One set of size tokens drives every control, so heights, gaps and  */
+/* radii always match. Desktop: label column. Phone (<= 500px): one   */
+/* column, labels above, bigger targets. Touch + keyboard up: only the */
+/* editor and the quick strip.                                         */
+/* The reminder dialog also has .taskControlDialog, so it shares this. */
+/* ------------------------------------------------------------------ */
 
-.taskControlDialog .taskCommentFields {
-  flex-wrap: wrap;
-}
-.taskControlDialog .taskCommentInput {
-  flex: 1 1 100%;
+:is(.taskControlDialog, .projectControlDialog) {
+  --td-h: 1.75rem;          /* control height */
+  --td-gap: 0.4rem;         /* gap between controls */
+  --td-section-gap: 0.65rem;/* gap between sections */
+  --td-pad: 0.75rem;        /* dialog body padding */
+  --td-radius: 6px;
+  --td-line: rgb(from var(--fg-main-color) r g b / 0.45); /* strong enough that outlined buttons read the same size as the filled one */
+  --td-font: 0.85rem;
+  width: min(38rem, calc(100vw - 1rem));
   box-sizing: border-box;
-  min-height: 4.5rem;
-  margin: 0;
-  padding: 0.4rem 0.55rem;
-  border: 1px solid var(--td-line);
-  border-radius: var(--td-radius);
-  background-color: var(--bg-main-color);
-  color: var(--fg-main-color);
-  font: inherit;
-  font-size: var(--td-font);
-  line-height: 1.35;
-  resize: vertical;
-}
-.taskControlDialog .taskCommentFields > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--td-h);
-  margin: 0;
-  padding: 0 0.6rem;
-  border: 1px solid var(--td-line);
-  border-radius: var(--td-radius);
-  background-color: var(--bg-main-color);
-  font-size: var(--td-font);
-  font-weight: 500;
-  line-height: 1;
-}
-.taskControlDialog .taskCommentFields > button.primaryAction {
-  background: var(--tint-color);
-  border-color: var(--tint-color);
-  color: var(--bg-main-color);
-}
-.taskControlDialog .taskCommentFields > button:disabled {
-  opacity: 0.45;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  /* Title bar: From: + note chip on the left, IP status + close on the right */
+  .dialogTitle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem var(--td-pad);
+
+    .dialogItemNote {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .dialog-top-right {
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: none;
+  }
+
+  .interactive-processing-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0;
+  }
+
+  .skip-button,
+  .closeButton {
+    margin: 0;
+    padding: 0.15rem;
+    line-height: 1;
+  }
+
+  .ipCount {
+    font-size: 0.85rem;
+    color: var(--fg-placeholder-color);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    b {
+      color: var(--fg-sidebar-color);
+      font-weight: 600;
+    }
+  }
+
+  .taskDialogBody {
+    display: grid;
+    /* One shared label column, only as wide as the longest label. Sections subgrid into it. */
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: var(--td-section-gap);
+    padding: var(--td-pad);
+    /* Label column starts 1rem in from the dialog's left edge */
+    padding-inline-start: 1rem;
+  }
+
+  /* Every control in the sections: same height, padding, radius, font.
+     (Child selectors, so the calendar's own buttons are not caught.)
+     Task-only targets (outcomes, edits, menus, quick strip) are below. */
+  .taskDialogControls > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    height: var(--td-h);
+    margin: 0;
+    padding: 0 0.6rem;
+    border: 1px solid var(--td-line);
+    border-radius: var(--td-radius);
+    background-color: var(--bg-main-color);
+    box-shadow: none;
+    font-size: var(--td-font);
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .taskDialogControls i,
+  .buttonSegment i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+    line-height: 1;
+    height: 1em;
+  }
+
+  /* Trim each label's line box to cap height + baseline, so the visible letters (not the font's
+     ascender/descender space) are what gets centred against the icon, whatever the theme font */
+  button .buttonLabel {
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
+  }
+
+  /* Segmented group: one border, dividers between, children fill its height */
+  .buttonSegment {
+    display: inline-flex;
+    height: var(--td-h);
+    border: 1px solid var(--td-line);
+    border-radius: var(--td-radius);
+    overflow: hidden;
+    background-color: var(--bg-main-color);
+
+    > button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      height: 100%;
+      margin: 0;
+      padding: 0 0.6rem;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      font-size: var(--td-font);
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    > button + button {
+      border-inline-start: 1px solid var(--td-line);
+    }
+  }
+
+  /* Calendar picker: full-width row below the buttons, borderless day cells */
+  .dayPicker-container {
+    flex-basis: 100%;
+    display: flex;
+    justify-content: center;
+    overflow: visible;
+    padding-top: 0.25rem;
+
+    button {
+      margin: 0;
+      padding: 0;
+      border: none;
+      box-shadow: none;
+      min-height: 0;
+      font-size: 0.8rem;
+      font-weight: 400;
+    }
+
+    button:not(.rdp-day_today):not(.rdp-day_selected) {
+      background: transparent;
+    }
+  }
+
+  .calendarPickerCustom {
+    --rdp-cell-size: 1.75rem;
+    margin: 0;
+  }
+
+  .rdp-months {
+    gap: 1.25rem;
+  }
+
+  .rdp-month {
+    margin: 0 !important;
+  }
+
+  .rdp-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+    padding: 0 0 0.25rem;
+  }
+
+  /* Arrows sit on the caption line: '<' before the first month's name, '>' after the last one's */
+  .rdp-caption_start .rdp-nav {
+    order: -1;
+  }
+
+  .rdp-nav {
+    display: inline-flex;
+    gap: 0.25rem;
+    position: static !important;
+    scale: 1;
+  }
+
+  .rdp-nav_button {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+
+  .rdp-caption_label {
+    font-size: 0.9rem;
+    padding: 0 0.25rem;
+  }
+
+  .rdp-head_cell {
+    font-size: 0.65rem;
+    color: var(--fg-placeholder-color);
+  }
 }
 
-/* Editor: one bordered box holding the wrapping text and a footer with status + Update */
+/* Task-only. Outcomes, the quick strip, and the comment field are not in the project dialog.
+   Selectors that name only .taskControlDialog stay here so they do not start matching the project dialog. */
+.taskControlDialog {
+  /* Gap between the note icon and title. border-box plus a fixed icon width swallows padding, so margin sits outside it. */
+  .dialogTitle .noteTitle > i {
+    margin-inline-end: 0.35rem;
+  }
+
+  .taskDialogBody > .taskEditor,
+  .taskDialogBody > .childDetails,
+  .taskDialogBody > .taskQuickStrip,
+  .taskDialogBody > .taskCommentPrompt {
+    grid-column: 1 / -1;
+  }
+
+  .taskCommentFields {
+    flex-wrap: wrap;
+
+    > button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: var(--td-h);
+      margin: 0;
+      padding: 0 0.6rem;
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius);
+      background-color: var(--bg-main-color);
+      font-size: var(--td-font);
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    > button.primaryAction {
+      background: var(--tint-color);
+      border-color: var(--tint-color);
+      color: var(--bg-main-color);
+    }
+
+    > button:disabled {
+      opacity: 0.45;
+    }
+  }
+
+  .taskCommentInput {
+    flex: 1 1 100%;
+    box-sizing: border-box;
+    min-height: 4.5rem;
+    margin: 0;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid var(--td-line);
+    border-radius: var(--td-radius);
+    background-color: var(--bg-main-color);
+    color: var(--fg-main-color);
+    font: inherit;
+    font-size: var(--td-font);
+    line-height: 1.35;
+    resize: vertical;
+  }
+
+  .dialogBody .taskEditorFooter button.taskRawToggleButton {
+    color: var(--fg-placeholder-color);
+  }
+
+  /* Footer buttons are text-only: quiet until the text changes */
+  .dialogBody .taskEditorFooter button {
+    height: calc(var(--td-h) - 0.25rem);
+    margin: 0;
+    padding: 0 0.55rem;
+    border: 1px solid transparent;
+    border-radius: var(--td-radius);
+    background: transparent;
+    box-shadow: none;
+    font-size: var(--td-font);
+    line-height: 1;
+    flex: none;
+  }
+
+  /* Update only exists while the text is changed, so it is always the solid primary
+     (selector must outrank the transparent '.taskEditorFooter button' rule above) */
+  .dialogBody .taskEditorFooter button.updateItemContentButton {
+    background: var(--tint-color);
+    color: var(--bg-main-color);
+    font-weight: 600;
+  }
+
+  .dialogBody .taskRevertButton {
+    color: var(--fg-placeholder-color);
+  }
+
+  .childDetails {
+    padding: 0;
+    margin-top: calc(var(--td-gap) - var(--td-section-gap));
+    font-size: 0.8rem;
+    color: var(--fg-placeholder-color);
+  }
+
+  .taskOutcomeButtons > button,
+  .taskEditButtons > button,
+  .dialogMenuControl > button,
+  .taskQuickStrip > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    height: var(--td-h);
+    margin: 0;
+    padding: 0 0.6rem;
+    border: 1px solid var(--td-line);
+    border-radius: var(--td-radius);
+    background-color: var(--bg-main-color);
+    box-shadow: none;
+    font-size: var(--td-font);
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .taskQuickStrip i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+    line-height: 1;
+    height: 1em;
+  }
+
+  /* Calendar picker trigger: square when it's icon-only; a label uses the normal button padding */
+  .taskRescheduleControls > button.PCButton:not(:has(.buttonLabel)) {
+    width: var(--td-h);
+    padding: 0;
+  }
+
+  /* Menu triggers keep room for the chevron, with the same space outside the chevron as before the label */
+  .dialogMenuControl > button.dialogMenuTrigger {
+    padding-inline-start: 0.5rem;
+    padding-inline-end: 1.35rem;
+    background-position: calc(100% - 0.72rem) center, calc(100% - 0.5rem) center;
+  }
+
+  /* Complete is the primary action */
+  .taskOutcomeButtons > button.primaryAction,
+  .taskQuickStrip > button.quickComplete {
+    background: var(--tint-color);
+    border-color: var(--tint-color);
+    color: var(--bg-main-color);
+    font-weight: 600;
+  }
+
+  button.primaryAction i,
+  button.quickComplete i {
+    color: var(--bg-main-color);
+  }
+
+  &.isEditing .taskQuickStrip {
+    display: grid;
+    /* Complete gets the extra room; the keyboard button is a square icon */
+    grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)) var(--td-h);
+    gap: var(--td-gap);
+  }
+
+  .taskQuickStrip > button {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .taskQuickStrip > button.keyboardButton {
+    padding: 0;
+  }
+
+  &.isEditing .taskDialogSection {
+    display: none;
+  }
+}
+
+/* Editor: one bordered box holding the wrapping text and a footer with status + Update.
+   Unscoped: the reminder dialog uses the same box. */
 .taskEditor {
   display: flex;
   flex-direction: column;
@@ -553,9 +675,6 @@ dialog:modal {
   line-height: 1.35;
   overflow-wrap: anywhere;
   cursor: text;
-}
-.taskControlDialog .dialogBody .taskEditorFooter button.taskRawToggleButton {
-  color: var(--fg-placeholder-color);
 }
 .taskEditorFooter {
   display: flex;
@@ -595,37 +714,6 @@ dialog:modal {
   padding: 0;
   background: none;
 }
-/* Footer buttons are text-only: quiet until the text changes */
-.taskControlDialog .dialogBody .taskEditorFooter button {
-  height: calc(var(--td-h) - 0.25rem);
-  margin: 0;
-  padding: 0 0.55rem;
-  border: 1px solid transparent;
-  border-radius: var(--td-radius);
-  background: transparent;
-  box-shadow: none;
-  font-size: var(--td-font);
-  line-height: 1;
-}
-.taskControlDialog .dialogBody .taskEditorFooter button {
-  flex: none;
-}
-/* Update only exists while the text is changed, so it is always the solid primary
-   (selector must outrank the transparent '.taskEditorFooter button' rule above) */
-.taskControlDialog .dialogBody .taskEditorFooter button.updateItemContentButton {
-  background: var(--tint-color);
-  color: var(--bg-main-color);
-  font-weight: 600;
-}
-.taskControlDialog .dialogBody .taskRevertButton {
-  color: var(--fg-placeholder-color);
-}
-.taskControlDialog .childDetails {
-  padding: 0;
-  margin-top: calc(var(--td-gap) - var(--td-section-gap));
-  font-size: 0.8rem;
-  color: var(--fg-placeholder-color);
-}
 
 /* Each section uses the body's shared columns, so every label right-aligns in the same column. */
 .taskDialogSection {
@@ -658,216 +746,161 @@ dialog:modal {
   gap: var(--td-gap);
 }
 
-/* Every control in the sections and quick strip: same height, padding, radius, font.
-   (Child selectors, so the calendar's own buttons are not caught.) */
-.taskControlDialog .taskDialogControls > button,
-.projectControlDialog .taskDialogControls > button,
-.taskControlDialog .taskOutcomeButtons > button,
-.taskControlDialog .taskEditButtons > button,
-.taskControlDialog .dialogMenuControl > button,
-.taskControlDialog .taskQuickStrip > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  height: var(--td-h);
-  margin: 0;
-  padding: 0 0.6rem;
-  border: 1px solid var(--td-line);
-  border-radius: var(--td-radius);
-  background-color: var(--bg-main-color);
-  box-shadow: none;
-  font-size: var(--td-font);
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-}
-.taskControlDialog .taskDialogControls i,
-.projectControlDialog .taskDialogControls i,
-.taskControlDialog .taskQuickStrip i,
-.taskControlDialog .buttonSegment i,
-.projectControlDialog .buttonSegment i {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  margin: 0;
-  line-height: 1;
-  height: 1em;
-}
-/* Trim each label's line box to cap height + baseline, so the visible letters (not the font's
-   ascender/descender space) are what gets centred against the icon, whatever the theme font */
-.taskControlDialog button .buttonLabel,
-.projectControlDialog button .buttonLabel {
-  line-height: 1;
-  text-box: trim-both cap alphabetic;
-}
-/* Calendar picker trigger: square when it's icon-only; a label uses the normal button padding */
-.taskControlDialog .taskRescheduleControls > button.PCButton:not(:has(.buttonLabel)) {
-  width: var(--td-h);
-  padding: 0;
-}
-/* Menu triggers keep room for the chevron, with the same space outside the chevron as before the label */
-.taskControlDialog .dialogMenuControl > button.dialogMenuTrigger {
-  padding-inline-start: 0.5rem;
-  padding-inline-end: 1.35rem;
-  background-position: calc(100% - 0.72rem) center, calc(100% - 0.5rem) center;
-}
-
-/* Segmented group: one border, dividers between, children fill its height */
-.taskControlDialog .buttonSegment,
-.projectControlDialog .buttonSegment {
-  display: inline-flex;
-  height: var(--td-h);
-  border: 1px solid var(--td-line);
-  border-radius: var(--td-radius);
-  overflow: hidden;
-  background-color: var(--bg-main-color);
-}
-.taskControlDialog .buttonSegment > button,
-.projectControlDialog .buttonSegment > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  height: 100%;
-  margin: 0;
-  padding: 0 0.6rem;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  font-size: var(--td-font);
-  font-weight: 500;
-  line-height: 1;
-}
-.taskControlDialog .buttonSegment > button + button,
-.projectControlDialog .buttonSegment > button + button {
-  border-inline-start: 1px solid var(--td-line);
-}
-
-/* Complete is the primary action */
-.taskControlDialog .taskOutcomeButtons > button.primaryAction,
-.projectControlDialog .taskDialogControls > button.primaryAction,
-.taskControlDialog .taskQuickStrip > button.quickComplete {
-  background: var(--tint-color);
-  border-color: var(--tint-color);
-  color: var(--bg-main-color);
-  font-weight: 600;
-}
-.taskControlDialog button.primaryAction i,
-.projectControlDialog button.primaryAction i,
-.taskControlDialog button.quickComplete i {
-  color: var(--bg-main-color);
-}
-
-/* Menus can open upward when there's no room below (see DialogMenuButton) */
-.dialogMenu.dialogMenu-up {
-  top: auto;
-  bottom: calc(100% + 2px);
-}
-
-/* Calendar picker inside the task and project dialogs: full-width row below the buttons, borderless day cells */
-.taskControlDialog .dayPicker-container,
-.projectControlDialog .dayPicker-container {
-  flex-basis: 100%;
-  display: flex;
-  justify-content: center;
-  overflow: visible;
-  padding-top: 0.25rem;
-}
-.taskControlDialog .calendarPickerCustom,
-.projectControlDialog .calendarPickerCustom {
-  --rdp-cell-size: 1.75rem;
-  margin: 0;
-}
-.taskControlDialog .rdp-months,
-.projectControlDialog .rdp-months {
-  gap: 1.25rem;
-}
-.taskControlDialog .rdp-month,
-.projectControlDialog .rdp-month {
-  margin: 0 !important;
-}
-.taskControlDialog .rdp-caption,
-.projectControlDialog .rdp-caption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem;
-  padding: 0 0 0.25rem;
-}
-/* Arrows sit on the caption line: '<' before the first month's name, '>' after the last one's */
-.taskControlDialog .rdp-caption_start .rdp-nav,
-.projectControlDialog .rdp-caption_start .rdp-nav {
-  order: -1;
-}
-.taskControlDialog .rdp-nav,
-.projectControlDialog .rdp-nav {
-  display: inline-flex;
-  gap: 0.25rem;
-}
-.taskControlDialog .rdp-nav_button,
-.projectControlDialog .rdp-nav_button {
-  width: 1.6rem;
-  height: 1.6rem;
-}
-.taskControlDialog .rdp-caption_label,
-.projectControlDialog .rdp-caption_label {
-  font-size: 0.9rem;
-  padding: 0 0.25rem;
-}
-.taskControlDialog .rdp-head_cell,
-.projectControlDialog .rdp-head_cell {
-  font-size: 0.65rem;
-  color: var(--fg-placeholder-color);
-}
-.taskControlDialog .rdp-nav,
-.projectControlDialog .rdp-nav {
-  position: static !important;
-  scale: 1;
-}
-.taskControlDialog .dayPicker-container button,
-.projectControlDialog .dayPicker-container button {
-  margin: 0;
-  padding: 0;
-  border: none;
-  box-shadow: none;
-  min-height: 0;
-  font-size: 0.8rem;
-  font-weight: 400;
-}
-.taskControlDialog .dayPicker-container button:not(.rdp-day_today):not(.rdp-day_selected),
-.projectControlDialog .dayPicker-container button:not(.rdp-day_today):not(.rdp-day_selected) {
-  background: transparent;
-}
-
 /* Quick strip (touch, while editing): hidden unless the dialog is in editing mode */
 .taskQuickStrip {
   display: none;
 }
-.taskControlDialog.isEditing .taskQuickStrip {
-  display: grid;
-  /* Complete gets the extra room; the keyboard button is a square icon */
-  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)) var(--td-h);
-  gap: var(--td-gap);
+
+/* Project-only. The note title and review interval share one flex item (the tooltip wrapper).
+   Its inline style is display:inline, which would baseline-align the name under the circle. */
+.projectControlDialog {
+  /* The project dialog does not set a fixed icon width, so padding is the gap. */
+  .dialogTitle .noteTitle > i {
+    padding-inline-end: 0.35rem !important;
+  }
+
+  .dialogTitle > span {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .dialogTitle .reviewDetailsText {
+    margin-left: 0;
+  }
+
+  .dialogTitle .itemNoteLink,
+  .dialogTitle .noteTitle {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  /* .projectIcon is align-self:start for dashboard rows; in this bar it shares the row's centre line */
+  .projectIcon {
+    align-self: center;
+    margin-block-start: 0 !important;
+    margin-right: 0;
+    flex: none;
+    display: flex;
+    align-items: center;
+    line-height: 0;
+  }
+
+  .svg-pi {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .dialog-top-right {
+    align-self: center;
+  }
+
+  .skip-button,
+  .closeButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .taskDialogControls > button.primaryAction {
+    background: var(--tint-color);
+    border-color: var(--tint-color);
+    color: var(--bg-main-color);
+    font-weight: 600;
+  }
+
+  button.primaryAction i {
+    color: var(--bg-main-color);
+  }
+
+  .dialogLatestProgress {
+    flex: 1 1 8rem;
+    min-width: 8rem;
+    font-size: 0.85rem;
+    line-height: 1.3;
+  }
 }
-.taskControlDialog .taskQuickStrip > button {
-  width: 100%;
-  min-width: 0;
-  overflow: hidden;
+
+/* Compact density scales this SVG from the top, which lifts the circle off the name */
+.density-compact .projectControlDialog .svg-pi-wrapper {
+  transform: none;
 }
-.taskControlDialog .taskQuickStrip > button.keyboardButton {
-  padding: 0;
+
+/* In heading of DialogForProjectItems */
+.reviewDetailsText {
+  margin-left: 0.75rem;
+  font-weight: 400;
 }
-.taskControlDialog.isEditing .taskDialogSection {
-  display: none;
+
+/* -------------------------------------------------------------------- */
+/* Reminder dialog (DialogForReminderItems).                            */
+/* It also has .taskControlDialog, so the layout and sizes above apply. */
+/* These are only the reminder-only parts: the notes field and the time */
+/* field in the editor box.                                             */
+/* -------------------------------------------------------------------- */
+.reminderControlDialog {
+  .reminderDialogFromLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 500;
+  }
+
+  /* Notes: a second, quieter text area under the title, inside the same editor box */
+  .reminderNotesText {
+    border-top: 1px solid var(--divider-color);
+    margin: 0 0.65rem;
+
+    .placeholder {
+      color: var(--fg-placeholder-color);
+    }
+  }
+
+  .taskEditor .reminderNotesText .fullTextArea.dialogItemContent {
+    padding: 0.35rem 0 0.25rem;
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: var(--fg-sidebar-color);
+  }
+
+  /* Time: small field at the start of the editor footer */
+  .reminderTimeField {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex: none;
+    color: var(--fg-placeholder-color);
+    font-size: 0.78rem;
+  }
+
+  .reminderTimeInput {
+    width: 3.6rem;
+    height: calc(var(--td-h) - 0.5rem);
+    padding: 0 0.3rem;
+    margin: 0;
+    border: 1px solid var(--divider-color);
+    border-radius: 4px;
+    background-color: var(--bg-main-color);
+    color: var(--fg-main-color);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .reminderTimeInput:focus {
+    outline: none;
+    border-color: var(--tint-color);
+  }
 }
 
 /* ---------- Narrow screens (phones) ---------- */
 @media screen and (width <= 500px) {
-  .taskControlDialog,
-  .projectControlDialog {
+  :is(.taskControlDialog, .projectControlDialog) {
     --td-h: 2.5rem;
     --td-gap: 0.45rem;
     --td-section-gap: 0.85rem;
@@ -882,20 +915,100 @@ dialog:modal {
     overflow-y: auto;
     margin: 0;
     border-radius: 12px;
-  }
-  .taskControlDialog .dialogTitle,
-  .projectControlDialog .dialogTitle {
-    border-radius: 12px 12px 0 0;
-  }
-  /* The note chip says enough on its own */
-  .taskControlDialog .dialogTitle > .preText {
-    display: none;
+
+    .dialogTitle {
+      border-radius: 12px 12px 0 0;
+    }
+
+    .taskDialogBody {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Two months side by side: cells sized to fit the screen width */
+    .calendarPickerCustom {
+      --rdp-cell-size: calc((100vw - 12px - 2 * var(--td-pad) - 1.25rem) / 14);
+    }
   }
 
-  .taskControlDialog .taskDialogBody,
-  .projectControlDialog .taskDialogBody {
-    grid-template-columns: minmax(0, 1fr);
+  .taskControlDialog {
+    /* The note chip says enough on its own */
+    .dialogTitle > .preText {
+      display: none;
+    }
+
+    /* Reschedule: [day segment fills the row] [Later] [calendar] */
+    .taskRescheduleControls .daySegment {
+      flex: 1 1 auto;
+      min-width: 0;
+
+      > button {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0 2px;
+      }
+    }
+
+    .taskRescheduleControls > .dialogMenuControl,
+    .taskRescheduleControls > button {
+      flex: none;
+    }
+
+    .taskOutcomeButtons > button {
+      width: 100%;
+      min-width: 0;
+      height: auto;
+      min-height: 3.5rem;
+      flex-direction: column;
+      gap: 0.3rem;
+      padding: 0.45rem 2px;
+      font-size: 0.75rem;
+      overflow: hidden;
+
+      i {
+        font-size: 1.15rem;
+      }
+    }
+
+    .taskOutcomeButtons .buttonLabel {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      /* stacked under the icon, so no cap-height trim: it would clip descenders inside the hidden overflow */
+      text-box: normal;
+      line-height: 1.25;
+    }
+
+    .taskEditButtons > *,
+    .taskEditButtons > .dialogMenuControl > button {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .taskEditButtons .prioritySegment > button {
+      flex: 1 1 0;
+      min-width: 0;
+    }
   }
+
+  .projectControlDialog {
+    /* Skip offsets: one full-width segment, labels shrink instead of overflowing the phone */
+    .taskDialogControls > .buttonSegment {
+      flex: 1 1 100%;
+    }
+
+    .buttonSegment > button {
+      flex: 1 1 0;
+      min-width: 0;
+      padding-inline: 0.3rem;
+    }
+
+    .buttonSegment .buttonLabel {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-box: normal;
+    }
+  }
+
   .taskDialogSection {
     row-gap: 0.35rem;
   }
@@ -905,44 +1018,11 @@ dialog:modal {
     padding-inline-start: 0.1rem;
   }
 
-  /* Reschedule: [day segment fills the row] [Later] [calendar] */
   .taskRescheduleControls {
     flex-wrap: nowrap;
   }
   .taskRescheduleControls:has(.dayPicker-container) {
     flex-wrap: wrap;
-  }
-  .taskControlDialog .taskRescheduleControls .daySegment {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .taskControlDialog .taskRescheduleControls .daySegment > button {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 0 2px;
-  }
-  .taskControlDialog .taskRescheduleControls > .dialogMenuControl,
-  .taskControlDialog .taskRescheduleControls > button {
-    flex: none;
-  }
-  /* Two months side by side: cells sized to fit the screen width */
-  .taskControlDialog .calendarPickerCustom,
-  .projectControlDialog .calendarPickerCustom {
-    --rdp-cell-size: calc((100vw - 12px - 2 * var(--td-pad) - 1.25rem) / 14);
-  }
-  /* Skip offsets: one full-width segment, labels shrink instead of overflowing the phone */
-  .projectControlDialog .taskDialogControls > .buttonSegment {
-    flex: 1 1 100%;
-  }
-  .projectControlDialog .buttonSegment > button {
-    flex: 1 1 0;
-    min-width: 0;
-    padding-inline: 0.3rem;
-  }
-  .projectControlDialog .buttonSegment .buttonLabel {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-box: normal;
   }
 
   .taskActionControls {
@@ -955,29 +1035,8 @@ dialog:modal {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .taskControlDialog .taskOutcomeButtons > button {
-    width: 100%;
-    min-width: 0;
-    height: auto;
-    min-height: 3.5rem;
-    flex-direction: column;
-    gap: 0.3rem;
-    padding: 0.45rem 2px;
-    font-size: 0.75rem;
-    overflow: hidden;
-  }
-  .taskControlDialog .taskOutcomeButtons > button i {
-    font-size: 1.15rem;
-  }
-  .taskControlDialog .taskOutcomeButtons .buttonLabel {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    /* stacked under the icon, so no cap-height trim: it would clip descenders inside the hidden overflow */
-    text-box: normal;
-    line-height: 1.25;
-  }
-  /* Reminders have three outcomes (Complete, To task, Delete) */
+  /* Reminders have three outcomes (Complete, To task, Delete).
+     Sibling of the :is() block so this stays .reminderControlDialog .taskOutcomeButtons. */
   .reminderControlDialog .taskOutcomeButtons {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -986,197 +1045,59 @@ dialog:modal {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .taskControlDialog .taskEditButtons > *,
-  .taskControlDialog .taskEditButtons > .dialogMenuControl > button {
-    width: 100%;
-    min-width: 0;
-  }
   .taskEditButtons > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
-  .taskControlDialog .taskEditButtons .prioritySegment > button {
-    flex: 1 1 0;
-    min-width: 0;
-  }
 }
 
-/* iOS devices require an override for font size, otherwise it does a nasty zoom in effect 
+/* iOS devices require an override for font size, otherwise it does a nasty zoom in effect
  * discovered via https://stackoverflow.com/questions/68973232/how-to-handle-safari-ios-zoom-on-input-fields/69125139#69125139
- * PS Apple says user-scalable, min-scale and max-scale settings are ignored: https://webkit.org/blog/7367/new-interaction-behaviors-in-ios-10/ 
-*/ 
+ * PS Apple says user-scalable, min-scale and max-scale settings are ignored: https://webkit.org/blog/7367/new-interaction-behaviors-in-ios-10/
+*/
 @media screen and (width <= 420px) {
   .fullTextInput {
     font-size: 11pt;
   }
-  /* Keep reminder fields at the same size, or iOS zooms the dialog when they focus */
-  .reminderControlDialog .reminderDialogEditLine .fullTextInput,
-  .reminderControlDialog .reminderDialogEditLine .fullTextArea,
+  /* Keep the time field at the same size, or iOS zooms the dialog when it focuses */
   .reminderControlDialog .reminderTimeInput {
     font-size: 11pt;
   }
 }
 
-/* In heading of DialogForProjectItems */
-.reviewDetailsText {
-  margin-left: 0.75rem;
-  font-weight: 400;
-}
-
-.projectControlDialog .dialogLatestProgress {
-  flex: 1 1 8rem;
-  min-width: 8rem;
-  font-size: 0.85rem;
-  line-height: 1.3;
-}
-
-/* Override items from main Dashboard.css for slightly different context this is used */
+/* Override items from main Dashboard.css for slightly different context this is used.
+   ItemRow.css cancels this on project rows. */
 .projectIcon {
-	margin-block-start: 3px !important;
+  margin-block-start: 3px !important;
 }
 
-/* Style for combobox-container */
-.combobox-container {
-	display: flex;
-	flex-direction: column;
-	padding-top: 1px;
-}
-
-/* Style for combobox-container (compact version) */
-.combobox-container-compact {
-	display: flex;
-	flex-direction: row;
-	align-items: baseline;
-	gap: 0.4rem;
-	padding-top: 1px;
-}
-
-.combobox-wrapper {
-	display: flex;
-	align-items: end;
-	gap: 10px;
-	position: relative;
-	width: fit-content;
-}
-
-.combobox-label {
-	font-weight: 700;
-	color: var(--fg-alt-color);
-}
-
-.combobox-wrapper > input[type="text"] {
-	flex: 1;
-	padding: 3px 6px 1px;
-	border-radius: 4px;
-	font-size: 0.9rem;
-	/* width: 100%; */
-}
-
-.combobox-wrapper > input[type="text"]:focus {
-	border-color: var(--hashtag-color);
-	outline: none;
-	box-shadow: 0 0 3px var(--hashtag-color);
-}
-
-.combobox-arrow {
-	position: absolute;
-	right: 0.4rem;
-	pointer-events: none;
-	font-size: larger;
-	color: var(--tint-color);
-	align-self: center;
-	top: 50%;
-	transform: translateY(-50%);
-}
-
-.combobox-dropdown {
-	position: absolute;
-	top: 100%;
-	left: 0;
-	right: 0;
-	border: 1px solid var(--divider-color);
-	border-radius: 4px;
-	background-color: color(var(--tint-color) lightness(-20%));
-  /* background-color: hsl(from var(--bg-sidebar-color) h s calc(l*1.4)); TODO: restore this in the future */
-	box-shadow: 0 2px 5px var(--divider-color);
-	z-index: 5;
-	width: 100%;
-}
-
-.combobox-option {
-	cursor: pointer;
-	color: var(--fg-main-color);
-	padding: 0.2rem 0rem 0.2rem 0.4rem;
-	min-height: 0.9rem;
-	width: 100%;
-}
-
-.combobox-option:hover {
-	background-color: var(--bg-alt-color);
-	color: var(--fg-alt-color);
-}
-
-.combobox-option .option-label {
-	white-space: nowrap;
-}
-
-.combobox-input-container {
-	position: relative;
-	width: 100%;
-}
-
-/* ------------------------------------------------------------------ */
-/* Compact Display Density must not change task / reminder / project / */
+/* --------------------------------------------------------------------- */
+/* Compact Display Density must not change task / reminder / project /   */
 /* add-task edit dialogs (they sit under .dashboard-app.density-compact) */
-/* ------------------------------------------------------------------ */
-.density-compact .itemControlDialog .fa-fw,
-.density-compact .projectControlDialog .fa-fw,
-.density-compact .add-to-any-note-dialog .fa-fw {
-	width: 1rem;
-}
+/* --------------------------------------------------------------------- */
+.density-compact :is(.itemControlDialog, .projectControlDialog, .add-to-any-note-dialog) {
+  .fa-fw {
+    width: 1rem;
+  }
 
-.density-compact .itemControlDialog .PCButton,
-.density-compact .projectControlDialog .PCButton,
-.density-compact .add-to-any-note-dialog .PCButton {
-	font-size: 0.85rem;
-	line-height: 1.2rem;
-}
+  .PCButton {
+    font-size: 0.85rem;
+    line-height: 1.2rem;
+  }
 
-.density-compact .itemControlDialog .BorderlessButton,
-.density-compact .projectControlDialog .BorderlessButton,
-.density-compact .add-to-any-note-dialog .BorderlessButton {
-	font-size: 0.95rem;
-}
+  .BorderlessButton {
+    font-size: 0.95rem;
+  }
 
-.density-compact .itemControlDialog .dropdown-select-label,
-.density-compact .itemControlDialog .dropdown-select-input-container > input[type="text"],
-.density-compact .itemControlDialog .dropdown-select-dropdiv,
-.density-compact .itemControlDialog .dropdown-select-option,
-.density-compact .itemControlDialog .dropdown-select-option .option-label,
-.density-compact .itemControlDialog .dropdown-select-chooser-dropdown,
-.density-compact .itemControlDialog .dropdown-select-chooser-option,
-.density-compact .itemControlDialog .dropdown-select-chooser-value-display,
-.density-compact .itemControlDialog .combobox-dropdown,
-.density-compact .itemControlDialog .combobox-option,
-.density-compact .projectControlDialog .dropdown-select-label,
-.density-compact .projectControlDialog .dropdown-select-input-container > input[type="text"],
-.density-compact .projectControlDialog .dropdown-select-dropdiv,
-.density-compact .projectControlDialog .dropdown-select-option,
-.density-compact .projectControlDialog .dropdown-select-option .option-label,
-.density-compact .projectControlDialog .dropdown-select-chooser-dropdown,
-.density-compact .projectControlDialog .dropdown-select-chooser-option,
-.density-compact .projectControlDialog .dropdown-select-chooser-value-display,
-.density-compact .projectControlDialog .combobox-dropdown,
-.density-compact .projectControlDialog .combobox-option,
-.density-compact .add-to-any-note-dialog .dropdown-select-label,
-.density-compact .add-to-any-note-dialog .dropdown-select-input-container > input[type="text"],
-.density-compact .add-to-any-note-dialog .dropdown-select-dropdiv,
-.density-compact .add-to-any-note-dialog .dropdown-select-option,
-.density-compact .add-to-any-note-dialog .dropdown-select-option .option-label,
-.density-compact .add-to-any-note-dialog .dropdown-select-chooser-dropdown,
-.density-compact .add-to-any-note-dialog .dropdown-select-chooser-option,
-.density-compact .add-to-any-note-dialog .dropdown-select-chooser-value-display,
-.density-compact .add-to-any-note-dialog .combobox-dropdown,
-.density-compact .add-to-any-note-dialog .combobox-option {
-	line-height: normal;
+  :is(
+    .dropdown-select-label,
+    .dropdown-select-input-container > input[type="text"],
+    .dropdown-select-dropdiv,
+    .dropdown-select-option,
+    .dropdown-select-option .option-label,
+    .dropdown-select-chooser-dropdown,
+    .dropdown-select-chooser-option,
+    .dropdown-select-chooser-value-display
+  ) {
+    line-height: normal;
+  }
 }
-
