@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show Note Titles as clickable links. Handles Teamspace indicators and folder names.
 // Used by ItemContent and DialogFor*Items components.
-// Last updated 2026-09-16 for v2.5.0.b6 by @jgclark
+// Last updated 2026-12-04 for v2.7.0 by @jgclark
 //--------------------------------------------------------------------------
 
 import React from 'react'
@@ -40,7 +40,7 @@ function ItemNoteLink({
   alwaysShowNoteTitle = false,
   suppressTeamspaceName = false,
   suppressFolderName = false,
-  normalSize = false,
+  normalSize = true,
 }: Props): React.Node {
   const { reactSettings, dashboardSettings } = useAppContext()
 
@@ -94,14 +94,14 @@ function ItemNoteLink({
       enabled={!reactSettings?.dialogData?.isOpen}
     >
       {/* Single lozenge wrapping teamspace + folder + note title (icons/colors kept on children) */}
-      <span className={normalSize ? 'itemNoteLink itemNoteLinkNormalSize' : 'itemNoteLink'}>
+      <span className={normalSize ? 'itemNoteLink' : 'itemNoteLinkSmaller'}>
         {isFromTeamspace && teamspaceName}
         {folderNamePart && <span className="folderName">{folderNamePart}</span>}
         <NoteTitleLink
           item={item}
           noteData={noteData}
           actionType="showNoteInEditorFromFilename"
-          iconClassName="pad-left-small pad-right-small"
+          iconClassName="pad-left-small margin-right"
           showTitle={showNoteTitle}
         />
       </span>

@@ -45,7 +45,7 @@ function ProjectItem({ item, thisSection }: Props): Node {
     // TODO: Review why the use of this is now commented out
     _teamspaceName = (
       <span className="pad-left teamspaceName pad-right">
-        <i className={`${TEAMSPACE_FA_ICON} pad-right`}></i>
+        <i className={`fa-fw ${TEAMSPACE_FA_ICON} pad-right`}></i>
         {teamspaceTitle}
       </span>
     )
@@ -68,7 +68,7 @@ function ProjectItem({ item, thisSection }: Props): Node {
       : ''
   const progressContent = progressHtml ? (
     <div className="projectProgress">
-      <i className="fa-regular fa-circle-info"></i>
+      <i className="fa-regular fa-fw fa-circle-info"></i>
       <span className="projectProgressHtml" dangerouslySetInnerHTML={{ __html: progressHtml }} />
     </div>
   ) : null
@@ -93,7 +93,7 @@ function ProjectItem({ item, thisSection }: Props): Node {
 
   return (
     <div className="sectionItemRow projectItemRow" id={item.ID}>
-      {/* Circle stays on the name line. The progress comment is a sibling under that line, indented to the name. */}
+      {/* Progress circle stays at the left. The note icon, comment info icon, and next-action icon share one indented line. */}
       <div className="sectionItemContent sectionItem projectItemBody">
         <div className="projectItemTitleLine">
           <div className="projectIcon">

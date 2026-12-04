@@ -1,8 +1,11 @@
 /* CSS specific to ItemRow component and its children.
-/* Last updated 2026-12-03 for v2.6.1, @jgclark */
+/* Last updated 2026-12-04 for v2.7.0, @jgclark */
 
 /* Shared layout for task / reminder / project / message rows (was TaskItem.css + TasksFiltered.css) */
 .sectionItemRow {
+	/* From the row's left edge to the project note icon: content padding, progress circle, its margin, the title gap, then the name chip's border and padding. */
+	/* FIXME: still doesn't quite line up in Project sections, for progress and next action lines */
+	--projectNoteIconOffset: 1.3rem;
 	/* The important trick to avoiding bad wrapping at end of columns */
 	break-inside: avoid;
 	display: flex;
@@ -150,12 +153,23 @@
 	align-items: center;
 }
 
-.projectItemTitleLine .itemNoteLink {
+/* .projectItemTitleLine .itemNoteLink {
 	display: inline-flex;
 	align-items: center;
+} */
+
+/* The note icon's own left padding would sit it past the info and task icons. */
+.projectItemTitleLine .noteTitle > i {
+	padding-left: 0 !important;
 }
 
-/* Same inset as the name: circle is 1rem, plus its right margin and the title-line gap. */
+/* Comment stays indented. The 2px is this body's left padding. Another 2px pulls the info icon back onto the note icon: its fixed-width box otherwise starts a couple of pixels to the right. */
 .projectItemBody > .projectProgress {
-	margin-left: calc(1rem + 2px + 3px);
+	margin-left: calc(var(--projectNoteIconOffset) - 3px);
+	padding-bottom: 2px;
+}
+
+.projectItemBody > .projectProgress > i.fa-fw,
+.projectNextActionRow .itemIcon .fa-fw {
+	text-align: left;
 }

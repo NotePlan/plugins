@@ -412,9 +412,14 @@ button,
 	cursor: pointer;
 }
 
-.margin-left{
-	/* add space before something (normally an icon) */
+.margin-left {
+	/* add gap before something (normally an icon) */
 	margin-left: 0.3rem;
+}
+
+.margin-right {
+	/* add gap after something (normally an icon) */
+	margin-right: 0.3rem;
 }
 
 .pad-left {
@@ -462,21 +467,23 @@ button,
 		width: fit-content;
 	}
 
-	/* ItemNoteLink lozenge: wraps teamspace + folder + note title; same tint fill/border as .scheduledDate */
-	.itemNoteLink {
+	/* ItemNoteLink lozenge smaller size, used at RHS of task lines: 
+	wraps teamspace + folder + note title; same tint fill/border as .scheduledDate */
+	.itemNoteLinkSmaller {
 		font-size: 84%;
 		color: rgba(from var(--fg-main-color) r g b / 0.5);
 		background-color: rgba(from var(--tint-color) r g b / 0.03);
 		border: 1px solid rgba(from var(--tint-color) r g b / 0.15);
 		border-radius: 5px;
 		padding-inline: 3px;
-		/* margin-left: 0.3rem; */ /* TEST: Turning off to suit PROJ* section lines */
 		white-space: nowrap;
 	}
 
 	/* Project title chips in PROJACT/PROJREVIEW: full body size (not compact context badge) */
-	.itemNoteLink.itemNoteLinkNormalSize {
+	.itemNoteLink {
 		font-size: inherit;
+		color: rgba(from var(--fg-main-color) r g b / 0.5);
+		white-space: nowrap;
 	}
 
 	/* Colour the note titles (inside .itemNoteLink or wiki links in content) */
@@ -566,8 +573,7 @@ button,
 	} */
 	.projectProgressHtml {
 		font-style: italic;
-		/* font-size: 0.9rem; */
-		padding-left: 0.8rem;
+		padding-left: 0.6rem;
 	}
 
 	.projectNextAction {
