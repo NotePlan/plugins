@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for Projects
 // Called by Dialog component. Supports Interactive Processing for PROJACT / PROJREVIEW.
-// Last updated 2026-08-28 for v2.5.0.b by @jgclark + @CursorAI
+// Last updated 2026-12-04 for v2.7.0 by @jgclark + @CursorAI
 //--------------------------------------------------------------------------
 
 import React, { useRef, useLayoutEffect, useState, useCallback } from 'react'
@@ -12,6 +12,7 @@ import { useAppContext } from './AppContext.jsx'
 import CalendarPicker from './CalendarPicker.jsx'
 import ItemNoteLink from './ItemNoteLink.jsx'
 import { buildReactSettingsAfterIPAdvance, buildReactSettingsForIPBackNavigate, canNavigateBackInIP } from './interactiveProcessingHelpers.js'
+import { getTopAfterDialogGrows } from './taskDialogHelpers.js'
 import SmallCircularProgressIndicator from './SmallCircularProgressIndicator.jsx'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
 import { hyphenatedDateString, relativeDateFromNumber } from '@helpers/dateTime'
@@ -62,7 +63,7 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
     : enableInteractiveProcessingTransitions !== false
 
   const isDesktop = pluginData.platform === 'macOS'
-  const monthsToShow = (pluginData.platform === 'iOS') ? 1 : 2
+  const monthsToShow = 2 // fits on phones too, with the smaller cells set in DashboardDialog.css
 
   const thisItem = detailsMessageObject?.item
   const sectionCode: TSectionCode | '' = thisItem?.sectionCode || detailsMessageObject?.sectionCodes?.[0] || ''
@@ -141,6 +142,21 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
     logDebug('DialogForProjectItems', 'handleBackNavigateClick')
     setReactSettings((prevSettings) => buildReactSettingsForIPBackNavigate(prevSettings))
   }, [reactSettings?.interactiveProcessing, setReactSettings])
+
+  /**
+   * When the embedded calendar opens the dialog grows downward. Keep its top where it is,
+   * and only lift it if the new bottom would run off the viewport.
+   * (Calling positionDialog() here re-centred the taller dialog on the original click, so the top jumped up.)
+   */
+  const repositionCalendarForPicker = useCallback(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const rect = dialog.getBoundingClientRect()
+    const headerHeight = parseInt(getComputedStyle((document.documentElement: any)).getPropertyValue('--noteplan-header-height') || '0', 10)
+    const newTop = getTopAfterDialogGrows(rect.top, rect.height, window.visualViewport?.height ?? window.innerHeight, 40 + headerHeight, 12)
+    logDebug('DialogForProjectItems', `calendar opened: top ${rect.top} -> ${newTop} (height ${rect.height})`)
+    if (newTop !== rect.top) dialog.style.top = `${newTop}px`
+  }, [])
 
   // Handle the date selected from CalendarPicker
   const handleDateSelect = useCallback(
@@ -263,6 +279,36 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
     projectButtons = projectButtons.filter((button) => !button.notOnMobile)
   }
 
+  // Skip offsets sit together, like the task dialog's day buttons. Start / Finish stay separate.
+  const reviewSkipButtons = reviewButtons.filter((button) => button.controlStr.startsWith('nr'))
+  const reviewActionButtons = reviewButtons.filter((button) => !button.controlStr.startsWith('nr'))
+
+  const ipPosition = typeof currentIPIndex === 'number' ? currentIPIndex + 1 : 0
+  const showIPStatus = Boolean(interactiveProcessing) && ipPosition > 0
+  const ipProgressPercent = showIPStatus && totalTasks ? Math.min(100, Math.round((ipPosition / totalTasks) * 1000) / 10) : 0
+
+  // Render one action button from its config (icons left/right of the label)
+  const renderActionButton = (button: DialogButtonProps, extraClassName: string = ''): React.Node => (
+    <button
+      key={button.controlStr}
+      className={`PCButton ${extraClassName}`}
+      title={button.description ?? ''}
+      onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction ?? '')}
+    >
+      {button.icons
+        ?.filter((icon) => icon.position === 'left')
+        .map((icon) => (
+          <i key={icon.className} className={icon.className}></i>
+        ))}
+      {button.label !== '' ? <span className="buttonLabel">{button.label}</span> : null}
+      {button.icons
+        ?.filter((icon) => icon.position === 'right')
+        .map((icon) => (
+          <i key={icon.className} className={icon.className}></i>
+        ))}
+    </button>
+  )
+
   return (
     <>
       {/* CSS for this part is in DashboardDialog.css */}
@@ -302,98 +348,73 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
           </TooltipOnKeyPress>
 
           <div className="dialog-top-right">
-            {interactiveProcessing && currentIPIndex !== undefined && (
+            {showIPStatus && (
               <span className="interactive-processing-status">
                 {showBackNavigate && (
                   <button className="skip-button" onClick={handleBackNavigateClick} title="Go back to previous project">
                     <i className="fa-solid fa-backward"></i>
                   </button>
                 )}
-                <span>{currentIPIndex + 1}</span>/<span>{totalTasks}</span>
+                <span className="ipCount">
+                  <b>{ipPosition}</b> of {totalTasks}
+                </span>
                 <button className="skip-button" onClick={() => handleSkipClick(true)} title="Skip this project">
                   <i className="fa-solid fa-forward"></i>
                 </button>
               </span>
             )}
-            <button className="closeButton" onClick={() => closeDialog(true)}>
+            <button className="closeButton" onClick={() => closeDialog(true)} title="Close">
               <i className="fa-solid fa-circle-xmark"></i>
             </button>
           </div>
         </div>
+        {showIPStatus ? (
+          <div className="ipProgress" role="progressbar" aria-valuemin={0} aria-valuemax={totalTasks} aria-valuenow={ipPosition}>
+            <span style={{ width: `${ipProgressPercent}%` }}></span>
+          </div>
+        ) : null}
 
         {/* Body area ---------------- */}
-        <div className="dialogBody">
-          <div className="buttonGrid projectButtonGrid" id="projectDialogButtons">
-            {/* line1 ---------------- */}
-            <div className="preText">Review:</div>
-            <div>
-              {reviewButtons.map((button, index) => (
-                <button key={index}
-                  className="PCButton"
-                  title={button.description}
-                  onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction ?? '')}>
-                  {button.icons?.filter((icon) => icon.position === 'left').map((icon) => (
-                    <i key={icon.className} className={`${icon.className} pad-right`}></i>
-                  ))}
-                  {button.label}
-                  {button.icons?.filter((icon) => icon.position === 'right').map((icon) => (
-                    <i key={icon.className} className={`${icon.className} pad-left`}></i>
-                  ))}
-                </button>
-              ))}
+        <div className="dialogBody taskDialogBody">
+          <div className="taskDialogSection">
+            <div className="taskDialogLabel">Review</div>
+            <div className="taskDialogControls">
+              {reviewActionButtons.map((button) => renderActionButton(button))}
+              {reviewSkipButtons.length > 0 ? (
+                <div className="buttonSegment" role="group" aria-label="Skip review">
+                  {reviewSkipButtons.map((button) => renderActionButton(button))}
+                </div>
+              ) : null}
               <CalendarPicker
                 onSelectDate={handleDateSelect}
-                positionFunction={() => positionDialog(dialogRef)}
+                positionFunction={repositionCalendarForPicker}
                 numberOfMonths={monthsToShow}
                 resetDateToDefault={resetCalendar}
                 startingSelectedDate={new Date()}
                 shouldStartOpen={shouldStartCalendarOpen}
-                buttonText="Pick date" />
+                iconClassName="fa-regular fa-calendar-plus"
+                buttonText="Pick date"
+              />
             </div>
+          </div>
 
-            {/* line2: Project Actions ---------------- */}
-            <div className="preText">Project:</div>
-            <div>
-              {projectButtons.map((button, index) => (
-                <button key={index}
-                  className="PCButton"
-                  title={button.description}
-                  onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction ?? '')}>
-                  {button.icons?.filter((icon) => icon.position === 'left').map((icon) => (
-                    <i key={icon.className} className={`${icon.className} pad-right`}></i>
-                  ))}
-                  {button.label}
-                  {button.icons?.filter((icon) => icon.position === 'right').map((icon) => (
-                    <i key={icon.className} className={`${icon.className} pad-left`}></i>
-                  ))}
-                </button>
-              ))}
+          <div className="taskDialogSection">
+            <div className="taskDialogLabel">Project</div>
+            <div className="taskDialogControls">
+              {projectButtons.map((button) => renderActionButton(button, button.controlStr === 'complete' ? 'primaryAction' : ''))}
             </div>
+          </div>
 
-            {/* line3: Progress ---------------- */}
-            <div className="preText">Progress:</div>
-            <div className="dialogProgressRow">
-              {progressButtons.map((button, index) => (
-                <button key={index}
-                  className="PCButton"
-                  title={button.description}
-                  onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction ?? '')}>
-                  {button.icons?.filter((icon) => icon.position === 'left').map((icon) => (
-                    <i key={icon.className} className={`${icon.className} pad-right`}></i>
-                  ))}
-                  {button.label}
-                  {button.icons?.filter((icon) => icon.position === 'right').map((icon) => (
-                    <i key={icon.className} className={`${icon.className} pad-left`}></i>
-                  ))}
-                </button>
-              ))}
-              {lastProgressText && (
-                // div required for visual cohesion
-                <div>
+          <div className="taskDialogSection">
+            <div className="taskDialogLabel">Progress</div>
+            <div className="taskDialogControls">
+              {progressButtons.map((button) => renderActionButton(button))}
+              {lastProgressText ? (
+                <div className="dialogLatestProgress">
                   <span className="dialogLatestProgressLabel">Latest: </span>
                   <span className="dialogLatestProgressText">{lastProgressText}</span>
                 </div>
-              )}
+              ) : null}
             </div>
           </div>
         </div>

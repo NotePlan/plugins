@@ -1,6 +1,6 @@
 /**
   CSS for the items Actions Dialog 
-  Last updated 2026-12-03 for v2.7.0 by @dwertheimer & @Claude, tweaked by @jgclark
+  Last updated 2026-12-04 for v2.7.0 by @dwertheimer & @Claude, tweaked by @jgclark
   */
 
 dialog {
@@ -276,7 +276,7 @@ dialog:modal {
  * Fixed width for a given viewport (wider than the old content-sized dialog).
  */
 .reminderControlDialog {
-  width: min(38rem, calc(100vw - 1.5rem));
+  width: min(38rem, calc(100vw - 1rem));
   box-sizing: border-box;
 
   /* A couple of overrides are necessary to look good */
@@ -384,7 +384,8 @@ dialog:modal {
 /* column, labels above, bigger targets. Touch + keyboard up: only the */
 /* editor and the quick strip.                                         */
 /* ------------------------------------------------------------------ */
-.taskControlDialog {
+.taskControlDialog,
+.projectControlDialog {
   --td-h: 1.75rem;          /* control height */
   --td-gap: 0.4rem;         /* gap between controls */
   --td-section-gap: 0.65rem;/* gap between sections */
@@ -392,56 +393,115 @@ dialog:modal {
   --td-radius: 6px;
   --td-line: rgb(from var(--fg-main-color) r g b / 0.45); /* strong enough that outlined buttons read the same size as the filled one */
   --td-font: 0.85rem;
-  width: min(38rem, calc(100vw - 1.5rem));
+  width: min(38rem, calc(100vw - 1rem));
   box-sizing: border-box;
 }
 .taskControlDialog *,
 .taskControlDialog *::before,
-.taskControlDialog *::after {
+.taskControlDialog *::after,
+.projectControlDialog *,
+.projectControlDialog *::before,
+.projectControlDialog *::after {
   box-sizing: border-box;
 }
 
 /* Title bar: From: + note chip on the left, IP status + close on the right */
-.taskControlDialog .dialogTitle {
+.taskControlDialog .dialogTitle,
+.projectControlDialog .dialogTitle {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.45rem var(--td-pad);
 }
-.taskControlDialog .dialogTitle .dialogItemNote {
+.taskControlDialog .dialogTitle .dialogItemNote,
+.projectControlDialog .dialogTitle .dialogItemNote {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.taskControlDialog .dialog-top-right {
+.taskControlDialog .dialog-top-right,
+.projectControlDialog .dialog-top-right {
   margin-inline-start: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   flex: none;
 }
-.taskControlDialog .interactive-processing-status {
+.taskControlDialog .interactive-processing-status,
+.projectControlDialog .interactive-processing-status {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
   margin: 0;
 }
 .taskControlDialog .skip-button,
-.taskControlDialog .closeButton {
+.taskControlDialog .closeButton,
+.projectControlDialog .skip-button,
+.projectControlDialog .closeButton {
   margin: 0;
   padding: 0.15rem;
   line-height: 1;
 }
-.taskControlDialog .ipCount {
+.taskControlDialog .ipCount,
+.projectControlDialog .ipCount {
   font-size: 0.85rem;
   color: var(--fg-placeholder-color);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.taskControlDialog .ipCount b {
+.taskControlDialog .ipCount b,
+.projectControlDialog .ipCount b {
   color: var(--fg-sidebar-color);
   font-weight: 600;
+}
+/* The note title and review interval share one flex item (the tooltip wrapper).
+   Its inline style is display:inline, which would baseline-align the name under the circle. */
+.projectControlDialog .dialogTitle > span {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.projectControlDialog .dialogTitle .reviewDetailsText {
+  margin-left: 0;
+}
+.projectControlDialog .dialogTitle .itemNoteLink,
+.projectControlDialog .dialogTitle .noteTitle {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+/* .projectIcon is align-self:start for dashboard rows; in this bar it shares the row's centre line */
+.projectControlDialog .projectIcon {
+  align-self: center;
+  margin-block-start: 0 !important;
+  margin-right: 0;
+  flex: none;
+  display: flex;
+  align-items: center;
+  line-height: 0;
+}
+.projectControlDialog .svg-pi {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Compact density scales this SVG from the top, which lifts the circle off the name */
+.density-compact .projectControlDialog .svg-pi-wrapper {
+  transform: none;
+}
+.projectControlDialog .dialog-top-right {
+  align-self: center;
+}
+.projectControlDialog .skip-button,
+.projectControlDialog .closeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Thin progress bar under the title in Interactive Processing */
@@ -456,11 +516,21 @@ dialog:modal {
   transition: width 0.25s ease;
 }
 
-.taskControlDialog .taskDialogBody {
-  display: flex;
-  flex-direction: column;
-  gap: var(--td-section-gap);
+.taskControlDialog .taskDialogBody,
+.projectControlDialog .taskDialogBody {
+  display: grid;
+  /* One shared label column, only as wide as the longest label. Sections subgrid into it. */
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.75rem;
+  row-gap: var(--td-section-gap);
   padding: var(--td-pad);
+  /* Label column starts 1rem in from the dialog's left edge */
+  padding-inline-start: 1rem;
+}
+.taskControlDialog .taskDialogBody > .taskEditor,
+.taskControlDialog .taskDialogBody > .childDetails,
+.taskControlDialog .taskDialogBody > .taskQuickStrip {
+  grid-column: 1 / -1;
 }
 
 /* Editor: one bordered box holding the wrapping text and a footer with status + Update */
@@ -570,11 +640,11 @@ dialog:modal {
   color: var(--fg-placeholder-color);
 }
 
-/* Sections: label column + controls */
+/* Each section uses the body's shared columns, so every label right-aligns in the same column. */
 .taskDialogSection {
   display: grid;
-  grid-template-columns: 5.25rem minmax(0, 1fr);
-  column-gap: 0.75rem;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: start;
 }
 .taskDialogLabel {
@@ -582,6 +652,7 @@ dialog:modal {
   font-weight: 600;
   /* letter-spacing: 0.02em; */
   color: var(--fg-placeholder-color);
+  justify-self: stretch;
   text-align: end;
   line-height: var(--td-h); /* centre on the first row of controls */
 }
@@ -603,6 +674,7 @@ dialog:modal {
 /* Every control in the sections and quick strip: same height, padding, radius, font.
    (Child selectors, so the calendar's own buttons are not caught.) */
 .taskControlDialog .taskDialogControls > button,
+.projectControlDialog .taskDialogControls > button,
 .taskControlDialog .taskOutcomeButtons > button,
 .taskControlDialog .taskEditButtons > button,
 .taskControlDialog .dialogMenuControl > button,
@@ -624,8 +696,10 @@ dialog:modal {
   white-space: nowrap;
 }
 .taskControlDialog .taskDialogControls i,
+.projectControlDialog .taskDialogControls i,
 .taskControlDialog .taskQuickStrip i,
-.taskControlDialog .buttonSegment i {
+.taskControlDialog .buttonSegment i,
+.projectControlDialog .buttonSegment i {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -636,7 +710,8 @@ dialog:modal {
 }
 /* Trim each label's line box to cap height + baseline, so the visible letters (not the font's
    ascender/descender space) are what gets centred against the icon, whatever the theme font */
-.taskControlDialog button .buttonLabel {
+.taskControlDialog button .buttonLabel,
+.projectControlDialog button .buttonLabel {
   line-height: 1;
   text-box: trim-both cap alphabetic;
 }
@@ -653,7 +728,8 @@ dialog:modal {
 }
 
 /* Segmented group: one border, dividers between, children fill its height */
-.taskControlDialog .buttonSegment {
+.taskControlDialog .buttonSegment,
+.projectControlDialog .buttonSegment {
   display: inline-flex;
   height: var(--td-h);
   border: 1px solid var(--td-line);
@@ -661,7 +737,8 @@ dialog:modal {
   overflow: hidden;
   background-color: var(--bg-main-color);
 }
-.taskControlDialog .buttonSegment > button {
+.taskControlDialog .buttonSegment > button,
+.projectControlDialog .buttonSegment > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -677,12 +754,14 @@ dialog:modal {
   font-weight: 500;
   line-height: 1;
 }
-.taskControlDialog .buttonSegment > button + button {
+.taskControlDialog .buttonSegment > button + button,
+.projectControlDialog .buttonSegment > button + button {
   border-inline-start: 1px solid var(--td-line);
 }
 
 /* Complete is the primary action */
 .taskControlDialog .taskOutcomeButtons > button.primaryAction,
+.projectControlDialog .taskDialogControls > button.primaryAction,
 .taskControlDialog .taskQuickStrip > button.quickComplete {
   background: var(--tint-color);
   border-color: var(--tint-color);
@@ -690,6 +769,7 @@ dialog:modal {
   font-weight: 600;
 }
 .taskControlDialog button.primaryAction i,
+.projectControlDialog button.primaryAction i,
 .taskControlDialog button.quickComplete i {
   color: var(--bg-main-color);
 }
@@ -700,25 +780,30 @@ dialog:modal {
   bottom: calc(100% + 2px);
 }
 
-/* Calendar picker inside the task dialog: full-width row below the buttons, borderless day cells */
-.taskControlDialog .dayPicker-container {
+/* Calendar picker inside the task and project dialogs: full-width row below the buttons, borderless day cells */
+.taskControlDialog .dayPicker-container,
+.projectControlDialog .dayPicker-container {
   flex-basis: 100%;
   display: flex;
   justify-content: center;
   overflow: visible;
   padding-top: 0.25rem;
 }
-.taskControlDialog .calendarPickerCustom {
+.taskControlDialog .calendarPickerCustom,
+.projectControlDialog .calendarPickerCustom {
   --rdp-cell-size: 1.75rem;
   margin: 0;
 }
-.taskControlDialog .rdp-months {
+.taskControlDialog .rdp-months,
+.projectControlDialog .rdp-months {
   gap: 1.25rem;
 }
-.taskControlDialog .rdp-month {
+.taskControlDialog .rdp-month,
+.projectControlDialog .rdp-month {
   margin: 0 !important;
 }
-.taskControlDialog .rdp-caption {
+.taskControlDialog .rdp-caption,
+.projectControlDialog .rdp-caption {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -726,30 +811,37 @@ dialog:modal {
   padding: 0 0 0.25rem;
 }
 /* Arrows sit on the caption line: '<' before the first month's name, '>' after the last one's */
-.taskControlDialog .rdp-caption_start .rdp-nav {
+.taskControlDialog .rdp-caption_start .rdp-nav,
+.projectControlDialog .rdp-caption_start .rdp-nav {
   order: -1;
 }
-.taskControlDialog .rdp-nav {
+.taskControlDialog .rdp-nav,
+.projectControlDialog .rdp-nav {
   display: inline-flex;
   gap: 0.25rem;
 }
-.taskControlDialog .rdp-nav_button {
+.taskControlDialog .rdp-nav_button,
+.projectControlDialog .rdp-nav_button {
   width: 1.6rem;
   height: 1.6rem;
 }
-.taskControlDialog .rdp-caption_label {
+.taskControlDialog .rdp-caption_label,
+.projectControlDialog .rdp-caption_label {
   font-size: 0.9rem;
   padding: 0 0.25rem;
 }
-.taskControlDialog .rdp-head_cell {
+.taskControlDialog .rdp-head_cell,
+.projectControlDialog .rdp-head_cell {
   font-size: 0.65rem;
   color: var(--fg-placeholder-color);
 }
-.taskControlDialog .rdp-nav {
+.taskControlDialog .rdp-nav,
+.projectControlDialog .rdp-nav {
   position: static !important;
   scale: 1;
 }
-.taskControlDialog .dayPicker-container button {
+.taskControlDialog .dayPicker-container button,
+.projectControlDialog .dayPicker-container button {
   margin: 0;
   padding: 0;
   border: none;
@@ -758,7 +850,8 @@ dialog:modal {
   font-size: 0.8rem;
   font-weight: 400;
 }
-.taskControlDialog .dayPicker-container button:not(.rdp-day_today):not(.rdp-day_selected) {
+.taskControlDialog .dayPicker-container button:not(.rdp-day_today):not(.rdp-day_selected),
+.projectControlDialog .dayPicker-container button:not(.rdp-day_today):not(.rdp-day_selected) {
   background: transparent;
 }
 
@@ -786,7 +879,8 @@ dialog:modal {
 
 /* ---------- Narrow screens (phones) ---------- */
 @media screen and (width <= 500px) {
-  .taskControlDialog {
+  .taskControlDialog,
+  .projectControlDialog {
     --td-h: 2.5rem;
     --td-gap: 0.45rem;
     --td-section-gap: 0.85rem;
@@ -802,7 +896,8 @@ dialog:modal {
     margin: 0;
     border-radius: 12px;
   }
-  .taskControlDialog .dialogTitle {
+  .taskControlDialog .dialogTitle,
+  .projectControlDialog .dialogTitle {
     border-radius: 12px 12px 0 0;
   }
   /* The note chip says enough on its own */
@@ -810,8 +905,11 @@ dialog:modal {
     display: none;
   }
 
-  .taskDialogSection {
+  .taskControlDialog .taskDialogBody,
+  .projectControlDialog .taskDialogBody {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .taskDialogSection {
     row-gap: 0.35rem;
   }
   .taskDialogLabel {
@@ -841,8 +939,23 @@ dialog:modal {
     flex: none;
   }
   /* Two months side by side: cells sized to fit the screen width */
-  .taskControlDialog .calendarPickerCustom {
+  .taskControlDialog .calendarPickerCustom,
+  .projectControlDialog .calendarPickerCustom {
     --rdp-cell-size: calc((100vw - 12px - 2 * var(--td-pad) - 1.25rem) / 14);
+  }
+  /* Skip offsets: one full-width segment, labels shrink instead of overflowing the phone */
+  .projectControlDialog .taskDialogControls > .buttonSegment {
+    flex: 1 1 100%;
+  }
+  .projectControlDialog .buttonSegment > button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 0.3rem;
+  }
+  .projectControlDialog .buttonSegment .buttonLabel {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-box: normal;
   }
 
   .taskActionControls {
@@ -910,6 +1023,13 @@ dialog:modal {
 .reviewDetailsText {
   margin-left: 0.75rem;
   font-weight: 400;
+}
+
+.projectControlDialog .dialogLatestProgress {
+  flex: 1 1 8rem;
+  min-width: 8rem;
+  font-size: 0.85rem;
+  line-height: 1.3;
 }
 
 /* Override items from main Dashboard.css for slightly different context this is used */

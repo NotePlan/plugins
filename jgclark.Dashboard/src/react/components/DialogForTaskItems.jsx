@@ -1109,7 +1109,6 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                   }))}
                 />
               ) : null}
-              {/* TODO: copy next to DialogForProjectItems as well */}
               <CalendarPicker
                 onSelectDate={handleDateSelect}
                 positionFunction={repositionCalendarForPicker}
