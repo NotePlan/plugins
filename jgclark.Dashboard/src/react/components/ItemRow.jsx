@@ -9,6 +9,7 @@
 import React, { type Node } from 'react'
 import type { TSectionItem, TSection } from '../../types.js'
 import { ITEM_CONGRATS_FA_ICON_CLASS, WINS_SECTION_HEADER_FA_ICON_CLASS } from '../../constants.js'
+import type { TChildDisplay } from './childDisplay.js'
 import ProjectItem from './ProjectItem.jsx'
 import ReminderItem from './ReminderItem.jsx'
 import TaskItem from './TaskItem.jsx'
@@ -21,6 +22,7 @@ type Props = {
   item: TSectionItem,
   thisSection: TSection,
   onToggleShowAll?: () => void,
+  childDisplay?: TChildDisplay,
 }
 
 /**
@@ -28,7 +30,7 @@ type Props = {
  * Loads the proper Component depending on itemType
  * Note: the contentClassName are CSS classes that are used to style the item row, and are defined in ItemRow.css
  */
-function ItemRow({ item, thisSection, onToggleShowAll }: Props): Node {
+function ItemRow({ item, thisSection, onToggleShowAll, childDisplay }: Props): Node {
   const { itemType } = item
 
   let itemCongratsMessage = 'Nothing on this list'
@@ -76,7 +78,7 @@ function ItemRow({ item, thisSection, onToggleShowAll }: Props): Node {
       ) : itemType === 'info' ? (
                     <MessageOnlyItem message={item?.message ?? ''} contentClassName="infoItemRow" />
       ) : (
-        <TaskItem item={item} thisSection={thisSection} />
+        <TaskItem item={item} thisSection={thisSection} childDisplay={childDisplay} />
       )}
     </>
   )

@@ -579,8 +579,7 @@ button,
 	}
 
 	/* The marker for parent items, designed to mimic what EM introduced in 3.15.1 */
-	/* As of v2.3.0.b16, this is not used, but is retained for future reference. */
-	.parentMarkerIcon {
+	.parentMarkerEllipsis {
 		font-size: 70%;
 		color: rgba(from var(--fg-main-color) r g b / 0.7);
 		background-color: var(--divider-color);
@@ -588,8 +587,18 @@ button,
 		border-radius: 30%;
 		padding: 0px 4px;
 		vertical-align: middle;
-		/* TEST: to improve the look of this icon. Not sure why it now loooks strange without it */
-		/* transform: scale(1.25,0.9); */
+	}
+
+	/* Sub-task whose parent row is not in this section. */
+	/* Same as .parentMarkerEllipsis, but with different margin */
+	.orphanChildMarkerEllipsis {
+		font-size: 70%;
+		color: rgba(from var(--fg-main-color) r g b / 0.7);
+		background-color: var(--divider-color);
+		margin-right: 0.3rem;
+		border-radius: 30%;
+		padding: 0px 4px;
+		vertical-align: middle;
 	}
 
 	/* Progress row: button then latest summary to the right */

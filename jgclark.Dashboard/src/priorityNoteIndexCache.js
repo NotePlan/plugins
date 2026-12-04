@@ -1,13 +1,13 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Priority note-index cache for Dashboard PRIORITY section
-// Last updated 2026-11-04 for v2.6.0.b7 by @CursorAI
+// Last updated 2026-12-03 for v2.6.2 by @CursorAI
 //-----------------------------------------------------------------------------
 // Cache structure (JSON file):
 // {
 //   generatedAt: ISO UTC string,
 //   lastUpdated: ISO UTC string,
-//   version: 1,
+//   version: 2,
 //   regularNotes: ['note1.md', ...],
 //   calendarNotes: ['20240101.md', ...],
 // }
@@ -35,7 +35,8 @@ const lastTimeThisWasRunPref = 'jgclark.Dashboard.priorityNoteIndexCache.lastTim
 const regeneratePriorityNoteIndexCachePref = 'jgclark.Dashboard.priorityNoteIndexCache.regenerate'
 const PRIORITY_CACHE_UPDATE_INTERVAL_HOURS = 1
 const PRIORITY_CACHE_GENERATE_INTERVAL_DAYS = 5
-const PRIORITY_CACHE_VERSION = 1
+// v2: a leading due date (`!YYYY-MM-DD` / `!>YYYY-MM-DD`) is not a priority. v1 indexes are rebuilt.
+const PRIORITY_CACHE_VERSION = 2
 
 export type TPriorityNoteIndexCache = {
   generatedAt: string,
@@ -307,6 +308,10 @@ export function loadPriorityNoteIndexCache(): ?TPriorityNoteIndexCache {
     const cache = JSON.parse(data)
     if (!cache || !Array.isArray(cache.regularNotes) || !Array.isArray(cache.calendarNotes)) {
       logWarn('loadPriorityNoteIndexCache', `Invalid cache shape in ${priorityNoteIndexCacheFile}`)
+      return null
+    }
+    if (cache.version !== PRIORITY_CACHE_VERSION) {
+      logInfo('loadPriorityNoteIndexCache', `Cache version ${String(cache.version)} != ${String(PRIORITY_CACHE_VERSION)}; ignoring so it is regenerated`)
       return null
     }
     return cache

@@ -28,13 +28,12 @@ import './Section.css'
 type SectionProps = {
   section: TSection,
   onButtonClick: (button: TActionButton) => void,
-  isViewVisible?: boolean,
 }
 
 //--------------------------------------------------------------------------
 // Section Component Definition
 //--------------------------------------------------------------------------
-const Section = ({ section, onButtonClick, isViewVisible = true }: SectionProps): React.Node => {
+const Section = ({ section, onButtonClick }: SectionProps): React.Node => {
   //----------------------------------------------------------------------
   // Context
   //----------------------------------------------------------------------
@@ -290,44 +289,6 @@ const Section = ({ section, onButtonClick, isViewVisible = true }: SectionProps)
 
     setItems(sectionItems)
   }, [section, dashboardSettings])
-
-  const refreshTimeBlockSection = useCallback(() => {
-    // Do not start a TB refresh while a generation or perspective switch is already in flight.
-    // A second onMessageFromHTMLView during an await hangs both commands (perspective switch included).
-    if (
-      pluginData.firstRun ||
-      pluginData.perspectiveChanging ||
-      pluginData.refreshing === true ||
-      (Array.isArray(pluginData.refreshing) && pluginData.refreshing.length > 0)
-    ) {
-      logDebug('Section', 'TBTimer skipped; Dashboard is already generating or refreshing')
-      return
-    }
-    const detailsMessageObject = { actionType: 'refreshSomeSections', sectionCodes: ['TB'] }
-    sendActionToPlugin(detailsMessageObject.actionType, detailsMessageObject, 'TBTimer fired refreshSomeSections', true)
-  }, [section.sectionCode, sendActionToPlugin, pluginData.firstRun, pluginData.perspectiveChanging, pluginData.refreshing])
-
-  /**
-   * Set a timer to refresh the TB section every ~1 minute while the Dashboard window is visible.
-   * Cleared when the window is hidden (isViewVisible false) or the section unmounts.
-   */
-  useEffect(() => {
-    const refreshInterval = 54000 // A little less than 1 minute -- don't want it to collide with the IdleTimer if possible
-    let timerId
-    const isTBEnabledInSettings = isTBSectionVisibleInSettings(dashboardSettings)
-
-    if (section.sectionCode === 'TB' && isTBEnabledInSettings && isViewVisible) {
-      timerId = setInterval(() => {
-        refreshTimeBlockSection()
-      }, refreshInterval)
-    }
-
-    return () => {
-      if (timerId) {
-        clearInterval(timerId)
-      }
-    }
-  }, [dashboardSettings, section.sectionCode, refreshTimeBlockSection, isViewVisible])
 
   //----------------------------------------------------------------------
   // Hooks

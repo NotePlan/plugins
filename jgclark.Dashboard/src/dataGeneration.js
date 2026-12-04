@@ -29,7 +29,7 @@ import { getProjectReviewSectionData, getProjectActiveSectionData } from './data
 import { getRemindersGeneratedData, type TRemindersGeneratedData } from './dataGenerationReminders'
 import { buildDashboardSearchOptions, getSavedSearchResults, getSearchResults } from './dataGenerationSearch'
 import { getTaggedSectionData } from './dataGenerationTags'
-import { getLastWeekSectionData, getThisWeekSectionData, searchBangGtParagraphs } from './dataGenerationWeeks'
+import { getLastWeekSectionData, getThisWeekSectionData, searchBangGtParagraphs, searchCalendarDueParagraphs } from './dataGenerationWeeks'
 import type { TReminderPlacement } from './reminderPlacement'
 import { getTagSectionDetails, selectTagSectionsToGenerate } from './react/components/Section/sectionHelpers'
 import type { TReminderDisplayById } from '@helpers/NPReminders'
@@ -201,15 +201,20 @@ export async function getSomeSectionsData(
     const wantWeek = sectionCodesToGet.includes('W') && Boolean(config.showWeekSection)
 
     // One `!>` search for Today's day window, This Week's week span, and week dues that are already past.
+    // One calendar `!` search for the same sections. A plain `!` in a regular note is not searched.
     // A leading `-` is "exclude" in NotePlan search, so this must not be a `-W` query.
     const wantBangGt = sectionCodesToGet.includes('DT') || wantWeek || wantOVERDUE
     let bangGtHits: ?Array<TParagraph> = null
     let bangGtTiming = ''
+    let calendarDueHits: ?Array<TParagraph> = null
     if (!useDemoData && wantBangGt) {
       const bangGtStart = new Date()
       bangGtHits = await searchBangGtParagraphs()
       bangGtTiming = timer(bangGtStart)
       logInfo('getSomeSectionsData', `!> search took ${bangGtTiming} (${String(bangGtHits.length)} line(s))`)
+      const calendarDueStart = new Date()
+      calendarDueHits = await searchCalendarDueParagraphs()
+      logInfo('getSomeSectionsData', `calendar ! search took ${timer(calendarDueStart)} (${String(calendarDueHits.length)} due line(s))`)
     }
 
     // Shared yesterday task fetch when either DY or OVERDUE needs those paras (skip demo: generators use demoData)
@@ -239,7 +244,7 @@ export async function getSomeSectionsData(
     // Today's start-to-!>due window uses the shared `!>` search. Overdue still loads listOverdueTasks() itself.
     let overdueApiParasFromToday: ?$ReadOnlyArray<TParagraph> = null
     if (sectionCodesToGet.includes('DT')) {
-      const todayResult = await getTodaySectionData(config, useDemoData, useEditorWherePossible, placement.forDT, bangGtHits, bangGtTiming)
+      const todayResult = await getTodaySectionData(config, useDemoData, useEditorWherePossible, placement.forDT, bangGtHits, bangGtTiming, calendarDueHits)
       sections.push(...todayResult.sections)
       overdueApiParasFromToday = todayResult.overdueApiParas
     }
@@ -258,7 +263,7 @@ export async function getSomeSectionsData(
       sections.push(...getTomorrowSectionData(config, useDemoData, useEditorWherePossible, placement.forDO))
     }
     if (sectionCodesToGet.includes('LW') && config.showLastWeekSection) sections.push(...getLastWeekSectionData(config, useDemoData, useEditorWherePossible))
-    if (wantWeek) sections.push(...(await getThisWeekSectionData(config, useDemoData, useEditorWherePossible, bangGtHits, bangGtTiming)))
+    if (wantWeek) sections.push(...(await getThisWeekSectionData(config, useDemoData, useEditorWherePossible, bangGtHits, bangGtTiming, calendarDueHits)))
     if (sectionCodesToGet.includes('M') && config.showMonthSection) sections.push(...getThisMonthSectionData(config, useDemoData, useEditorWherePossible))
     if (sectionCodesToGet.includes('Q') && config.showQuarterSection) sections.push(...getThisQuarterSectionData(config, useDemoData, useEditorWherePossible))
     if (sectionCodesToGet.includes('Y') && config.showYearSection) sections.push(...getThisYearSectionData(config, useDemoData, useEditorWherePossible))
@@ -305,7 +310,7 @@ export async function getSomeSectionsData(
     }
 
     if (wantOVERDUE) {
-      const overdueSection = await getOverdueSectionData(config, useDemoData, placement.forOVERDUE, yesterdaySpillTaskParas, yesterdayParasForOverdueDedupe, overdueApiParasFromToday, bangGtHits)
+      const overdueSection = await getOverdueSectionData(config, useDemoData, placement.forOVERDUE, yesterdaySpillTaskParas, yesterdayParasForOverdueDedupe, overdueApiParasFromToday, bangGtHits, calendarDueHits)
       if (overdueSection) sections.push(overdueSection)
     }
 

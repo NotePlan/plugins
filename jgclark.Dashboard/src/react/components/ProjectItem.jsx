@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show a Project's item
 // Called by ItemRow component
-// Last updated 2026-08-07 for v2.4.0.b61 by @jgclark/@Cursor
+// Last updated 2026-12-03 for v2.6.1 by @jgclark/@Cursor
 //--------------------------------------------------------------------------
 
 import React, { type Node } from 'react'
@@ -67,13 +67,10 @@ function ProjectItem({ item, thisSection }: Props): Node {
       )
       : ''
   const progressContent = progressHtml ? (
-    <>
-      <br></br>
-      <div className="projectProgress">
-        <i className="fa-regular fa-circle-info"></i>
-        <span className="projectProgressHtml" dangerouslySetInnerHTML={{ __html: progressHtml }} />
-      </div>
-    </>
+    <div className="projectProgress">
+      <i className="fa-regular fa-circle-info"></i>
+      <span className="projectProgressHtml" dangerouslySetInnerHTML={{ __html: progressHtml }} />
+    </div>
   ) : null
 
   const handleClickToOpenDialog = (event: MouseEvent): void => {
@@ -95,37 +92,40 @@ function ProjectItem({ item, thisSection }: Props): Node {
   //----- RENDER ------------------------------------------
 
   return (
-    <div className="sectionItemRow" id={item.ID}>
-      <div className="projectIcon">
-        <SmallCircularProgressIndicator item={item} />
-      </div>
+    <div className="sectionItemRow projectItemRow" id={item.ID}>
+      {/* Circle stays on the name line. The progress comment is a sibling under that line, indented to the name. */}
+      <div className="sectionItemContent sectionItem projectItemBody">
+        <div className="projectItemTitleLine">
+          <div className="projectIcon">
+            <SmallCircularProgressIndicator item={item} />
+          </div>
 
-      <div className="sectionItemContent sectionItem">
-        {/* If it's a teamspace note prepend that icon + title */}
-        {/* {isFromTeamspace && teamspaceName}
-        {folderNamePart && <span className="folderName">{folderNamePart}</span>}
-        {item.project && (
-          <NoteTitleLink
+          {/* If it's a teamspace note prepend that icon + title */}
+          {/* {isFromTeamspace && teamspaceName}
+          {folderNamePart && <span className="folderName">{folderNamePart}</span>}
+          {item.project && (
+            <NoteTitleLink
+              item={item}
+              noteData={item.project}
+              actionType="showNoteInEditorFromFilename"
+              defaultIcon="fa-regular fa-file-lines"
+              onClickLabel="Project Title clicked in Dialog"
+            />
+          )} */}
+
+          <ItemNoteLink
             item={item}
-            noteData={item.project}
-            actionType="showNoteInEditorFromFilename"
-            defaultIcon="fa-regular fa-file-lines"
-            onClickLabel="Project Title clicked in Dialog"
+            thisSection={thisSection}
+            alwaysShowNoteTitle={true}
+            suppressTeamspaceName={suppressTeamspaceName}
+            normalSize={true}
           />
-        )} */}
 
-        <ItemNoteLink
-          item={item}
-          thisSection={thisSection}
-          alwaysShowNoteTitle={true}
-          suppressTeamspaceName={suppressTeamspaceName}
-          normalSize={true}
-        />
-
-        <a className="dialogTriggerIcon">
-          {/* <i className="pad-left fa-light fa-edit" onClick={handleClickToOpenDialog}></i> */}
-          <i className="pad pad-right fa-light fa-edit" onClick={handleClickToOpenDialog}></i>
-        </a>
+          <a className="dialogTriggerIcon">
+            {/* <i className="pad-left fa-light fa-edit" onClick={handleClickToOpenDialog}></i> */}
+            <i className="pad pad-right fa-light fa-edit" onClick={handleClickToOpenDialog}></i>
+          </a>
+        </div>
 
         {progressContent}
       </div>

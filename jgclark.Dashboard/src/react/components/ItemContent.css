@@ -133,7 +133,8 @@ html {
 	white-space: nowrap;
 }
 
-.density-compact .taskItemMainText > .parentMarkerIcon,
+.density-compact .taskItemMainText > .parentMarkerEllipsis,
+.density-compact .taskItemMainText > .orphanChildMarkerEllipsis,
 .density-compact .taskItemMainText > .dialogTriggerIcon,
 .density-compact .taskItemMainText > .dueDateSoonChip,
 .density-compact .taskItemMainText > .dueDateOverdueChip {
