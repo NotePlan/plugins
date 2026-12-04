@@ -5,7 +5,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 ## [2.7.0] 2026-12-04
 ### Changes
-- Change: Redesigned Edit / Interactive Processing dialog for Tasks, Reminders and Projects. It should be more responsive on smaller devices, and provides clearer button labels. Changes include:
+- Change: Redesigned Edit / Interactive Processing dialog for Tasks, Reminders and Projects items. It should be more responsive on smaller devices, and provides clearer button labels. (Thanks for the code, @dwertheimer.) Changes include:
   - The item text shows more formatting, as on Dashboard rows (links, tags and priorities styled). Click the text to edit the raw text, with the cursor where you clicked (or use the pencil in its footer); the eye button, Revert or Update go back to the formatted view.
   - Some move/reschedule-to dates are now in a "Later" sub-menu.
   - On iPhone/iPad the dialog no longer opens with the keyboard showing.
@@ -16,7 +16,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
   - On iPhone/iPad, swipe the Interactive Processing dialog left to skip to the next item.
   - Interactive Processing now animates between items, not just into the first item.
   - Opening the date picker keeps the top of the dialog where it is and only extends it downward.
-  - 'New Task' opens the Dashboard's own Add dialog instead of the Quick Capture command sheet.
+  - 'New Task' now opens the Dashboard's own Add dialog instead of the Quick Capture command sheet.
 - Fix: A task added from Dashboard's Add dialog now shows in Today (or the other section that was refreshed) without waiting for a full refresh. The refresh was reading the note before the new line's heading was reliable, so a perspective that only shows one calendar heading (such as Home) left the task out.
 - Change: To match Priority markers in the main app, more than three leading `!`s are no longer are treated as a priority indicator. For NotePlan only recognises `!`, `!!`, `!!!` and `>>`.
 

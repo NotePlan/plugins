@@ -483,7 +483,11 @@ export async function doRescheduleReminder(data: MessageDataObject): Promise<TBr
 
     const config: TDashboardSettings = await getDashboardSettings()
     const startDateStr = getTodaysDateHyphenated()
-    const newDateStr = calculateNewDateStr(controlStr, startDateStr, config, reminder.listname || 'Reminder', true)
+    let newDateStr = calculateNewDateStr(controlStr, startDateStr, config, reminder.listname || 'Reminder', true)
+    // useTodayDate makes 't' the word "today", which is right for a task line and wrong for EventKit.
+    // With a time set, getDateObjFromDateTimeString("today HH:MM") throws a bare string (no .message),
+    // so the dialog only shows the generic rescheduleReminder failure.
+    if (newDateStr === 'today') newDateStr = getTodaysDateHyphenated()
     logDebug('doRescheduleReminder', `id=${reminderId} controlStr=${controlStr} -> ${newDateStr}`)
 
     const preserveTime = data.updatedTime !== undefined ? String(data.updatedTime).trim() : (reminder.time || '')
@@ -504,8 +508,9 @@ export async function doRescheduleReminder(data: MessageDataObject): Promise<TBr
     }
     return handlerResult(true, ['REMOVE_LINE_FROM_JSON', 'REFRESH_SECTION_IN_JSON'], { sectionCodes })
   } catch (err) {
-    logError('doRescheduleReminder', err.message)
-    return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes, errorMsg: err.message, errorMessageLevel: 'ERROR' })
+    const message = typeof err === 'string' ? err : err?.message || String(err)
+    logError('doRescheduleReminder', message)
+    return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes, errorMsg: message, errorMessageLevel: 'ERROR' })
   }
 }
 

@@ -1,6 +1,6 @@
 /**
   CSS for the items Actions Dialog 
-  Last updated 2026-12-04 for v2.7.0 by @dwertheimer & @Claude, tweaked by @jgclark
+  Last updated 2026-12-04 for v2.7.0 by @dwertheimer & @Claude, tweaked by @jgclark & CursorAI
   */
 
 dialog {
@@ -272,64 +272,54 @@ dialog:modal {
   margin-top: 2px;
 }
 
-/* Reminder dialog shares the task dialog chrome (taskControlDialog on the same element).
-   These rules only cover the reminder fields that the task dialog does not have. */
+/* Reminder IP / actions dialog (DialogForReminderItems).
+ * It also has the .taskControlDialog class, so it shares the task dialog's layout and sizes (below).
+ * These are only the reminder-only parts: the notes field and the time field in the editor box.
+ */
 .reminderControlDialog .reminderDialogFromLabel {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   font-weight: 500;
 }
-.reminderControlDialog .reminderDialogBellIcon {
-  flex: none;
+/* Notes: a second, quieter text area under the title, inside the same editor box */
+.reminderControlDialog .reminderNotesText {
+  border-top: 1px solid var(--divider-color);
+  margin: 0 0.65rem;
 }
-
-.reminderControlDialog .reminderDialogEditLine {
-  flex-wrap: nowrap;
-}
-.reminderControlDialog .reminderDialogEditLine .fullTextInput,
-.reminderControlDialog .reminderDialogEditLine .fullTextArea {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  border: 1px solid var(--td-line);
-  border-radius: var(--td-radius);
-  background-color: var(--bg-main-color);
-  font-size: var(--td-font);
-  font-weight: 500;
-}
-.reminderControlDialog .reminderDialogEditLine .fullTextInput:not(.fullTextArea) {
-  height: var(--td-h);
-  padding: 0 0.55rem;
-}
-.reminderControlDialog .reminderDialogEditLine .fullTextArea {
-  min-height: calc(var(--td-h) * 2);
-  padding: 0.4rem 0.55rem;
-  line-height: 1.35;
-}
-.reminderControlDialog .reminderDialogEditLine .updateItemContentButton {
-  flex: none;
-}
-
-.reminderControlDialog .reminderTimeInput {
-  height: var(--td-h);
-  width: 5.5rem;
-  margin: 0;
-  padding: 0 0.55rem;
-  border: 1px solid var(--td-line);
-  border-radius: var(--td-radius);
-  background-color: var(--bg-main-color);
+.reminderControlDialog .taskEditor .reminderNotesText .fullTextArea.dialogItemContent {
+  padding: 0.35rem 0 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 400;
   color: var(--fg-sidebar-color);
-  font-size: var(--td-font);
-  font-weight: 500;
 }
-
-/* Complete and Update sit in the controls row, not in .taskOutcomeButtons */
-.reminderControlDialog .taskDialogControls > button.primaryAction {
-  background: var(--tint-color);
+.reminderControlDialog .reminderNotesText .placeholder {
+  color: var(--fg-placeholder-color);
+}
+/* Time: small field at the start of the editor footer */
+.reminderControlDialog .reminderTimeField {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: none;
+  color: var(--fg-placeholder-color);
+  font-size: 0.78rem;
+}
+.reminderControlDialog .reminderTimeInput {
+  width: 3.6rem;
+  height: calc(var(--td-h) - 0.5rem);
+  padding: 0 0.3rem;
+  margin: 0;
+  border: 1px solid var(--divider-color);
+  border-radius: 4px;
+  background-color: var(--bg-main-color);
+  color: var(--fg-main-color);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.reminderControlDialog .reminderTimeInput:focus {
+  outline: none;
   border-color: var(--tint-color);
-  color: var(--bg-main-color);
-  font-weight: 600;
 }
 
 /* ------------------------------------------------------------------ */
@@ -986,6 +976,10 @@ dialog:modal {
     /* stacked under the icon, so no cap-height trim: it would clip descenders inside the hidden overflow */
     text-box: normal;
     line-height: 1.25;
+  }
+  /* Reminders have three outcomes (Complete, To task, Delete) */
+  .reminderControlDialog .taskOutcomeButtons {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   /* Edits: 2 equal columns, every control fills its cell; an odd last one spans the row */
   .taskEditButtons {
