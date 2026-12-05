@@ -72,7 +72,7 @@ export const noteIconsToUse: Array<TFolderIcon> = [
  * (a future calendar date, or the '[New note]' option). Its only job is to keep the indexes of the note list
  * and the CommandBar options list matching.
  * Note: this deliberately holds only the fields the list needs, so it can never satisfy the full TNote interface.
- * WARNING: if the user picks one of these, chooseNoteV2() currently returns this stub, not a real note.
+ * A calendar stub is not returned to the caller. chooseNoteV2() opens or creates the real calendar note.
  * @param {string} title
  * @param {NoteType} type
  * @param {Date?} changedDate
@@ -208,6 +208,11 @@ export async function chooseNoteV2(
         noteToReturn = await DataStore.noteByFilename(newNoteFilename, 'Notes')
       }
     }
+  } else if (selectedNote && selectedNote.type === 'Calendar' && !selectedNote.filename) {
+    // Future calendar rows are list stubs (title + type only). Open or create the real note before returning.
+    const dateStr = selectedNote.title || ''
+    logDebug('chooseNoteV2', `Chosen calendar date '${dateStr}' has no note yet. Opening or creating it.`)
+    noteToReturn = getOrMakeCalendarNote(dateStr)
   } else {
     noteToReturn = selectedNote
   }
