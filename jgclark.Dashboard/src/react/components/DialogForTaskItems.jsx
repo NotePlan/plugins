@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for tasks
 // Called by TaskItem component
-// Last updated 2026-12-02 for v2.7.0 by @dwertheimer & @Claude, tweaked by @jgclark
+// Last updated 2026-12-05 for v2.7.0 by @jgclark & @CursorAI (Add item opens on Checklist when the line is one)
 //--------------------------------------------------------------------------
 // Notes:
 // - onClose & detailsMessageObject are passed down from Dashboard.jsx::handleDialogClose
@@ -34,7 +34,7 @@ type Props = {
   onClose: (xWasClicked: boolean) => void,
   details: MessageDataObject,
   positionDialog: (dialogRef: { current: ?HTMLElement }) => void, // matches the React$RefObject<?HTMLElement> declared below
-  setHiddenForAdd?: (hidden: boolean) => void, // hide this dialog (kept mounted) while New Task's Add dialog is open
+  setHiddenForAdd?: (hidden: boolean) => void, // hide this dialog (kept mounted) while Add item's Add dialog is open
 }
 
 type DialogButtonProps = {
@@ -427,9 +427,9 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
     },
     {
-      label: 'New Task',
+      label: 'Add item',
       controlStr: 'qath',
-      description: 'Add new task',
+      description: 'Add task, checklist, or reminder',
       handlingFunction: 'addTaskAnywhere',
       icons: [{ className: 'fa-regular fa-square-plus', position: 'left' }],
       sectionCodesToRefresh: [],
@@ -602,8 +602,9 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
 
   // Handle button clicks to trigger its handler, and generally close the dialog
   /**
-   * New Task: show the Dashboard's own Add dialog (preset to this item's note if it's a regular note, else today) in place of this one,
-   * then bring this dialog back, on the same item, when it is submitted or cancelled.
+   * Add item: show the Dashboard's own Add dialog in place of this one, on Checklist when this line is a checklist,
+   * otherwise on Task. A regular note is preset as the destination; a calendar note leaves the note unset so the dialog
+   * defaults to today. Brings this dialog back, on the same item, when the Add dialog is submitted or cancelled.
    * Falls back to the plugin's Quick Capture command if the Add dialog isn't mounted.
    * @returns {boolean} true if the Add dialog was opened
    */
@@ -615,7 +616,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
 
     // Bring this dialog back where it was, sliding in from the left (the way it went out)
     const comeBack = (added: boolean) => {
-      logDebug('DialogForTaskItems', `Add dialog for New Task closed (added=${String(added)}); showing this dialog again`)
+      logDebug('DialogForTaskItems', `Add dialog for Add item closed (added=${String(added)}); showing this dialog again`)
       setHiddenForAdd(false)
       requestAnimationFrame(() => {
         if (exitAnimationRef.current) {
@@ -632,8 +633,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       if (handedOver) return
       handedOver = true
       const opened = requestOpenAddDialog({
-        itemKind: 'task',
-        // A project note is a sensible home for a follow-up task. A calendar note isn't: for Overdue items it is usually an old
+        itemKind: itemType === 'checklist' || para?.type === 'checklist' ? 'checklist' : 'task',
+        // A project note is a sensible home for a follow-up item. A calendar note isn't: for Overdue items it is usually an old
         // daily note nobody looks at, so leave the note unset and the Add dialog defaults to today.
         noteFilename: noteType === 'Calendar' ? undefined : filename,
         // Same top and left edge as this dialog, so it reads as one dialog changing, not a jump across the screen
@@ -969,7 +970,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const outcomeControlStrs = ['completetask', 'commpletethen', 'canceltask', 'movetonote']
   const outcomeButtons = otherControlButtons.filter((b) => outcomeControlStrs.includes(b.controlStr))
   const priorityButtons = otherControlButtons.filter((b) => b.controlStr === 'priup' || b.controlStr === 'pridown')
-  const otherEditButtons = otherControlButtons.filter((b) => !outcomeControlStrs.includes(b.controlStr) && !b.controlStr.startsWith('pri'))
+  const otherEditButtons = otherControlButtons.filter((b) => !outcomeControlStrs.includes(b.controlStr) && !b.controlStr.startsWith('pri') && b.controlStr !== 'qath' && b.controlStr !== 'addtextnote')
+  const addButtons = otherControlButtons.filter((b) => b.controlStr === 'qath' || b.controlStr === 'addtextnote')
   const completeButton = outcomeButtons.find((b) => b.controlStr === 'completetask')
 
   const ipPosition = typeof currentIPIndex === 'number' ? currentIPIndex + 1 : 0 // 1-based position of this item in IP
@@ -1172,6 +1174,14 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                 />
                 {otherEditButtons.map((button) => renderActionButton(button))}
               </div>
+            </div>
+          </div>
+
+          {/* Add: new item, and a text note under this one ---------------- */}
+          <div className="taskDialogSection">
+            <div className="taskDialogLabel">Add</div>
+            <div className="taskDialogControls">
+              {addButtons.map((button) => renderActionButton(button))}
             </div>
           </div>
 

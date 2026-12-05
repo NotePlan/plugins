@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React dialog for Apple Reminder items (Interactive Processing + actions).
 // Edit title/notes/time, reschedule, complete / convert to today / delete / open in Reminders.
-// Last updated 2026-12-04 for v2.7.0 by @dwertheimer & @Claude, updated by @jgclark & @CursorAI
+// Last updated 2026-12-05 for v2.7.0 by @jgclark & @CursorAI (Add item opens the header Add dialog)
 //--------------------------------------------------------------------------
 
 import React, { useRef, useLayoutEffect, useState, useCallback } from 'react'
@@ -10,7 +10,8 @@ import type { MessageDataObject, TSectionCode, TSectionCodeOrLogical } from '../
 import { useAppContext } from './AppContext.jsx'
 import CalendarPicker from './CalendarPicker.jsx'
 import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
-import { playDialogEnterAnimation } from './dialogTransitions.js'
+import { playDialogEnterAnimation, playDialogExitAnimation } from './dialogTransitions.js'
+import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
 import { buildReactSettingsAfterIPAdvance, buildReactSettingsForIPBackNavigate, canNavigateBackInIP } from './interactiveProcessingHelpers.js'
 import { daysFromToday, getDueStatus, getTopAfterDialogGrows } from './taskDialogHelpers.js'
 import { getAppleRemindersOpenURL } from '@helpers/NPReminders'
@@ -26,6 +27,7 @@ type Props = {
   onClose: (xWasClicked: boolean) => void,
   details: MessageDataObject,
   positionDialog: (dialogRef: { current: ?HTMLElement }) => void,
+  setHiddenForAdd?: (hidden: boolean) => void, // hide this dialog (kept mounted) while Add item's Add dialog is open
 }
 
 type DialogButtonProps = {
@@ -48,7 +50,7 @@ type TReminderFields = { title: string, notes: string, time: string }
  * @param {Props} props
  * @returns {?React.Node}
  */
-const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positionDialog }: Props): React.Node => {
+const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positionDialog, setHiddenForAdd }: Props): React.Node => {
   //----------------------------------------------------------------------
   // Refs & state (before any early return - Rules of Hooks)
   //----------------------------------------------------------------------
@@ -57,6 +59,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
   const notesInputRef: React$RefObject<?EditableInputHandle> = useRef<?EditableInputHandle>(null)
   const timeInputRef: React$RefObject<?HTMLInputElement> = useRef<?HTMLInputElement>(null)
   const prevIPIndexRef: { current: ?number } = useRef(null)
+  const exitAnimationRef: { current: any } = useRef(null)
   const [animationClass, setAnimationClass] = useState('')
   const [resetCalendar, setResetCalendar] = useState(false)
   const [titleChanged, setTitleChanged] = useState(false)
@@ -120,7 +123,12 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
     const prevIndex = prevIPIndexRef.current
     prevIPIndexRef.current = typeof currentIPIndex === 'number' ? currentIPIndex : null
     const dialog = dialogRef.current
-    if (!dialog || !showAnimations || typeof prevIndex !== 'number' || typeof currentIPIndex !== 'number' || prevIndex === currentIPIndex) return
+    if (!dialog) return
+    if (exitAnimationRef.current) {
+      exitAnimationRef.current.cancel()
+      exitAnimationRef.current = null
+    }
+    if (!showAnimations || typeof prevIndex !== 'number' || typeof currentIPIndex !== 'number' || prevIndex === currentIPIndex) return
     playDialogEnterAnimation(dialog, currentIPIndex > prevIndex)
   }, [currentIPIndex])
 
@@ -334,6 +342,63 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
     handleButtonClick(({}: any), isoDateStr, 'rescheduleReminder', ['ITEM_ORIG_SECTION'])
     setResetCalendar(true)
     setTimeout(() => setResetCalendar(false), 0)
+  }
+
+  /**
+   * Add item: show the header's Add dialog (task, checklist, or reminder) in place of this one,
+   * then bring this dialog back on the same reminder when it is submitted or cancelled.
+   */
+  const openAddDialogForAddItem = () => {
+    if (!setHiddenForAdd || !canOpenAddDialog()) {
+      logWarn('DialogForReminderItems', 'Add item clicked but the Add dialog is not available')
+      return
+    }
+    const active: any = document.activeElement
+    if (isTouchDevice && active?.blur) active.blur()
+    const dialog = dialogRef.current
+    const rect = dialog?.getBoundingClientRect()
+
+    // Bring this dialog back where it was, sliding in from the left (the way it went out)
+    const comeBack = (added: boolean) => {
+      logDebug('DialogForReminderItems', `Add dialog closed (added=${String(added)}); showing this dialog again`)
+      setHiddenForAdd(false)
+      requestAnimationFrame(() => {
+        if (exitAnimationRef.current) {
+          exitAnimationRef.current.cancel()
+          exitAnimationRef.current = null
+        }
+        const shown = dialogRef.current
+        if (shown) playDialogEnterAnimation(shown, false)
+      })
+    }
+
+    let handedOver = false
+    const handOver = () => {
+      if (handedOver) return
+      handedOver = true
+      const opened = requestOpenAddDialog({
+        itemKind: 'reminder',
+        // Same top and left edge as this dialog, so it reads as one dialog changing
+        anchor: rect ? { top: rect.top, left: rect.left } : undefined,
+        onDone: comeBack,
+      })
+      if (opened) {
+        setHiddenForAdd(true)
+      } else if (exitAnimationRef.current) {
+        exitAnimationRef.current.cancel()
+        exitAnimationRef.current = null
+      }
+    }
+
+    // Slide this dialog out to the left, then the Add dialog slides in from the right in its place
+    const exit = dialog ? playDialogExitAnimation(dialog) : null
+    if (exit) {
+      exitAnimationRef.current = exit
+      exit.onfinish = handOver
+      setTimeout(handOver, 400) // in case onfinish never fires
+    } else {
+      handOver()
+    }
   }
 
   /** When the calendar opens the dialog grows downward: keep its top where it is unless it would run off the bottom */
@@ -600,6 +665,17 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
               {outcomeButtons.map((button) => renderActionButton(button, button.controlStr === 'completereminder' ? 'primaryAction' : ''))}
             </div>
             {editButtons.length > 0 ? <div className="taskEditButtons">{editButtons.map((button) => renderActionButton(button))}</div> : null}
+          </div>
+        </div>
+
+        {/* Add: the header's Add dialog, on its own row ---------------- */}
+        <div className="taskDialogSection">
+          <div className="taskDialogLabel">Add</div>
+          <div className="taskDialogControls">
+            <button className="PCButton" title="Add task, checklist, or reminder" onClick={openAddDialogForAddItem}>
+              <i className="fa-solid fa-circle-plus"></i>
+              <span className="buttonLabel">Add item</span>
+            </button>
           </div>
         </div>
       </div>

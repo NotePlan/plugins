@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Slide transitions for Dashboard dialogs: moving between Interactive Processing items,
-// and handing the task dialog over to the Add dialog (New Task) and back.
+// and handing the task or reminder dialog over to the Add dialog and back.
 // Uses the Web Animations API, so they sit on top of the CSS zoom-in animation's held
 // transform/opacity without fighting it. With Reduce Motion on, they are plain fades.
 // Last updated: 2026-12-02 by @dwertheimer & @Claude

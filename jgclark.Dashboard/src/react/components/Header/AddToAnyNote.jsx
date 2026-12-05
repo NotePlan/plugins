@@ -1,7 +1,7 @@
 // @flow
 // --------------------------------------------------------------------------
 // AddToAnyNote Component - One dialog to add a task, checklist, or reminder
-// Last updated: 2026-12-02 by @dwertheimer & @Claude (open in place of the task dialog for New Task)
+// Last updated: 2026-12-05 by @jgclark & @CursorAI (anchored Add dialog opens at its natural height)
 // --------------------------------------------------------------------------
 
 import React, { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
@@ -18,22 +18,57 @@ import DynamicDialog from '@helpers/react/DynamicDialog/DynamicDialog'
 import DropdownSelect, { type Option } from '@helpers/react/DynamicDialog/DropdownSelect.jsx'
 import type { NoteOption } from '@helpers/react/DynamicDialog/NoteChooser'
 
+/** Visible vertical range for the Add dialog, below the NotePlan toolbar and inside the visual viewport. */
+function visibleDialogBounds(): { top: number, bottom: number } {
+  const rootStyle = getComputedStyle((document.documentElement: any))
+  const toolbar = Number.parseFloat(rootStyle.getPropertyValue('--noteplan-toolbar-height')) || 0
+  const header = Number.parseFloat(rootStyle.getPropertyValue('--noteplan-header-height')) || 0
+  const viewport = window.visualViewport
+  const viewTop = viewport ? viewport.offsetTop : 0
+  const viewBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight
+  const edge = 10
+  const top = Math.max(edge, viewTop + toolbar, viewTop + header)
+  const bottom = Math.max(top + 160, viewBottom - edge)
+  return { top, bottom }
+}
+
 /**
- * Position for a dialog opened in place of another one (the task dialog's New Task): its top-left corner goes where
- * that dialog's was, nudged in only as far as needed to keep the whole width on screen.
+ * Top for a dialog of `height` px. Starts at the anchor and moves up only as far as needed for the bottom to stay
+ * inside the visible area. The top of that area is used only when the dialog is taller than the area.
+ * @param {number} anchorTop
+ * @param {number} height
+ * @param {{top: number, bottom: number}} bounds
+ * @returns {number}
+ */
+function topClosestToAnchor(anchorTop: number, height: number, bounds: { top: number, bottom: number }): number {
+  const visibleHeight = Math.min(Math.max(height, 0), bounds.bottom - bounds.top)
+  const preferred = Math.max(bounds.top, anchorTop)
+  const lowestTopThatFits = bounds.bottom - visibleHeight
+  return Math.round(Math.max(bounds.top, Math.min(preferred, lowestTopThatFits)))
+}
+
+/**
+ * Position for a dialog opened in place of another one (the task dialog's New Task, or the reminder dialog's Add item).
+ * Keeps that dialog's left edge, and its top unless the form would run off the bottom.
  * @param {{top: number, left: number}} anchor - viewport px
- * @returns {Object} CSS variables object with --add-dialog-top and --add-dialog-left
+ * @returns {Object} CSS variables plus maxHeight / height
  */
 function calculateAnchoredPosition(anchor: { top: number, left: number }): { [string]: string } {
   const edgePadding = 10
+  const bounds = visibleDialogBounds()
   const estimatedDialogWidth = Math.min(700, Math.max(380, window.innerWidth * 0.86)) // matches DynamicDialog.css
+  const estimatedDialogHeight = 640
   const maxLeft = Math.max(edgePadding, window.innerWidth - estimatedDialogWidth - edgePadding)
   const left = Math.min(Math.max(anchor.left, edgePadding), maxLeft)
-  const top = Math.max(anchor.top, edgePadding)
+  const top = topClosestToAnchor(anchor.top, estimatedDialogHeight, bounds)
+  const room = Math.round(bounds.bottom - top)
+  const fits = estimatedDialogHeight <= room
   return {
-    '--add-dialog-top': `${Math.round(top)}px`,
+    '--add-dialog-top': `${top}px`,
     '--add-dialog-left': `${Math.round(left)}px`,
     '--add-dialog-right': 'auto',
+    maxHeight: `${room}px`,
+    height: fits ? 'auto' : `${room}px`,
   }
 }
 
@@ -552,6 +587,7 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
           // Fire-and-forget sendActionToPlugin + optimistic toast left REM stale when addAppleReminder hung
           // after Calendar.add (processActionOnReturn / REFRESH_SECTION_IN_JSON never ran).
           setIsDialogOpen(false)
+          finishAddSession(true)
           try {
             const envelope = await requestFromPlugin(
               'addReminder',
@@ -828,6 +864,50 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
       if (dialogElement instanceof HTMLElement) playDialogEnterAnimation(dialogElement, true)
     }, [isDialogOpen, dialogSession])
 
+    // The form's real height replaces the estimate: stay on the anchor, shifted up only far enough to stay fully visible.
+    useLayoutEffect(() => {
+      if (!isDialogOpen || !anchorRef.current) return undefined
+      const dialogElement = document.querySelector('.add-to-any-note-dialog.dynamic-dialog')
+      if (!(dialogElement instanceof HTMLElement)) return undefined
+
+      const fitToVisibleWindow = () => {
+        const anchor = anchorRef.current
+        if (!anchor) return
+        const bounds = visibleDialogBounds()
+        // Read the form's height with the cap off. A capped box reports its own height and would bounce between fitted and clipped.
+        const previousHeight = dialogElement.style.height
+        const previousMaxHeight = dialogElement.style.maxHeight
+        dialogElement.style.height = 'auto'
+        dialogElement.style.maxHeight = 'none'
+        const naturalHeight = dialogElement.scrollHeight
+        dialogElement.style.height = previousHeight
+        dialogElement.style.maxHeight = previousMaxHeight
+        const nextTopPx = topClosestToAnchor(anchor.top, naturalHeight, bounds)
+        const room = Math.round(bounds.bottom - nextTopPx)
+        const fits = naturalHeight <= room + 1
+        const nextTop = `${nextTopPx}px`
+        const nextLimit = `${room}px`
+        const nextHeight = fits ? 'auto' : nextLimit
+        setDialogStyle((prev) => {
+          if (prev['--add-dialog-top'] === nextTop && prev.maxHeight === nextLimit && prev.height === nextHeight) return prev
+          logDebug('AddToAnyNote', `Fit add dialog: anchorTop=${String(Math.round(anchor.top))} top=${nextTop} natural=${String(naturalHeight)} limit=${nextLimit} fits=${String(fits)}`)
+          return { ...prev, '--add-dialog-top': nextTop, maxHeight: nextLimit, height: nextHeight }
+        })
+      }
+
+      fitToVisibleWindow()
+      const observer = new ResizeObserver(() => fitToVisibleWindow())
+      observer.observe(dialogElement)
+      window.addEventListener('resize', fitToVisibleWindow)
+      const viewport = window.visualViewport
+      if (viewport) viewport.addEventListener('resize', fitToVisibleWindow)
+      return () => {
+        observer.disconnect()
+        window.removeEventListener('resize', fitToVisibleWindow)
+        if (viewport) viewport.removeEventListener('resize', fitToVisibleWindow)
+      }
+    }, [isDialogOpen, dialogSession, itemKind, reminderListTitles, errorMessage])
+
     // Handle window resize to reposition dialog
     useEffect(() => {
       if (!isDialogOpen || !buttonRef.current) return
@@ -837,6 +917,8 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
         // Debounce resize events to avoid excessive recalculations
         clearTimeout(resizeTimeout)
         resizeTimeout = setTimeout(() => {
+          // An anchored dialog is fitted to the visible window by its own resize listener
+          if (anchorRef.current) return
           setDialogStyle(getDialogPosition())
           // CSS variables will be synced by the useEffect above
         }, 100) // 100ms debounce

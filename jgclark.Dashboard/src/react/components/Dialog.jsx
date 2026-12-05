@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Item Control and Project dialogs.
-// Last updated 2026-12-02 for v2.7.0 by @dwertheimer & @Claude (hide while New Task's Add dialog is open)
+// Last updated 2026-12-05 for v2.7.0 by @jgclark & @CursorAI (hide while Add item's Add dialog is open)
 //--------------------------------------------------------------------------
 
 import React, { useEffect, useState } from 'react'
@@ -34,7 +34,7 @@ type Props = {
 const Dialog = ({ isOpen, onClose, isTask, details }: Props): React.Node => {
   const { reactSettings, pluginData } = useAppContext()
 
-  // True while the task dialog has handed over to the Add dialog (New Task): hidden, but kept mounted so IP carries on after
+  // True while the task or reminder dialog has handed over to the Add dialog: hidden, but kept mounted so IP carries on after
   const [hiddenForAdd, setHiddenForAdd] = useState(false)
   useEffect(() => {
     if (!isOpen) setHiddenForAdd(false)
@@ -134,6 +134,7 @@ const Dialog = ({ isOpen, onClose, isTask, details }: Props): React.Node => {
           onClose={onDialogClose}
           details={details}
           positionDialog={positionDialog}
+          setHiddenForAdd={setHiddenForAdd}
         />
       ) : isTask ? (
         <DialogForTaskItems

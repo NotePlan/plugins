@@ -16,7 +16,8 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
   - On iPhone/iPad, swipe the Interactive Processing dialog left to skip to the next item.
   - Interactive Processing now animates between items, not just into the first item.
   - Opening the date picker keeps the top of the dialog where it is and only extends it downward.
-  - 'New Task' now opens the Dashboard's own Add dialog instead of the Quick Capture command sheet.
+  - 'New Task' now opens the Dashboard's own Add dialog instead of the Quick Capture command sheet. The button is labelled 'Add item', and on a checklist it opens with Checklist selected. 'Add item' and 'Add text note' sit on their own 'Add' row.
+  - The reminder dialog has an 'Add item' button on its own 'Add' row. It opens the same Add dialog as the top bar, with Reminder already selected, then returns to this reminder. That Add dialog stays where the reminder dialog was, shifted up only far enough that the whole form stays on screen.
 - Fix: A task added from Dashboard's Add dialog now shows in Today (or the other section that was refreshed) without waiting for a full refresh. The refresh was reading the note before the new line's heading was reliable, so a perspective that only shows one calendar heading (such as Home) left the task out.
 - Change: To match Priority markers in the main app, more than three leading `!`s are no longer are treated as a priority indicator. For NotePlan only recognises `!`, `!!`, `!!!` and `>>`.
 
