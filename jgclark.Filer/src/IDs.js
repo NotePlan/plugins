@@ -2,11 +2,11 @@
 // ----------------------------------------------------------------------------
 // Plugin to help link lines between notes with Line IDs
 // Jonathan Clark
-// last updated 2026-11-30 for v1.8.0
+// last updated 2026-12-05 for v1.8.0
 // ----------------------------------------------------------------------------
 
 import pluginJson from "../plugin.json"
-import { getFilerSettings, resolveNoteArgument } from './filerHelpers'
+import { getFilerSettings, materializeCalendarNote, resolveNoteArgument } from './filerHelpers'
 import { clo, logDebug, logError, logInfo, logWarn } from '@helpers/dev'
 import { displayTitle } from '@helpers/general'
 import { allRegularNotesSortedByChanged } from '@helpers/note'
@@ -129,6 +129,15 @@ export async function addIDAndAddToOtherNote(destNoteArg?: string, headingArg?: 
         return
       }
       destNote = chosen
+    }
+    // A future calendar date is only a list stub until the real note is opened. Create it before asking for a heading.
+    const writableDest = materializeCalendarNote(destNote)
+    if (!writableDest) {
+      logError('addIDAndAddToOtherNote', `Could not open calendar note '${destNote.title ?? destNote.filename ?? ''}', so stopping.`)
+      return
+    }
+    destNote = writableDest
+    if (!fromXCallback) {
       // Ask to which heading to add the selectedParas
       headingToFind = await chooseHeadingV2(destNote, true, true, false)
     }

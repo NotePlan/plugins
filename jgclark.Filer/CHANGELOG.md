@@ -2,9 +2,8 @@
 
 Please see the [Readme for this plugin](https://noteplan.co/plugins/jgclark.Filer) for more details, including the available settings.
 
-## [1.8.0] - 2026-11-???
-
-### Added
+## [1.8.0] - 2026-12-???
+### New
 New **/smart duplicate note** command (alias **/sdn**) designed to help me create new **Areas of responsibility** for the next year, rather than have one ever-growing note. When run there are some options presented before it creates a new note:
 - the new note's title (updated to the next period)
 - whether to keep only open items or reopen completed ones
@@ -26,7 +25,8 @@ This is 'smart' because the new note will be different. It:
 
 Note: There is an existing "/duplicate note" command in Note Helpers plugin which doesn't have the smart features.
 
-### Fixed
+### Improved
+- **/move paragraph or selection**, **/move paragraph block**, **/add sync'd copy to note**, and the quick-move commands can now write to a future calendar note that doesn't exist yet.
 - **/add sync'd copy to note** keeps the cursor on the synced line after the brief highlight.
 
 ## [1.7.0] - 2026-11-12

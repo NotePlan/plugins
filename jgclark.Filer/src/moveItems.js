@@ -3,13 +3,22 @@
 // ----------------------------------------------------------------------------
 // Plugin to help move selected Paragraphs to other notes
 // Jonathan Clark
-// last updated 2026-11-13, for v1.7.0 by @CursorAI
+// last updated 2026-12-05, for v1.8.0 by @CursorAI
 // ----------------------------------------------------------------------------
 
 import pluginJson from "../plugin.json"
-import { applyFilerJsonSettings, getFilerSettings, reportFiler, resolveNoteArgument } from './filerHelpers'
+import { applyFilerJsonSettings, getFilerSettings, materializeCalendarNote, reportFiler, resolveNoteArgument } from './filerHelpers'
 import { getParagraphBlock } from '@helpers/blocks'
-import { formatNoteDateFromNPDateStr, getDateStringFromCalendarFilename, todaysDateISOString } from '@helpers/dateTime'
+import {
+  formatNoteDateFromNPDateStr,
+  getDateStringFromCalendarFilename,
+  getNPMonthStr,
+  getNPQuarterStr,
+  getNPWeekStr,
+  getNPYearStr,
+  todaysDateISOString,
+  YYYYMMDDDateStringFromDate,
+} from '@helpers/dateTime'
 import { toNPLocaleDateString } from '@helpers/NPdateTime'
 import { clo, logDebug, logError, logInfo, logWarn } from '@helpers/dev'
 import { displayTitle } from '@helpers/general'
@@ -18,8 +27,22 @@ import { endOfFrontmatterLineIndex } from '@helpers/NPFrontMatter'
 import { addParagraphsToNote, findHeading } from '@helpers/paragraph'
 import { clearHighlighting, getNoteFromEditorWindow, getSelectedParagraphsToUse, highlightSelectionInEditor } from '@helpers/NPEditor'
 import { prepareEmbeddedMediaMove, removeSourceEmbeddedMediaIfUnused } from '@helpers/NPEmbeddedMedia'
-import { chooseNoteV2 } from '@helpers/NPnote'
+import { chooseNoteV2, getOrMakeCalendarNote } from '@helpers/NPnote'
 import { chooseHeadingV2, showMessageYesNo } from '@helpers/userInput'
+
+/**
+ * Calendar filename date for a quick-move destination. getOrMakeCalendarNote accepts these strings.
+ * @param {Date} destDate
+ * @param {string} period - 'day', 'week', 'month', 'quarter', or 'year'
+ * @returns {string}
+ */
+function calendarDateStringForPeriod(destDate: Date, period: string): string {
+  if (period === 'week') return getNPWeekStr(destDate)
+  if (period === 'month') return getNPMonthStr(destDate)
+  if (period === 'quarter') return getNPQuarterStr(destDate)
+  if (period === 'year') return getNPYearStr(destDate)
+  return YYYYMMDDDateStringFromDate(destDate)
+}
 
 const TITLE_MOVE_LOOSE_MESSAGE = 'Moving the block that starts with the title line will empty the whole note. Do you wish to continue?'
 const TITLE_MOVE_TIGHT_MESSAGE = 'Moving the block (starting with the title line until the next blank line or H1 heading) will change the title of the note as well. Do you wish to continue?'
@@ -295,6 +318,15 @@ async function moveParasToNoteCommand(withBlockContext: boolean, destNoteArg: ?s
         return
       }
       destNote = chosen
+    }
+    // A future calendar date is only a list stub until the real note is opened. Create it before asking for a heading.
+    const writableDest = materializeCalendarNote(destNote)
+    if (!writableDest) {
+      logError(logName, `Could not open calendar note '${destNote.title ?? destNote.filename ?? ''}', so stopping.`)
+      return
+    }
+    destNote = writableDest
+    if (!fromXCallback) {
       // Ask to which heading to add the selectedParas
       headingToFind = await chooseHeadingV2(destNote, true, true, false)
     }
@@ -453,8 +485,9 @@ async function moveParasToCalendarPeriod(
       return
     }
 
-    // Find the calendar note to move to
-    const destNote = DataStore.calendarNoteByDate(destDate, period)
+    // Find the calendar note to move to. calendarNoteByDate can miss a date that has no file yet.
+    const openedNote = materializeCalendarNote(DataStore.calendarNoteByDate(destDate, period))
+    const destNote = openedNote ?? getOrMakeCalendarNote(calendarDateStringForPeriod(destDate, period))
     if (destNote == null) {
       const missingMsg = `Sorry: I can't find the ${periodLabel} note for ${toNPLocaleDateString(destDate)}.`
       await reportFiler(interactive, missingMsg)

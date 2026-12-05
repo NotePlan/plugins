@@ -2,13 +2,14 @@
 // ----------------------------------------------------------------------------
 // Helper functions for Filer plugin.
 // Jonathan Clark
-// last updated 2026-11-13, for v1.7.0, by @CursorAI
+// last updated 2026-12-05, for v1.8.0, by @CursorAI
 // ----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
+import { getDateStringFromCalendarFilename } from '@helpers/dateTime'
 import { clo, JSP, logDebug, logError, logInfo, overrideSettingsWithEncodedTypedArgs } from '@helpers/dev'
 import { getNoteFromEditorWindow } from '@helpers/NPEditor'
-import { getNoteFromIdentifier } from '@helpers/NPnote'
+import { getNoteFromIdentifier, getOrMakeCalendarNote } from '@helpers/NPnote'
 import { findStartOfActivePartOfNote } from '@helpers/paragraph'
 import { showMessage } from '@helpers/userInput'
 
@@ -86,6 +87,25 @@ export function resolveNoteArgument(noteArg: string): CoreNoteFields | null {
     return getNoteFromEditorWindow(Editor) ?? null
   }
   return getNoteFromIdentifier(trimmed)
+}
+
+/**
+ * A calendar note that has not been saved yet comes back with no content.
+ * Assigning an empty string creates the file, so later inserts see paragraphs and insertHeading.
+ * Project notes and calendar notes that already have content are returned unchanged.
+ * @param {?TNote} note
+ * @returns {?TNote}
+ */
+export function materializeCalendarNote(note: ?TNote): ?TNote {
+  if (!note || note.type !== 'Calendar') return note
+  if (typeof note.content === 'string') return note
+  if (note.paragraphs && note.paragraphs.length > 0) return note
+  const filename = note.filename || ''
+  if (!filename) return note
+  const dateStr = getDateStringFromCalendarFilename(filename)
+  if (!dateStr || dateStr === '(invalid date)') return note
+  logDebug(pluginJson, `materializeCalendarNote: creating calendar note for '${dateStr}'`)
+  return getOrMakeCalendarNote(dateStr)
 }
 
 /**
