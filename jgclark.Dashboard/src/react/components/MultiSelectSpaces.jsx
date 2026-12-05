@@ -101,8 +101,8 @@ function MultiSelectSpaces({ value, onChange, disabled = false, label, descripti
                       />
                       <span>
                         {!isPrivate
-                          ? <i className={`${TEAMSPACE_FA_ICON} teamspace-color pad-right`}></i>
-                          : <i className={`${PRIVATE_FA_ICON} teamspace-color pad-right`}></i>}
+                          ? <i className={`fa-fw ${TEAMSPACE_FA_ICON} teamspace-color pad-right`}></i>
+                          : <i className={`fa-fw ${PRIVATE_FA_ICON} teamspace-color pad-right`}></i>}
                         {option.title}
                       </span>
                     </label>

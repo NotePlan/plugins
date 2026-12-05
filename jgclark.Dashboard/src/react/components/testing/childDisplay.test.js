@@ -35,6 +35,17 @@ describe('childDisplayForList', () => {
     expect(childDisplayForList(items)).toEqual([{ displayIndent: 0, orphanChild: true }])
   })
 
+  test('indents a next action under its project row', () => {
+    const items = [
+      { ID: 'proj', itemType: 'project' },
+      { ID: 'na', parentID: 'proj', itemType: 'open', para: { isAChild: true, indents: 1 } },
+    ]
+    expect(childDisplayForList(items)).toEqual([
+      { displayIndent: 0, orphanChild: false },
+      { displayIndent: 1, orphanChild: false },
+    ])
+  })
+
   test('does not mark a child in a section that never linked parents', () => {
     const items = [{ ID: 'c', para: { isAChild: true, indents: 1 } }]
     expect(childDisplayForList(items)).toEqual([{ displayIndent: 0, orphanChild: false }])

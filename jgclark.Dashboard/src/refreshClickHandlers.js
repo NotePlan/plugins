@@ -446,11 +446,14 @@ export async function refreshSomeSections(
     // Ad-hoc SEARCH regenerates inside getSomeSectionsData when we pass the open section's searchTerms.
     const searchTermsForRefresh: ?string = existingSections.find((section) => section.sectionCode === 'SEARCH')?.searchTerms
 
-    // Force the wanted sections to refresh
+    // Force the wanted sections to refresh.
+    // calledByTrigger (editor save) and an explicit flag (add dialog) both need the open editor:
+    // DataStore paragraphs can omit a line that was just written into the note on screen.
+    const useEditorWherePossible = calledByTrigger || data.useEditorWherePossible === true
     const { sections: newSections, reminderDisplayById } = await getSomeSectionsData(
       sectionCodesToRefresh,
       pluginData.demoMode,
-      calledByTrigger,
+      useEditorWherePossible,
       config,
       data.tagsToGenerate,
       cachedRemindersData,

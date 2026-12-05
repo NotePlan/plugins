@@ -537,7 +537,7 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
   {
     key: 'enableInteractiveProcessingTransitions',
     label: 'Show interactive processing transitions?',
-    description: 'By default, interactive processing will show a shrink/grow transition between each item to be processed. You can turn these off if you prefer.',
+    description: 'By default, interactive processing animates each change of item: the dialog grows in when it opens, and each new item slides in from the side. You can turn these off if you prefer.',
     type: 'switch',
     dependsOnKey: 'enableInteractiveProcessing',
     default: true,

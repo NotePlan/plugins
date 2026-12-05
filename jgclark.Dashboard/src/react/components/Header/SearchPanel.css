@@ -89,9 +89,16 @@
     margin-left: 0.3rem;
   }
 
-  /* Style the Search Panel button to be more prominent */
+  /* Style the Search Panel button to be more prominent.
+     Color, background, and margin-left stay with the .panel button rule above. */
   .panel .mainButton {
+    font-size: 0.9rem;
     font-weight: 600;
+    border: 1px solid var(--divider-color);
+    padding: 2px 5px 2px 5px;
+    margin-top: 2px;
+    margin-right: 4px;
+    margin-bottom: 2px;
   }
 
   /* Color icons */

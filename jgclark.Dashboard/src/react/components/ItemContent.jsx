@@ -146,6 +146,7 @@ function ItemContent({ item /*, children */, thisSection, orphanChild }: Props):
               alwaysShowNoteTitle={false}
               suppressTeamspaceName={suppressTeamspaceName}
               suppressFolderName={isCompactDensity}
+              normalSize={false}
             />
           </span>
         </span>

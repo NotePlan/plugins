@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Types for Dashboard code
-// Last updated 2026-11-03 for v2.6.0.b8 by @jgclark + @CursorAI
+// Last updated 2026-12-04 for v2.7.0 by @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 
 // Types for Settings
@@ -336,6 +336,7 @@ export type TActionButton = {
 
 export type TActionType =
   | 'addChecklist'
+  | 'addTextNote'
   | 'addProgress'
   | 'addReminder'
   | 'addTask'
@@ -466,6 +467,11 @@ export type MessageDataObject = {
    * Scheduled caches still queue via x-callback (never inline).
    */
   skipPostRefreshHeavyWork?: boolean,
+  /**
+   * When true, section generation reads Editor.paragraphs if that note is the open editor.
+   * DataStore paragraphs can lag a line just written into the open note.
+   */
+  useEditorWherePossible?: boolean,
 }
 
 /**

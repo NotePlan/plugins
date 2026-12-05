@@ -59,15 +59,17 @@ function TaskItem({ item, thisSection, childDisplay }: Props): Node {
 
   // Indent one level per shown ancestor. A child whose parent row is not in this list stays flush.
   const indentLevelToDisplay = childDisplay?.displayIndent ?? 0
+  // A project's next action stays indented, but its task icon lines up with the note icon and the comment info icon.
+  const isProjectNextAction = (effectiveSectionCode === 'PROJACT' || effectiveSectionCode === 'PROJREVIEW') && indentLevelToDisplay > 0 && Boolean(item.parentID)
 
   return (
     visible ? (
       <div
-        className="sectionItemRow"
+        className={`sectionItemRow${isProjectNextAction ? ' projectNextActionRow' : ''}`}
         id={item.ID}
         style={{
-          paddingLeft: `calc(${indentLevelToDisplay} * var(--itemIndentWidth))`
-      }} >
+          paddingLeft: isProjectNextAction ? 'var(--projectNoteIconOffset)' : `calc(${indentLevelToDisplay} * var(--itemIndentWidth))`
+        }} >
         <StatusIcon
           item={item}
           respondToClicks={true}

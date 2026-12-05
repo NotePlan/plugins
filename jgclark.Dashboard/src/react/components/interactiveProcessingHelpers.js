@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Shared Interactive Processing helpers for task, reminder, and project dialogs.
-// Last updated 2026-08-21 for v2.4.1 by @CursorAI
+// Last updated 2026-12-02 for v2.7.0 by @dwertheimer & @Claude (withUpdatedItemContent)
 //--------------------------------------------------------------------------
 
 import type { TItemToProcess, TSectionItem } from '../../types'
@@ -193,4 +193,37 @@ export function buildReactSettingsAfterIPAdvance(
     },
     lastChange: `_Dashboard-handleIPItemProcessed no more IP items to process`,
   }
+}
+
+/**
+ * After the task dialog saves new text for an item and stays open, put that text into the copies of the item that
+ * React keeps: the open dialog's item and, in Interactive Processing, the matching visibleItems entry. Otherwise going
+ * back to the item shows (and acts on) its old text. Returns new objects; prevSettings is not changed.
+ * @param {any} prevSettings - reactSettings
+ * @param {string} itemID
+ * @param {string} newContent
+ * @returns {any} updated reactSettings (or prevSettings unchanged if nothing matched)
+ */
+export function withUpdatedItemContent(prevSettings: any, itemID: string, newContent: string): any {
+  if (!prevSettings || !itemID) return prevSettings
+  const withContent = (item: any): any => (item?.ID === itemID && item.para ? { ...item, para: { ...item.para, content: newContent } } : item)
+  let changed = false
+  let next = prevSettings
+
+  const dialogItem = prevSettings.dialogData?.details?.item
+  const newDialogItem = withContent(dialogItem)
+  if (newDialogItem !== dialogItem) {
+    next = { ...next, dialogData: { ...next.dialogData, details: { ...next.dialogData.details, item: newDialogItem } } }
+    changed = true
+  }
+
+  const ip = prevSettings.interactiveProcessing
+  if (ip && Array.isArray(ip.visibleItems)) {
+    const newVisibleItems = ip.visibleItems.map(withContent)
+    if (newVisibleItems.some((item, i) => item !== ip.visibleItems[i])) {
+      next = { ...next, interactiveProcessing: { ...ip, visibleItems: newVisibleItems } }
+      changed = true
+    }
+  }
+  return changed ? next : prevSettings
 }

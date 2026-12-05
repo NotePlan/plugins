@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React dialog for Apple Reminder items (Interactive Processing + actions).
 // Edit title/notes/time, reschedule, complete / convert to today / delete / open in Reminders.
-// Last updated 2026-10-02 for v2.5.1 by @CursorAI
+// Last updated 2026-12-04 for v2.7.0 by @dwertheimer & @Claude, updated by @jgclark & @CursorAI
 //--------------------------------------------------------------------------
 
 import React, { useRef, useLayoutEffect, useState, useCallback } from 'react'
@@ -10,9 +10,11 @@ import type { MessageDataObject, TSectionCode, TSectionCodeOrLogical } from '../
 import { useAppContext } from './AppContext.jsx'
 import CalendarPicker from './CalendarPicker.jsx'
 import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
+import { playDialogEnterAnimation } from './dialogTransitions.js'
 import { buildReactSettingsAfterIPAdvance, buildReactSettingsForIPBackNavigate, canNavigateBackInIP } from './interactiveProcessingHelpers.js'
+import { daysFromToday, getDueStatus, getTopAfterDialogGrows } from './taskDialogHelpers.js'
 import { getAppleRemindersOpenURL } from '@helpers/NPReminders'
-import { getDateObjFromDateString, hyphenatedDateString } from '@helpers/dateTime'
+import { getDateObjFromDateString, getTodaysDateHyphenated, hyphenatedDateString } from '@helpers/dateTime'
 import { logDebug, logWarn } from '@helpers/dev'
 import EditableInput from '@helpers/react/EditableInput.jsx'
 import { extractModifierKeys } from '@helpers/react/reactMouseKeyboard.js'
@@ -37,6 +39,9 @@ type DialogButtonProps = {
 
 type EditableInputHandle = { getValue: () => string }
 
+/** The reminder's editable fields, as last saved (or as loaded) */
+type TReminderFields = { title: string, notes: string, time: string }
+
 /**
  * Reminder actions dialog used by Interactive Processing and by the row edit icon (non-IP).
  * Does not use validateAndFlattenMessageObject (that helper requires a note filename / para).
@@ -48,14 +53,18 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
   // Refs & state (before any early return - Rules of Hooks)
   //----------------------------------------------------------------------
   const dialogRef: React$RefObject<?HTMLElement> = useRef<?HTMLElement>(null)
-  const inputRef: React$RefObject<?EditableInputHandle> = useRef <? EditableInputHandle > (null)
-  const notesInputRef: React$RefObject<?EditableInputHandle> = useRef <? EditableInputHandle > (null)
-  const timeInputRef: React$RefObject<?HTMLInputElement> = useRef <? HTMLInputElement > (null)
+  const inputRef: React$RefObject<?EditableInputHandle> = useRef<?EditableInputHandle>(null)
+  const notesInputRef: React$RefObject<?EditableInputHandle> = useRef<?EditableInputHandle>(null)
+  const timeInputRef: React$RefObject<?HTMLInputElement> = useRef<?HTMLInputElement>(null)
+  const prevIPIndexRef: { current: ?number } = useRef(null)
   const [animationClass, setAnimationClass] = useState('')
   const [resetCalendar, setResetCalendar] = useState(false)
-  const [contentHasChanged, setContentHasChanged] = useState(false)
-  const [notesHasChanged, setNotesHasChanged] = useState(false)
-  const [timeHasChanged, setTimeHasChanged] = useState(false)
+  const [titleChanged, setTitleChanged] = useState(false)
+  const [notesChanged, setNotesChanged] = useState(false)
+  const [timeChanged, setTimeChanged] = useState(false)
+  const [editorKey, setEditorKey] = useState(0) // bumped to remount the inputs (Revert)
+  // What Update last saved, so the dialog shows and compares against it (the item in dialogData still has the old values)
+  const [savedFields, setSavedFields] = useState<?TReminderFields>(null)
 
   const { sendActionToPlugin, reactSettings, setReactSettings, dashboardSettings, pluginData } = useAppContext()
   const { interactiveProcessing } = reactSettings ?? {}
@@ -65,12 +74,22 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
 
   const item = detailsMessageObject?.item
   const reminder = item?.reminder
+  const reminderId = reminder?.id ?? ''
   // Prefer TSectionCode | '' (not | string) so unshift into Array<TSectionCode> type-checks after the truthiness guard.
   const sectionCode: TSectionCode | '' = item?.sectionCode || detailsMessageObject.sectionCodes?.[0] || ''
   const canOpenInReminders = Boolean(pluginData?.appleAppCallbacksAvailable && reminder?.id)
-  const monthsToShow = pluginData.platform === 'iOS' ? 1 : 2
+  const isDesktop = pluginData?.platform === 'macOS'
+  const isTouchDevice = pluginData?.platform === 'iOS' || pluginData?.platform === 'iPadOS'
+  const monthsToShow = 2 // fits on phones too, with the smaller cells set in DashboardDialog.css
   const shouldStartCalendarOpen = Boolean(detailsMessageObject.modifierKey)
   const startingSelectedDate = reminder?.date ? getDateObjFromDateString(reminder.date) : new Date()
+
+  const baseline: TReminderFields = savedFields ?? { title: reminder?.title || '', notes: reminder?.notes || '', time: reminder?.time || '' }
+  const hasChanges = titleChanged || notesChanged || timeChanged
+
+  //----------------------------------------------------------------------
+  // Effects
+  //----------------------------------------------------------------------
 
   useLayoutEffect(() => {
     positionDialog(dialogRef)
@@ -87,38 +106,69 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
     }
   }, [showAnimations])
 
-  const getCurrentTitle = useCallback((): string => reminder?.title || '', [reminder?.title])
+  // A different reminder (the next IP item): forget the last one's saved values and edits
+  useLayoutEffect(() => {
+    setSavedFields(null)
+    setTitleChanged(false)
+    setNotesChanged(false)
+    setTimeChanged(false)
+  }, [reminderId])
 
-  const getCurrentNotes = useCallback((): string => reminder?.notes || '', [reminder?.notes])
+  // Moving to another IP item keeps this dialog mounted, so the zoom above only plays on first open.
+  // Slide the new item in, as the task dialog does (from the right going forward, from the left going back).
+  useLayoutEffect(() => {
+    const prevIndex = prevIPIndexRef.current
+    prevIPIndexRef.current = typeof currentIPIndex === 'number' ? currentIPIndex : null
+    const dialog = dialogRef.current
+    if (!dialog || !showAnimations || typeof prevIndex !== 'number' || typeof currentIPIndex !== 'number' || prevIndex === currentIPIndex) return
+    playDialogEnterAnimation(dialog, currentIPIndex > prevIndex)
+  }, [currentIPIndex])
 
-  const getCurrentTime = useCallback((): string => reminder?.time || '', [reminder?.time])
+  //----------------------------------------------------------------------
+  // Edits
+  //----------------------------------------------------------------------
 
-  const getEditedTitle = useCallback((): string => inputRef?.current?.getValue() || getCurrentTitle(), [getCurrentTitle])
+  const getEditedFields = (): TReminderFields => ({
+    title: inputRef?.current?.getValue() || baseline.title,
+    notes: notesInputRef?.current?.getValue() ?? baseline.notes,
+    time: timeInputRef?.current?.value ?? baseline.time,
+  })
 
-  const getEditedNotes = useCallback((): string => notesInputRef?.current?.getValue() ?? getCurrentNotes(), [getCurrentNotes])
+  /** The reminder as the plugin should see it: with anything Update already saved */
+  const getItemForAction = () => ({
+    ...item,
+    sectionCode: item?.sectionCode || sectionCode,
+    reminder: savedFields && reminder ? { ...reminder, title: savedFields.title, notes: savedFields.notes, time: savedFields.time || undefined } : reminder,
+  })
 
-  const getEditedTime = useCallback((): string => timeInputRef?.current?.value ?? getCurrentTime(), [getCurrentTime])
+  /**
+   * Unsaved edits to send along with an action (only the fields that changed).
+   * Omit updatedContent when the title is unchanged. An empty string is applied as the new title
+   * and fails with "Reminder text cannot be empty" (notes-only and time-only Updates).
+   */
+  const getPendingEdits = (): {| updatedContent?: string, updatedNotes?: string, updatedTime?: string |} => {
+    const edited = getEditedFields()
+    const payload: {| updatedContent?: string, updatedNotes?: string, updatedTime?: string |} = {}
+    if (edited.title !== baseline.title) payload.updatedContent = edited.title
+    if (edited.notes !== baseline.notes) payload.updatedNotes = edited.notes
+    if (edited.time !== baseline.time) payload.updatedTime = edited.time
+    return payload
+  }
 
-  const buildUpdatedPayload = useCallback((): {| updatedContent: string, updatedNotes ?: string, updatedTime ?: string |} => {
-  const editedTitle = getEditedTitle()
-  const editedNotes = getEditedNotes()
-  const editedTime = getEditedTime()
-  const payload: {| updatedContent: string, updatedNotes?: string, updatedTime?: string |} = { updatedContent: editedTitle }
-if (notesHasChanged || editedNotes !== getCurrentNotes()) {
-  payload.updatedNotes = editedNotes
-}
-if (timeHasChanged || editedTime !== getCurrentTime()) {
-  payload.updatedTime = editedTime
-}
-return payload
-  }, [getCurrentNotes, getCurrentTime, getEditedNotes, getEditedTime, getEditedTitle, notesHasChanged, timeHasChanged])
+  const clearChangeFlags = () => {
+    setTitleChanged(false)
+    setNotesChanged(false)
+    setTimeChanged(false)
+  }
+
+  //----------------------------------------------------------------------
+  // IP navigation & closing
+  //----------------------------------------------------------------------
 
   const handleIPItemProcessed = useCallback(
     (skippedItem?: boolean = false, skipForward?: boolean = true) => {
       logDebug('DialogForReminderItems', `handleIPItemProcessed skipped=${String(skippedItem)} skipForward=${String(skipForward)}`)
-      setContentHasChanged(false)
-      setNotesHasChanged(false)
-      setTimeHasChanged(false)
+      clearChangeFlags()
       setReactSettings((prevSettings) =>
         buildReactSettingsAfterIPAdvance(prevSettings, {
           skippedItem,
@@ -152,169 +202,149 @@ return payload
       if (showAnimations) {
         setAnimationClass('zoom-out')
       }
-      setTimeout(() => {
-        setReactSettings((prevSettings) => ({
-          ...prevSettings,
-          dialogData: {
-            ...prevSettings.dialogData,
-            isOpen: false,
-            isTask: true,
-          },
-        }))
-        onClose(forceClose)
-      }, showAnimations ? 300 : 0)
+      setTimeout(
+        () => {
+          setReactSettings((prevSettings) => ({
+            ...prevSettings,
+            dialogData: {
+              ...prevSettings.dialogData,
+              isOpen: false,
+              isTask: true,
+            },
+          }))
+          onClose(forceClose)
+        },
+        showAnimations ? 300 : 0,
+      )
     },
     [handleIPItemProcessed, onClose, reactSettings?.interactiveProcessing, setReactSettings, showAnimations],
   )
 
-  const handleSkipClick = useCallback(
-    (skipForward: boolean) => {
-      if (!reactSettings?.interactiveProcessing) return
-      handleIPItemProcessed(true, skipForward)
-    },
-    [handleIPItemProcessed, reactSettings?.interactiveProcessing],
-  )
+  const handleSkipClick = (skipForward: boolean) => {
+    if (!reactSettings?.interactiveProcessing) return
+    handleIPItemProcessed(true, skipForward)
+  }
 
-  const handleBackNavigateClick = useCallback(() => {
+  const handleBackNavigateClick = () => {
     if (!reactSettings?.interactiveProcessing) return
     logDebug('DialogForReminderItems', 'handleBackNavigateClick')
     setReactSettings((prevSettings) => buildReactSettingsForIPBackNavigate(prevSettings))
-  }, [reactSettings?.interactiveProcessing, setReactSettings])
+  }
 
-const handleTimeChange = useCallback(() => {
-  setTimeHasChanged(true)
-}, [])
+  //----------------------------------------------------------------------
+  // Actions
+  //----------------------------------------------------------------------
 
-  const handleButtonClick = useCallback(
-    (event: MouseEvent, controlStr: string, handlingFunction: string, sectionCodesToRefresh: Array<TSectionCodeOrLogical> = []) => {
-      const { metaKey } = extractModifierKeys(event)
-      logDebug('DialogForReminderItems/handleButtonClick', `controlStr=${controlStr} handlingFunction=${handlingFunction}`)
+  const handleButtonClick = (event: MouseEvent, controlStr: string, handlingFunction: string, sectionCodesToRefresh: Array<TSectionCodeOrLogical> = []) => {
+    const { metaKey } = extractModifierKeys(event)
+    logDebug('DialogForReminderItems/handleButtonClick', `controlStr=${controlStr} handlingFunction=${handlingFunction}`)
 
-      if (!item || !reminder) {
-        logWarn('DialogForReminderItems', 'Button click with no reminder item')
+    if (!item || !reminder) {
+      logWarn('DialogForReminderItems', 'Button click with no reminder item')
+      return
+    }
+
+    // Resolve ITEM_ORIG_SECTION -> sectionCode; no longer auto-prepend source section
+    const sectionCodesToSend = resolveSectionCodesToRefresh(sectionCodesToRefresh, sectionCode)
+    const itemForAction = getItemForAction()
+
+    if (handlingFunction === 'openURL') {
+      if (!reminder.id) {
+        logWarn('DialogForReminderItems', 'openURL requested but reminder.id missing')
         return
       }
+      const url = getAppleRemindersOpenURL(reminder.id)
+      sendActionToPlugin('openURL', { ...detailsMessageObject, actionType: 'openURL', controlStr, url, item: itemForAction }, 'Dialog open reminder in Reminders app', true)
+      return
+    }
 
-      const currentTitle = getCurrentTitle()
-      const editedTitle = getEditedTitle()
-      const editedNotes = getEditedNotes()
-      const editedTime = getEditedTime()
-      const titleActuallyChanged = editedTitle !== currentTitle
-      const notesActuallyChanged = editedNotes !== getCurrentNotes()
-      const timeActuallyChanged = editedTime !== getCurrentTime()
-      const hasPendingEdits =
-        titleActuallyChanged || notesActuallyChanged || timeActuallyChanged || contentHasChanged || notesHasChanged || timeHasChanged
+    const pendingEdits = getPendingEdits()
+    const hasPendingEdits = pendingEdits.updatedContent !== undefined || pendingEdits.updatedNotes !== undefined || pendingEdits.updatedTime !== undefined
+    if (handlingFunction === 'updateReminderContent' && !hasPendingEdits) {
+      logDebug('DialogForReminderItems/handleButtonClick', `skipping no-op updateReminderContent`)
+      clearChangeFlags()
+      return
+    }
 
-      // Resolve ITEM_ORIG_SECTION -> sectionCode; no longer auto-prepend source section
-      const sectionCodesToSend = resolveSectionCodesToRefresh(sectionCodesToRefresh, sectionCode)
-
-      const itemForAction = {
-        ...item,
-        sectionCode: item.sectionCode || sectionCode,
-      }
-
-      if (handlingFunction === 'openURL') {
-        if (!reminder.id) {
-          logWarn('DialogForReminderItems', 'openURL requested but reminder.id missing')
-          return
-        }
-        const url = getAppleRemindersOpenURL(reminder.id)
-        sendActionToPlugin(
-          'openURL',
-          { ...detailsMessageObject, actionType: 'openURL', controlStr, url, item: itemForAction },
-          'Dialog open reminder in Reminders app',
-          true,
-        )
-        return
-      }
-
-      const editPayload = hasPendingEdits ? buildUpdatedPayload() : { updatedContent: '' }
-      const dataToSend = {
+    sendActionToPlugin(
+      handlingFunction,
+      {
         ...detailsMessageObject,
         actionType: handlingFunction,
         controlStr,
         item: itemForAction,
         sectionCodes: sectionCodesToSend,
-        ...editPayload,
-      }
+        ...pendingEdits,
+      },
+      `Dialog requesting ${handlingFunction}`,
+      true,
+    )
+    clearChangeFlags()
 
-      if (handlingFunction === 'updateReminderContent') {
-        if (!titleActuallyChanged && !notesActuallyChanged && !timeActuallyChanged && !contentHasChanged && !notesHasChanged && !timeHasChanged) {
-          logDebug('DialogForReminderItems/handleButtonClick', `skipping no-op updateReminderContent`)
-          setContentHasChanged(false)
-          setNotesHasChanged(false)
-          setTimeHasChanged(false)
-          return
-        }
-      }
-
-      sendActionToPlugin(handlingFunction, dataToSend, `Dialog requesting ${handlingFunction}`, true)
-      setContentHasChanged(false)
-      setNotesHasChanged(false)
-      setTimeHasChanged(false)
-
-      if (controlStr === 'openreminder') {
-        return
-      }
-
-      if (!reactSettings?.interactiveProcessing) {
-        setAnimationClass('zoom-out')
-      }
-      if (!metaKey) {
-        setTimeout(() => {
-          closeDialog(false)
-        }, 300)
-      } else {
+    if (!reactSettings?.interactiveProcessing) {
+      setAnimationClass('zoom-out')
+    }
+    if (!metaKey) {
+      setTimeout(() => {
         closeDialog(false)
-      }
-    },
-    [
-      buildUpdatedPayload,
-      closeDialog,
-      contentHasChanged,
-      detailsMessageObject,
-      getCurrentNotes,
-      getCurrentTime,
-      getCurrentTitle,
-      getEditedNotes,
-      getEditedTime,
-      getEditedTitle,
-      item,
-      notesHasChanged,
-      reactSettings?.interactiveProcessing,
-      reminder,
-      sectionCode,
-      sendActionToPlugin,
-      timeHasChanged,
-    ],
-  )
+      }, 300)
+    } else {
+      closeDialog(false)
+    }
+  }
 
-const handleEnterPress = useCallback(() => {
-  handleButtonClick(({}: any), 'updateReminderContent', 'updateReminderContent', ['ITEM_ORIG_SECTION'])
-  }, [handleButtonClick])
+  /** Update: save the text, notes and time, and keep the dialog open to do something else with the reminder */
+  const handleSaveAndStay = () => {
+    if (!item || !reminder) return
+    const pendingEdits = getPendingEdits()
+    const edited = getEditedFields()
+    sendActionToPlugin(
+      'updateReminderContent',
+      {
+        ...detailsMessageObject,
+        actionType: 'updateReminderContent',
+        controlStr: 'updateReminderContent',
+        item: getItemForAction(),
+        sectionCodes: resolveSectionCodesToRefresh(['ITEM_ORIG_SECTION'], sectionCode),
+        ...pendingEdits,
+      },
+      'Dialog saving reminder edits (staying open)',
+      true,
+    )
+    setSavedFields(edited)
+    clearChangeFlags()
+    // Dismiss the on-screen keyboard, so the rest of the dialog is visible again
+    const active: any = document.activeElement
+    if (isTouchDevice && active?.blur) active.blur()
+  }
 
-const handleContentChange = useCallback((_updatedContent: string) => {
-  setContentHasChanged(true)
-}, [])
+  /** Return: save and close (or go on to the next item in Interactive Processing) */
+  const handleEnterPress = () => {
+    handleButtonClick(({}: any), 'updateReminderContent', 'updateReminderContent', ['ITEM_ORIG_SECTION'])
+  }
 
-const handleNotesChange = useCallback((_updatedNotes: string) => {
-  setNotesHasChanged(true)
-}, [])
+  const handleRevert = () => {
+    clearChangeFlags()
+    setEditorKey((k) => k + 1)
+  }
 
-const handleDateSelect = useCallback(
-  (date: Date) => {
+  const handleDateSelect = (date: Date) => {
     if (!date) return
     const isoDateStr = hyphenatedDateString(date)
     handleButtonClick(({}: any), isoDateStr, 'rescheduleReminder', ['ITEM_ORIG_SECTION'])
-setResetCalendar(true)
-setTimeout(() => setResetCalendar(false), 0)
-    },
-[handleButtonClick],
-  )
+    setResetCalendar(true)
+    setTimeout(() => setResetCalendar(false), 0)
+  }
 
-const repositionCalendarForPicker = useCallback((): void => {
-  positionDialog(dialogRef)
-}, [positionDialog])
+  /** When the calendar opens the dialog grows downward: keep its top where it is unless it would run off the bottom */
+  const repositionCalendarForPicker = (): void => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const rect = dialog.getBoundingClientRect()
+    const headerHeight = parseInt(getComputedStyle((document.documentElement: any)).getPropertyValue('--noteplan-header-height') || '0', 10)
+    const newTop = getTopAfterDialogGrows(rect.top, rect.height, window.visualViewport?.height ?? window.innerHeight, 40 + headerHeight, 12)
+    if (newTop !== rect.top) dialog.style.top = `${newTop}px`
+  }
 
   //----------------------------------------------------------------------
   // Validate after hooks
@@ -325,166 +355,221 @@ const repositionCalendarForPicker = useCallback((): void => {
     return null
   }
 
-// Day-scale reschedule only (week/month/quarter shortcuts omitted for reminders)
-// ITEM_ORIG_SECTION resolves at click time to the open item's sectionCode (source section to refresh).
-const moveButtons: Array<DialogButtonProps> = [
-  { label: 'today', controlStr: 't', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT', 'TB'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to today' },
-  { label: '+1d', controlStr: '+1d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to tomorrow' },
-  { label: '+1b', controlStr: '+1b', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to next business day' },
-  { label: '+2d', controlStr: '+2d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to 2 days later' },
-  { label: '+3d', controlStr: '+3d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to 3 days later' },
-  { label: 'Unsched', controlStr: 'unsched', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'REM'], handlingFunction: 'rescheduleReminder', description: 'Remove due date from this reminder' },
-]
+  // Day-scale reschedule only (week/month/quarter shortcuts omitted for reminders)
+  // ITEM_ORIG_SECTION resolves at click time to the open item's sectionCode (source section to refresh).
+  const dayButtons: Array<DialogButtonProps> = [
+    { label: 'today', controlStr: 't', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT', 'TB'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to today' },
+    { label: '+1d', controlStr: '+1d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to tomorrow' },
+    { label: '+1b', controlStr: '+1b', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to next business day' },
+    { label: '+2d', controlStr: '+2d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to 2 days later' },
+    { label: '+3d', controlStr: '+3d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], handlingFunction: 'rescheduleReminder', description: 'Re-schedule to 3 days later' },
+  ]
+  if (sectionCode === 'DT') {
+    dayButtons.splice(0, 1) // remove 'today' when already in Today
+  }
+  // Outcomes finish with the reminder; edits change it but keep it
+  const outcomeButtons: Array<DialogButtonProps> = [
+    {
+      label: 'Complete',
+      controlStr: 'completereminder',
+      description: 'Complete reminder',
+      handlingFunction: 'completeReminder',
+      icons: [{ className: 'fa-regular fa-circle-check', position: 'left' }],
+      sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
+    },
+    {
+      label: 'To task',
+      controlStr: 'converttotoday',
+      description: "Convert to a task in today's note (and delete the reminder)",
+      handlingFunction: 'convertReminderToTask',
+      icons: [{ className: 'fa-regular fa-circle', position: 'left' }],
+      sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT', 'TB'],
+    },
+    {
+      label: 'Delete',
+      controlStr: 'deletereminder',
+      description: 'Delete reminder',
+      handlingFunction: 'deleteReminder',
+      icons: [{ className: 'fa-regular fa-trash-can', position: 'left' }],
+      sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
+    },
+  ]
+  const editButtons: Array<DialogButtonProps> = []
+  if (canOpenInReminders) {
+    editButtons.push({
+      label: 'Open in Reminders',
+      controlStr: 'openreminder',
+      description: 'Open in Apple Reminders',
+      handlingFunction: 'openURL',
+      icons: [{ className: 'fa-regular fa-arrow-up-right-from-square', position: 'left' }],
+      sectionCodesToRefresh: [],
+    })
+  }
 
-if (sectionCode === 'DT') {
-  moveButtons.splice(0, 1) // remove 'today' when already in Today
-}
-
-const actionButtons: Array<DialogButtonProps> = [
-  {
-    label: '',
-    controlStr: 'completereminder',
-    description: 'Complete reminder',
-    handlingFunction: 'completeReminder',
-    icons: [{ className: 'fa-regular fa-circle-check', position: 'left' }],
-    sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
-  },
-  {
-    label: 'Convert to',
-    controlStr: 'converttotoday',
-    description: "Convert to task in today's note (and delete reminder)",
-    handlingFunction: 'convertReminderToTask',
-    icons: [{ className: 'fa-regular fa-circle', position: 'right' }],
-    sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT', 'TB'],
-  },
-]
-
-if (canOpenInReminders) {
-  actionButtons.push({
-    label: 'Open',
-    controlStr: 'openreminder',
-    description: 'Open in Apple Reminders',
-    handlingFunction: 'openURL',
-    icons: [{ className: 'fa-regular fa-arrow-up-right-from-square', position: 'right' }],
-    sectionCodesToRefresh: [],
-  })
-}
-
-actionButtons.push(
-  {
-    label: '',
-    controlStr: 'deletereminder',
-    description: 'Delete reminder',
-    handlingFunction: 'deleteReminder',
-    icons: [{ className: 'fa-regular fa-trash-can', position: 'left' }],
-    sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
-  },
-)
+  // Footer status: when it's due, or how overdue
+  const todayISO = getTodaysDateHyphenated()
+  const daysToDue = reminder.date ? daysFromToday(reminder.date, todayISO) : null
+  const dueStatus = daysToDue != null ? getDueStatus(null, '', null, todayISO, undefined, daysToDue) : { text: 'No due date', isUrgent: false }
 
   const showBackNavigate = canNavigateBackInIP(currentIPIndex)
-
-  const titleParts: Array<string> = []
-  if (reminder.listname) titleParts.push(reminder.listname)
-  if (reminder.date) titleParts.push(reminder.date)
-  if (reminder.time) titleParts.push(reminder.time)
-  const fromLabel = titleParts.length > 0 ? titleParts.join(' · ') : 'Apple Reminders'
+  const ipPosition = typeof currentIPIndex === 'number' ? currentIPIndex + 1 : 0 // 1-based position of this item in IP
+  const showIPStatus = Boolean(interactiveProcessing) && ipPosition > 0
+  const ipProgressPercent = showIPStatus && totalTasks ? Math.min(100, Math.round((ipPosition / totalTasks) * 1000) / 10) : 0
 
   logDebug('DialogForReminderItems', `Rendering reminder "${reminder.title || ''}" section=${String(sectionCode)}`)
 
+  // Render one action button from its config (icons left/right of the label)
+  const renderActionButton = (button: DialogButtonProps, extraClassName: string = ''): React.Node => (
+    <button
+      key={button.controlStr}
+      className={`PCButton ${extraClassName}`}
+      title={button.description ?? ''}
+      onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction, button.sectionCodesToRefresh ?? [])}
+    >
+      {button.icons
+        ?.filter((icon) => icon.position === 'left')
+        .map((icon) => (
+          <i key={icon.className} className={icon.className}></i>
+        ))}
+      {button.label !== '' ? <span className="buttonLabel">{button.label}</span> : null}
+      {button.icons
+        ?.filter((icon) => icon.position === 'right')
+        .map((icon) => (
+          <i key={icon.className} className={icon.className}></i>
+        ))}
+    </button>
+  )
+
+  const inputsKey = `${reminderId}-${editorKey}`
+
   return (
-    <dialog className={`itemControlDialog reminderControlDialog ${animationClass}`} aria-labelledby="Reminder Actions Dialog" ref={dialogRef}>
+    // CSS: shares the task dialog's .taskControlDialog styles; reminder-only bits are under .reminderControlDialog in DashboardDialog.css
+    <dialog className={`itemControlDialog taskControlDialog reminderControlDialog ${animationClass}`} aria-labelledby="Reminder Actions Dialog" ref={dialogRef}>
       <div className="dialogTitle">
         <div className="preText">List:</div>
         <div className="dialogItemNote reminderDialogFromLabel">
-          <i
-            className="fa-regular fa-bell pad-right reminderDialogBellIcon"
-            style={reminder.color ? { color: reminder.color } : undefined}
-          />
-          {fromLabel}
+          <i className="fa-regular fa-bell reminderDialogBellIcon" style={reminder.color ? { color: reminder.color } : undefined} />
+          <span>{reminder.listname || 'Apple Reminders'}</span>
         </div>
         <div className="dialog-top-right">
-          {interactiveProcessing && currentIPIndex !== undefined && (
+          {showIPStatus && (
             <span className="interactive-processing-status">
               {showBackNavigate && (
                 <button className="skip-button" onClick={handleBackNavigateClick} title="Go back to previous item">
                   <i className="fa-solid fa-backward"></i>
                 </button>
               )}
-              <span>{currentIPIndex + 1}</span>/<span>{totalTasks}</span>
+              <span className="ipCount">
+                <b>{ipPosition}</b> of {totalTasks}
+              </span>
               <button className="skip-button" onClick={() => handleSkipClick(true)} title="Skip this item">
                 <i className="fa-solid fa-forward"></i>
               </button>
             </span>
           )}
-          <button className="closeButton" onClick={() => closeDialog(true)}>
+          <button className="closeButton" onClick={() => closeDialog(true)} title="Close">
             <i className="fa-solid fa-circle-xmark"></i>
           </button>
         </div>
       </div>
+      {showIPStatus ? (
+        <div className="ipProgress" role="progressbar" aria-valuemin={0} aria-valuemax={totalTasks} aria-valuenow={ipPosition}>
+          <span style={{ width: `${ipProgressPercent}%` }}></span>
+        </div>
+      ) : null}
 
-      <div className="dialogBody">
-        <div className="buttonGrid reminderButtonGrid">
-          <div className="preText reminderDialogRowLabel">Reminder:</div>
-          <div id="reminderControlLine1" className="reminderDialogEditLine">
+      <div className="dialogBody taskDialogBody">
+        {/* Title, notes and time in one editor box, with status + Update in its footer ---------------- */}
+        <div className={`taskEditor ${hasChanges ? 'isDirty' : ''}`}>
+          <div className="taskEditorText">
             {/* $FlowFixMe[incompatible-type] */}
             <EditableInput
+              key={`title-${inputsKey}`}
               ref={inputRef}
-              initialValue={reminder.title || ''}
+              initialValue={baseline.title}
               className="fullTextInput dialogItemContent"
-              useTextArea={pluginData.platform === 'iOS'}
+              useTextArea={true}
               onEnterPress={handleEnterPress}
-              onChange={handleContentChange}
-              autofocusMe={true}
+              onChange={(value: string) => setTitleChanged(value !== baseline.title)}
+              // Not on iOS, where focusing brings up the keyboard and hides most of the dialog
+              autofocusMe={!isTouchDevice}
             />
           </div>
-
-          <div className="preText reminderDialogRowLabel">Notes:</div>
-          <div id="reminderControlLineNotes" className="reminderDialogEditLine">
+          <div className="reminderNotesText">
             {/* $FlowFixMe[incompatible-type] */}
             <EditableInput
+              key={`notes-${inputsKey}`}
               ref={notesInputRef}
-              initialValue={reminder.notes || ''}
-              placeholder="Notes (optional)"
+              initialValue={baseline.notes}
+              placeholder="Notes"
               className="fullTextInput dialogItemContent reminderNotesInput"
-              useTextArea={pluginData.platform === 'iOS'}
+              useTextArea={true}
               onEnterPress={handleEnterPress}
-              onChange={handleNotesChange}
+              onChange={(value: string) => setNotesChanged(value !== baseline.notes)}
               autofocusMe={false}
             />
-            <button
-              className="updateItemContentButton PCButton"
-              title="Update the reminder text, notes, and time"
-              onClick={(e) => handleButtonClick(e, 'updateReminderContent', 'updateReminderContent', ['ITEM_ORIG_SECTION'])}
-            >
-              Update
-            </button>
           </div>
+          <div className="taskEditorFooter">
+            <label className="reminderTimeField" title="Due time (optional)">
+              <i className="fa-regular fa-clock"></i>
+              <input
+                key={`time-${inputsKey}`}
+                ref={timeInputRef}
+                className="reminderTimeInput"
+                defaultValue={baseline.time}
+                placeholder="HH:MM"
+                aria-label="Due time"
+                onChange={(e) => setTimeChanged(e.currentTarget.value !== baseline.time)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleEnterPress()
+                }}
+              />
+            </label>
+            <span className={`taskEditorStatus ${dueStatus?.isUrgent ? 'isUrgent' : ''}`}>{dueStatus?.text ?? ''}</span>
+            {/* Revert / Update (and the Return hint) only appear once something has been changed */}
+            {hasChanges ? (
+              <>
+                <span className="taskEditorHint">
+                  {isDesktop ? (
+                    <>
+                      <kbd>↩</kbd> save &amp; {interactiveProcessing ? 'next' : 'close'}
+                    </>
+                  ) : null}
+                </span>
+                <button className="PCButton taskRevertButton" title="Discard your edits" onPointerDown={(e) => e.preventDefault()} onClick={handleRevert}>
+                  Revert
+                </button>
+                <button
+                  className="updateItemContentButton PCButton"
+                  title="Save the text, notes and time, and keep this dialog open to make other changes"
+                  onPointerDown={(e) => e.preventDefault()}
+                  onClick={handleSaveAndStay}
+                >
+                  Update
+                </button>
+              </>
+            ) : (
+              <span className="taskEditorHint"></span>
+            )}
+          </div>
+        </div>
 
-          <div className="preText reminderDialogRowLabel">Schedule:</div>
-          <div id="reminderControlDialogMoveControls" className="reminderDialogScheduleLine">
-            <input
-              ref={timeInputRef}
-              className="fullTextInput reminderTimeInput"
-              defaultValue={reminder.time || ''}
-              placeholder="HH:MM"
-              title="Due time (optional)"
-              onChange={handleTimeChange}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleEnterPress()
-                }
-              }}
-            />
-            {moveButtons.map((button, index) => (
-              <button
-                key={index}
-                className="PCButton"
-                title={button.description ?? ''}
-                onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction, button.sectionCodesToRefresh ?? [])}
-              >
-                {button.label}
-              </button>
-            ))}
+        {/* Reschedule ---------------- */}
+        <div className="taskDialogSection">
+          <div className="taskDialogLabel">Schedule</div>
+          <div id="reminderControlDialogMoveControls" className="taskDialogControls taskRescheduleControls">
+            <div className="buttonSegment daySegment">
+              {dayButtons.map((button) => (
+                <button
+                  key={button.controlStr}
+                  className="PCButton"
+                  title={button.description ?? ''}
+                  onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction, button.sectionCodesToRefresh ?? [])}
+                >
+                  <span className="buttonLabel">{button.label}</span>
+                </button>
+              ))}
+            </div>
             <CalendarPicker
               onSelectDate={handleDateSelect}
               positionFunction={repositionCalendarForPicker}
@@ -492,31 +577,29 @@ actionButtons.push(
               resetDateToDefault={resetCalendar}
               startingSelectedDate={startingSelectedDate || new Date()}
               shouldStartOpen={shouldStartCalendarOpen}
+              iconClassName="fa-regular fa-calendar-plus"
+              buttonText="Pick date"
             />
+            {reminder.date ?
+            <button
+              key="unsched"
+              className="PCButton"
+              title="Remove the due date from this reminder"
+              onClick={(e) => handleButtonClick(e, 'unsched', 'rescheduleReminder', ['ITEM_ORIG_SECTION', 'REM'])}>
+              <span className="buttonLabel">Unschedule</span>
+            </button>
+            : null}
           </div>
+        </div>
 
-          <div className="preText reminderDialogRowLabel">Actions:</div>
-          <div id="reminderControlDialogActions" className="reminderDialogActions">
-            {actionButtons.map((button, index) => (
-              <button
-                key={index}
-                className="PCButton"
-                title={button.description ?? ''}
-                onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction, button.sectionCodesToRefresh ?? [])}
-              >
-                {button.icons
-                  ?.filter((i) => i.position === 'left')
-                  .map((icon, i) => (
-                    <i key={`L${i}`} className={`${icon.className} ${button.label !== '' ? 'pad-right' : ''}`} />
-                  ))}
-                {button.label}
-                {button.icons
-                  ?.filter((i) => i.position === 'right')
-                  .map((icon, i) => (
-                    <i key={`R${i}`} className={`${icon.className} ${button.label !== '' ? 'pad-left' : ''}`} />
-                  ))}
-              </button>
-            ))}
+        {/* Actions: outcomes, then edits ---------------- */}
+        <div className="taskDialogSection">
+          <div className="taskDialogLabel">Actions</div>
+          <div id="reminderControlDialogActions" className="taskDialogControls taskActionControls">
+            <div className="taskOutcomeButtons">
+              {outcomeButtons.map((button) => renderActionButton(button, button.controlStr === 'completereminder' ? 'primaryAction' : ''))}
+            </div>
+            {editButtons.length > 0 ? <div className="taskEditButtons">{editButtons.map((button) => renderActionButton(button))}</div> : null}
           </div>
         </div>
       </div>
