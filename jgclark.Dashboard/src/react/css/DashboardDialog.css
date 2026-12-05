@@ -723,9 +723,10 @@ dialog:modal {
   align-items: start;
 }
 .taskDialogLabel {
-  /* font-size: 0.68rem; */
   font-weight: 600;
-  /* letter-spacing: 0.02em; */
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.05rem;
   color: var(--fg-placeholder-color);
   justify-self: stretch;
   text-align: end;

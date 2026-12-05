@@ -556,7 +556,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
 
         {/* Reschedule ---------------- */}
         <div className="taskDialogSection">
-          <div className="taskDialogLabel">Reschedule</div>
+          <div className="taskDialogLabel">Schedule</div>
           <div id="reminderControlDialogMoveControls" className="taskDialogControls taskRescheduleControls">
             <div className="buttonSegment daySegment">
               {dayButtons.map((button) => (
