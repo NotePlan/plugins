@@ -123,7 +123,7 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
     key: 'excludedFolders',
     label: 'Folders to Exclude',
     description:
-      "Comma-separated list of folder(s) to ignore when selecting open tasks/checklists to show. The matches are partial, so 'Work' will exclude 'Work' and 'Work/CompanyA' etc. To ignore notes at the top-level (not in a folder), include '/' in the list. (@Trash is always ignored, but other special folders need to be specified, e.g. @Archive, @Templates.)",
+      "Comma-separated list of folder(s) to ignore when selecting open tasks/checklists to show. The matches are partial, so 'Work' will exclude 'Work' and 'Work/CompanyA' etc. To ignore notes at the top-level (not in a folder), include '/' in the list. (@Trash and @Templates are always ignored. Other special folders need to be specified where a section can show them, e.g. @Archive in a #tag section.)",
     type: 'input',
     default: '@Archive, @Templates, @Searches, @WindowSets',
     compactDisplay: true,

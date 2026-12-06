@@ -16,6 +16,7 @@ import {
   scheduleTagMentionCacheGeneration,
   WANTED_PARA_TYPES,
 } from './tagMentionCache'
+import { withTemplatesFolderAlwaysExcluded } from './templateFolderExclusion'
 import { filenameIsInFuture, includesScheduledFutureDate } from '@helpers/dateTime'
 import { stringListOrArrayToArray } from '@helpers/dataManipulation'
 import { clo, logDebug, logError, logInfo, logTimer, logWarn, timer } from '@helpers/dev'
@@ -116,10 +117,14 @@ export async function getTaggedSectionData(
           source = 'using API'
         }
 
-        // Get the included and excluded folders
+        // Get the included and excluded folders.
+        // excludeSpecialFolders stays false so a perspective can still show other @ folders (for example @Archive).
+        // @Templates is always excluded, even when this perspective's Folders to Exclude list omits it.
         const includedFolders = config.includedFolders ? stringListOrArrayToArray(config.includedFolders, ',').map((folder) => folder.trim()) : []
-        const excludedFolders = config.excludedFolders ? stringListOrArrayToArray(config.excludedFolders, ',').map((folder) => folder.trim()) : []
-        const allowedFolders = getFoldersMatching(includedFolders,false, excludedFolders)
+        const excludedFolders = withTemplatesFolderAlwaysExcluded(
+          config.excludedFolders ? stringListOrArrayToArray(config.excludedFolders, ',').map((folder) => folder.trim()) : [],
+        )
+        const allowedFolders = getFoldersMatching(includedFolders, false, excludedFolders)
 
         // Get allowed teamspaces
         const allowedTeamspaceIDs = resolveAllowedTeamspaceIDs(config)

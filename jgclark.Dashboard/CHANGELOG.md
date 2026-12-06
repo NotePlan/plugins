@@ -5,6 +5,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 ## [2.7.0] 2026-12-04
 ### Changes
+- Fix: #tag and Search sections no longer include tasks from the `@Templates` folder. This aligns with all other sections. (thanks, @dwertheimer; closes #802)
 - Change: Redesigned Edit / Interactive Processing dialog for Tasks, Reminders and Projects items. It should be more responsive on smaller devices, and provides clearer button labels. (Thanks for the code, @dwertheimer.) Changes include:
   - The item text shows more formatting, as on Dashboard rows (links, tags and priorities styled). Click the text to edit the raw text, with the cursor where you clicked (or use the pencil in its footer); the eye button, Revert or Update go back to the formatted view.
   - Some move/reschedule-to dates are now in a "Later" sub-menu.
