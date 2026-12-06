@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for tasks
 // Called by TaskItem component
-// Last updated 2026-12-05 for v2.7.0 by @jgclark & @CursorAI (Add item opens on Checklist when the line is one)
+// Last updated 2026-12-06 for v2.7.0 by @jgclark & @CursorAI (Add text note sends the typed text)
 //--------------------------------------------------------------------------
 // Notes:
 // - onClose & detailsMessageObject are passed down from Dashboard.jsx::handleDialogClose
@@ -663,7 +663,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
 
   function handleButtonClick(event: MouseEvent | KeyboardEvent, controlStr: string, handlingFunction: string, sectionCodesToRefresh: Array<TSectionCodeOrLogical>, commentText?: string) {
     if (controlStr === 'qath' && openAddDialogForNewTask()) return
-    // Add comment asks for the text first. The text arrives on the second call, after the prompt is submitted.
+    // Add text note asks for the text first. The text arrives on the second call, after the prompt is submitted.
     if (controlStr === 'addtextnote' && (commentText == null || commentText.trim() === '')) {
       setTextNotePromptOpen(true)
       return
@@ -711,8 +711,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
         actionType: handlingFunction,
         controlStr: controlStr,
         updatedContent: contentActuallyChanged ? inputValue : '',
-        // Comment text is separate from updatedContent, which is a pending edit of the item itself
-        userInputObj: controlStr === 'addcomment' ? { commentText: (commentText ?? '').trim() } : undefined,
+        // Comment text is separate from updatedContent, which is a pending edit of the item itself.
+        userInputObj: controlStr === 'addtextnote' ? { commentText: (commentText ?? '').trim() } : undefined,
         sectionCodes: sectionCodesToSend,
       }
       if (contentActuallyChanged) {
@@ -722,7 +722,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       setContentHasChanged(false)
     }
 
-    // Don't close dialog yet if openNote, a priority button, or Add comment was clicked
+    // Don't close dialog yet if openNote, a priority button, or Add text note was clicked
     if (controlStr === 'openNote' || controlStr.startsWith('pri') || controlStr === 'addtextnote') {
       if (controlStr === 'addtextnote') {
         setTextNotePromptOpen(false)
