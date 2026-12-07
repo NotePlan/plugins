@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for tasks
 // Called by TaskItem component
-// Last updated 2026-12-06 for v2.7.0 by @jgclark & @CursorAI (Add text note sends the typed text)
+// Last updated 2026-12-06 for v2.7.1 by @dwertheimer & Claude (Notes/Children row and editor; Add text note types into it)
 //--------------------------------------------------------------------------
 // Notes:
 // - onClose & detailsMessageObject are passed down from Dashboard.jsx::handleDialogClose
@@ -21,6 +21,8 @@ import { findLatestLineContent, getCompleteThenLabel, getDueStatus, getTopAfterD
 import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
 import { playDialogEnterAnimation as playIPEnterAnimation, playDialogExitAnimation as playIPExitAnimation } from './dialogTransitions.js'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
+import TaskChildrenEditor from './TaskChildrenEditor.jsx'
+import { getTextOffsetAtPoint } from './textOffsetAtPoint.js'
 import { getTodaysDateHyphenated, hyphenatedDateString } from '@helpers/dateTime'
 import { daysBeforeDueDate } from '@helpers/dueStartDates'
 import { clo, clof, JSP, logDebug, logInfo, logWarn } from '@helpers/dev'
@@ -102,32 +104,20 @@ function useOnScreenKeyboardVisible(enabled: boolean): boolean {
 }
 
 /**
- * Character offset within container's text of the point clicked, or null if the browser can't say.
- * (caretRangeFromPoint is WebKit's, which NotePlan uses; caretPositionFromPoint is the standard one.)
+ * The dialog has grown downward (calendar, lines underneath). Keep its top where it is, and only lift it
+ * if the new bottom would run off the viewport.
+ * @param {?HTMLElement} dialog
+ * @param {string} why - for the log
  */
-function getTextOffsetAtPoint(container: HTMLElement, x: number, y: number): ?number {
-  const doc: any = document
-  let node: ?Node = null
-  let offset = 0
-  if (typeof doc.caretRangeFromPoint === 'function') {
-    const range = doc.caretRangeFromPoint(x, y)
-    if (range) {
-      node = range.startContainer
-      offset = range.startOffset
-    }
-  } else if (typeof doc.caretPositionFromPoint === 'function') {
-    const position = doc.caretPositionFromPoint(x, y)
-    if (position) {
-      node = position.offsetNode
-      offset = position.offset
-    }
-  }
-  if (!node || !container.contains(node)) return null
-  const before: any = (document: any).createRange() // flow-typed's Range here lacks setStart/setEnd
-  before.setStart(container, 0)
-  before.setEnd(node, offset)
-  return before.toString().length
+function liftDialogToFit(dialog: ?HTMLElement, why: string): void {
+  if (!dialog) return
+  const rect = dialog.getBoundingClientRect()
+  const headerHeight = parseInt(getComputedStyle((document.documentElement: any)).getPropertyValue('--noteplan-header-height') || '0', 10)
+  const newTop = getTopAfterDialogGrows(rect.top, rect.height, window.visualViewport?.height ?? window.innerHeight, 40 + headerHeight, 12)
+  logDebug('DialogForTaskItems', `${why}: top ${rect.top} -> ${newTop} (height ${rect.height})`)
+  if (newTop !== rect.top) dialog.style.top = `${newTop}px`
 }
+
 
 const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDialog, setHiddenForAdd }: Props): React.Node => {
   //----------------------------------------------------------------------
@@ -165,9 +155,27 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const [showRawText, setShowRawText] = useState(false)
   // Text just sent with Update, shown until this item's data catches up (or we move to another item)
   const [savedContent, setSavedContent] = useState<?string>(null)
-  // Add text note: prompt for text, then insert it as an indented child paragraph
-  const [textNotePromptOpen, setTextNotePromptOpen] = useState(false)
-  const [textNoteDraft, setTextNoteDraft] = useState('')
+  // The lines underneath the item: opened from the ellipsis in this dialog, or by clicking the ellipsis on the Dashboard row.
+  // Stays open when Interactive Processing moves to the next item, so you can read each one's notes in turn.
+  const [childrenOpen, setChildrenOpen] = useState<boolean>(Boolean(detailsMessageObject?.openChildren))
+  // Lines saved under this item from here, so the ellipsis shows the new state before the Dashboard data catches up
+  const [savedChildCount, setSavedChildCount] = useState<?number>(null)
+  // Bumped by 'Add text note': the lines-underneath box opens (if needed) in raw mode with the caret on a new last line
+  const [childrenEditRequest, setChildrenEditRequest] = useState(0)
+
+  // While the lines underneath are shown, the dialog grows as they load and as you type: keep it on screen
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!childrenOpen || !dialog || typeof ResizeObserver === 'undefined') return undefined
+    let lastHeight = dialog.getBoundingClientRect().height
+    const observer = new ResizeObserver(() => {
+      const height = dialog.getBoundingClientRect().height
+      if (height > lastHeight) liftDialogToFit(dialog, 'lines underneath grew')
+      lastHeight = height
+    })
+    observer.observe(dialog)
+    return () => observer.disconnect()
+  }, [childrenOpen])
 
   // Each new item (e.g. the next one in Interactive Processing) starts formatted again
   const itemIDForReset = detailsMessageObject?.item?.ID
@@ -189,8 +197,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   useEffect(() => {
     setShowRawText(false)
     setSavedContent(null)
-    setTextNotePromptOpen(false)
-    setTextNoteDraft('')
+    setSavedChildCount(null)
+    setChildrenEditRequest(0)
   }, [itemIDForReset])
 
   // Editor just swapped in for the formatted text: focus it with the caret where the user clicked.
@@ -299,6 +307,15 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   logDebug('DialogForTaskItems', `thisSectionCode=${String(thisSectionCode)}`)
 
   const isDesktop = pluginData.platform === 'macOS'
+  const hasChildren = savedChildCount != null ? savedChildCount > 0 : Boolean(para?.hasChild)
+
+  // Lines underneath were saved: refresh this item's section so its row (and ellipsis) match the note
+  const handleChildrenSaved = (lineCount: number) => {
+    setSavedChildCount(lineCount)
+    if (thisSectionCode) {
+      sendActionToPlugin('refreshSomeSections', { actionType: 'refreshSomeSections', sectionCodes: [thisSectionCode] }, 'Dialog saved lines underneath item', true)
+    }
+  }
   const monthsToShow = 2 // fits on phones too, with the smaller cells set in DashboardDialog.css
 
   const resched = dashboardSettings?.rescheduleNotMove || pluginData?.dashboardSettings.rescheduleNotMove || false
@@ -437,7 +454,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     {
       label: 'Add text note',
       controlStr: 'addtextnote',
-      description: 'Add a text note to the item',
+      description: 'Add text line(s) underneath this item',
       handlingFunction: 'addTextNote',
       icons: [{ className: 'fa-regular fa-comment', position: 'left' }],
       sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
@@ -661,11 +678,13 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     return true
   }
 
-  function handleButtonClick(event: MouseEvent | KeyboardEvent, controlStr: string, handlingFunction: string, sectionCodesToRefresh: Array<TSectionCodeOrLogical>, commentText?: string) {
+  function handleButtonClick(event: MouseEvent | KeyboardEvent, controlStr: string, handlingFunction: string, sectionCodesToRefresh: Array<TSectionCodeOrLogical>) {
     if (controlStr === 'qath' && openAddDialogForNewTask()) return
     // Add text note asks for the text first. The text arrives on the second call, after the prompt is submitted.
-    if (controlStr === 'addtextnote' && (commentText == null || commentText.trim() === '')) {
-      setTextNotePromptOpen(true)
+    // Add text note: type it in the lines-underneath box, which saves it with the rest of those lines
+    if (controlStr === 'addtextnote') {
+      setChildrenOpen(true)
+      setChildrenEditRequest((n) => n + 1)
       return
     }
     const { metaKey } = extractModifierKeys(event) // Indicates whether ⌘-key was pressed
@@ -711,8 +730,6 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
         actionType: handlingFunction,
         controlStr: controlStr,
         updatedContent: contentActuallyChanged ? inputValue : '',
-        // Comment text is separate from updatedContent, which is a pending edit of the item itself.
-        userInputObj: controlStr === 'addtextnote' ? { commentText: (commentText ?? '').trim() } : undefined,
         sectionCodes: sectionCodesToSend,
       }
       if (contentActuallyChanged) {
@@ -722,12 +739,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       setContentHasChanged(false)
     }
 
-    // Don't close dialog yet if openNote, a priority button, or Add text note was clicked
-    if (controlStr === 'openNote' || controlStr.startsWith('pri') || controlStr === 'addtextnote') {
-      if (controlStr === 'addtextnote') {
-        setTextNotePromptOpen(false)
-        setTextNoteDraft('')
-      }
+    // Don't close dialog yet if openNote or a priority button was clicked
+    if (controlStr === 'openNote' || controlStr.startsWith('pri')) {
       return
     }
 
@@ -920,13 +933,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
    * (Calling positionDialog() here re-centred the taller dialog on the original click, so the top jumped up.)
    */
   const repositionCalendarForPicker = (): void => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    const rect = dialog.getBoundingClientRect()
-    const headerHeight = parseInt(getComputedStyle((document.documentElement: any)).getPropertyValue('--noteplan-header-height') || '0', 10)
-    const newTop = getTopAfterDialogGrows(rect.top, rect.height, window.visualViewport?.height ?? window.innerHeight, 40 + headerHeight, 12)
-    logDebug('DialogForTaskItems', `calendar opened: top ${rect.top} -> ${newTop} (height ${rect.height})`)
-    if (newTop !== rect.top) dialog.style.top = `${newTop}px`
+    liftDialogToFit(dialogRef.current, 'calendar opened')
   }
 
   //----------------------------------------------------------------------
@@ -971,7 +978,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const outcomeButtons = otherControlButtons.filter((b) => outcomeControlStrs.includes(b.controlStr))
   const priorityButtons = otherControlButtons.filter((b) => b.controlStr === 'priup' || b.controlStr === 'pridown')
   const otherEditButtons = otherControlButtons.filter((b) => !outcomeControlStrs.includes(b.controlStr) && !b.controlStr.startsWith('pri') && b.controlStr !== 'qath' && b.controlStr !== 'addtextnote')
-  const addButtons = otherControlButtons.filter((b) => b.controlStr === 'qath' || b.controlStr === 'addtextnote')
+  const addButtons = otherControlButtons.filter((b) => b.controlStr === 'qath')
+  const addTextNoteButton = otherControlButtons.find((b) => b.controlStr === 'addtextnote')
   const completeButton = outcomeButtons.find((b) => b.controlStr === 'completetask')
 
   const ipPosition = typeof currentIPIndex === 'number' ? currentIPIndex + 1 : 0 // 1-based position of this item in IP
@@ -1100,8 +1108,33 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
             </div>
           </div>
 
-          {/* Child indicator line */}
-          {para?.hasChild ? <div className="childDetails">(Has children)</div> : null}
+          {/* Lines underneath: the same ellipsis as on Dashboard rows shows/hides them; 'Add text note' types a new one ---------------- */}
+          <div className="childDetails">
+            {hasChildren || childrenOpen ? (
+              <button
+                className="childToggle"
+                aria-expanded={childrenOpen}
+                title={childrenOpen ? 'Hide the notes and child items under this item' : 'Show the notes and child items under this item'}
+                onClick={() => setChildrenOpen((open) => !open)}
+              >
+                <span className="parentMarkerEllipsis">•••</span>
+                <span className="childToggleLabel">Notes/Children</span>
+                <i className={`fa-solid ${childrenOpen ? 'fa-chevron-up' : 'fa-chevron-down'}`}></i>
+              </button>
+            ) : null}
+            {addTextNoteButton ? renderActionButton(addTextNoteButton, 'addTextNoteButton') : null}
+          </div>
+          {childrenOpen ? (
+            <TaskChildrenEditor
+              key={ID}
+              filename={filename}
+              content={savedContent ?? para?.content ?? ''}
+              lineIndex={para?.lineIndex}
+              isDesktop={isDesktop}
+              editRequest={childrenEditRequest}
+              onSaved={handleChildrenSaved}
+            />
+          ) : null}
 
           {/* Quick strip: only shown (by CSS) while editing on a touch device with the keyboard up ---------------- */}
           {isTouchDevice ? (
@@ -1177,54 +1210,13 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
             </div>
           </div>
 
-          {/* Add: new item, and a text note under this one ---------------- */}
+          {/* Add: a new item (Add text note is on the Notes/Children row) ---------------- */}
           <div className="taskDialogSection">
             <div className="taskDialogLabel">Add</div>
             <div className="taskDialogControls">
               {addButtons.map((button) => renderActionButton(button))}
             </div>
           </div>
-
-          {textNotePromptOpen ? (
-            <div className="taskDialogSection taskCommentPrompt">
-              <div className="taskDialogLabel">Text note</div>
-              <div className="taskDialogControls taskCommentFields">
-                <textarea
-                  className="taskCommentInput"
-                  rows={3}
-                  autoFocus={true}
-                  placeholder="Add text note line(s) under this item"
-                  aria-label="Text note"
-                  value={textNoteDraft}
-                  onChange={(e) => setTextNoteDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      e.stopPropagation()
-                      setTextNotePromptOpen(false)
-                      setTextNoteDraft('')
-                      return
-                    }
-                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                      e.preventDefault()
-                      const text = textNoteDraft.trim()
-                      if (text !== '') handleButtonClick(e, 'addtextnote', 'addTextNote', ['ITEM_ORIG_SECTION'], text)
-                    }
-                  }}
-                />
-                <button className="PCButton" title="Close the text note box" onClick={() => { setTextNotePromptOpen(false); setTextNoteDraft('') }}>
-                  Cancel
-                </button>
-                <button
-                  className="PCButton primaryAction"
-                  title="Add this text as indented line(s) under the item"
-                  disabled={textNoteDraft.trim() === ''}
-                  onClick={(e) => handleButtonClick(e, 'addtextnote', 'addTextNote', ['ITEM_ORIG_SECTION'], textNoteDraft.trim())}
-                >
-                  Add
-                </button>
-              </div>
-            </div>
-          ) : null}
         </div>
       </dialog>
     </>

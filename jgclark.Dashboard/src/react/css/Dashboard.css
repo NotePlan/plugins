@@ -595,6 +595,13 @@ button,
 		vertical-align: middle;
 	}
 
+	.parentMarkerEllipsis.clickable {
+		cursor: pointer;
+	}
+	.parentMarkerEllipsis.clickable:hover {
+		color: var(--tint-color);
+	}
+
 	/* Sub-task whose parent row is not in this section. */
 	/* Same as .parentMarkerEllipsis, but with different margin */
 	.orphanChildMarkerEllipsis {

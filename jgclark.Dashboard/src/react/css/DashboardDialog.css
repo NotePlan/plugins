@@ -473,6 +473,7 @@ dialog:modal {
   }
 
   .taskDialogBody > .taskEditor,
+  .taskDialogBody > .taskChildrenEditor,
   .taskDialogBody > .childDetails,
   .taskDialogBody > .taskQuickStrip,
   .taskDialogBody > .taskCommentPrompt {
@@ -1101,4 +1102,155 @@ dialog:modal {
   ) {
     line-height: normal;
   }
+}
+
+/* Lines underneath a task: a row with the ellipsis toggle and 'Add text note', then the same bordered box as the item editor */
+.taskControlDialog .childDetails {
+  display: flex;
+  align-items: center;
+  gap: var(--td-gap);
+  min-height: var(--td-h);
+}
+.taskControlDialog .childDetails .addTextNoteButton {
+  margin-left: auto;
+}
+/* The box sits indented under the item, as children do in the note. The Notes/Children row above it stays aligned with
+   the item, as the box's label. Same indent in both modes, so nothing moves when you click to edit. */
+.taskControlDialog .taskDialogBody > .taskChildrenEditor {
+  margin-left: var(--td-child-indent, 1.75rem);
+}
+@media (max-width: 500px) {
+  .taskControlDialog .taskDialogBody > .taskChildrenEditor {
+    --td-child-indent: 1rem;
+  }
+}
+.taskControlDialog .childToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.25rem;
+  border: none;
+  background: transparent;
+  color: var(--fg-placeholder-color);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.taskControlDialog .childToggle:hover {
+  color: var(--tint-color);
+}
+.taskControlDialog .childToggle .parentMarkerEllipsis {
+  margin-left: 0;
+}
+.taskControlDialog .childToggle i {
+  font-size: 0.65rem;
+}
+.taskChildrenEditor .taskChildrenText {
+  display: block;
+  width: 100%;
+  max-height: 14em; /* ~12 lines, then scroll */
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.5rem 0.65rem 0.25rem;
+  border: none;
+  border-radius: var(--td-radius) var(--td-radius) 0 0;
+  background: transparent;
+  color: var(--fg-main-color);
+  font-family: var(--font-family);
+  font-size: 0.9rem;
+  line-height: 1.35;
+  tab-size: 2.5em;
+  resize: vertical;
+  outline: none;
+}
+.taskChildrenEditor .taskChildrenLoading {
+  padding: 0.5rem 0.65rem;
+  font-size: 0.85rem;
+  color: var(--fg-placeholder-color);
+}
+
+/* Formatted view of the lines underneath, styled after NotePlan's editor. Theme classes (.checked, .cancelled,
+   .task-scheduled, .priorityN, .code, .highlighted, .underlined, .hashtag ...) come from the theme CSS. */
+.taskChildrenRendered {
+  max-height: 14em; /* same as the raw text: ~12 lines, then scroll */
+}
+.taskChildrenRendered .childLine {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding-left: calc(var(--child-indent, 0) * 1.4em);
+  padding-block: 0.08rem;
+}
+.taskChildrenRendered .childText {
+  min-width: 0;
+}
+.taskChildrenRendered .childMarker {
+  flex: none;
+  width: 1em;
+  text-align: center;
+  color: var(--fg-placeholder-color);
+}
+.taskChildrenRendered .childMarker.todo {
+  color: var(--tint-color);
+}
+.taskChildrenRendered .childBullet {
+  font-weight: 700;
+}
+/* Finished tasks and checklists: the theme's done/cancelled/scheduled colour for the line and its icon */
+.taskChildrenRendered .childTask.checked,
+.taskChildrenRendered .childTask.checked .childMarker {
+  color: var(--fg-done-color, var(--fg-placeholder-color));
+}
+.taskChildrenRendered .childTask.task-scheduled,
+.taskChildrenRendered .childTask.task-scheduled .childMarker {
+  color: var(--fg-scheduled-color, var(--fg-placeholder-color));
+}
+.taskChildrenRendered .childTask.cancelled .childMarker {
+  color: var(--fg-placeholder-color);
+}
+.taskChildrenRendered .childHeading {
+  font-weight: 700;
+  line-height: 1.25;
+  padding-block: 0.2rem 0.1rem;
+}
+.taskChildrenRendered .childH1 { font-size: 1.35em; color: var(--h1-color, inherit); }
+.taskChildrenRendered .childH2 { font-size: 1.2em; color: var(--h2-color, inherit); }
+.taskChildrenRendered .childH3 { font-size: 1.08em; color: var(--h3-color, inherit); }
+.taskChildrenRendered .childH4 { text-decoration: underline; }
+.taskChildrenRendered .childQuote .childQuoteText {
+  font-style: italic;
+  color: var(--fg-alt-color, inherit);
+  border-left: 4px solid var(--tint-color);
+  border-radius: 2px;
+  padding-left: 0.6rem;
+}
+.taskChildrenRendered .childSeparator {
+  flex: 1;
+  border: none;
+  border-top: 1px solid var(--divider-color);
+  margin: 0.4rem 0;
+}
+.taskChildrenRendered .childCodeBlock {
+  /* As in NotePlan, the code text lines up with the other lines, while the background runs edge to edge across the box:
+     negative margins cancel the box's side padding (.taskEditorRendered), and the same padding puts the text back.
+     Not indented, for now, even when the fence is. */
+  display: block;
+  margin-block: 0.2rem;
+  margin-inline: -0.65rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0;
+  /* Themes have no code-block background (NotePlan draws its own grey box), so tint whatever is behind */
+  background-color: color-mix(in srgb, var(--fg-main-color) 8%, transparent);
+}
+.taskChildrenRendered .childCodeBlock pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.82em;
+  tab-size: 4;
+}
+.taskChildrenRendered .childCodeLang {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.78em;
+  color: var(--tint-color);
+  margin-bottom: 0.25rem;
 }

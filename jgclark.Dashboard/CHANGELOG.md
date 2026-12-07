@@ -3,6 +3,16 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.1] 2026-12-06
+### New
+- The task dialog's "(Has children)" note is now a 'Notes/Children' row, with the same '•••' ellipsis as on Dashboard rows. Click it to show the lines indented under the item, in a box indented beneath it:
+  - Like the item text, they show formatted as NotePlan does (task and checklist states, bullets, quotes, headings, code blocks, priorities, tags, links etc., in the theme's colours).
+  - Click them to edit the raw markdown, with the cursor where you clicked. Tab / Shift-Tab change indent, and Cmd-Enter or Save writes them back to the note. Only the lines you changed are rewritten.
+  - Clicking the '•••' on a Dashboard row opens the dialog with them already showing.
+- 'Add text note' is now on that 'Notes/Children' row. It opens the lines underneath for typing, with the cursor on a new last line (scrolled into view), instead of a separate text box.
+### Fixes
+- Bare `*` / `-` / `1.` lines are treated as tasks according to NotePlan's Markdown preferences even if they have never been changed. Previously an unchanged preference was read as 'off', so for those users bare `*` tasks were not recognised (affects shared helpers used by several plugins).
+
 ## [2.7.0] 2026-12-04
 ### Changes
 - Fix: #tag and Search sections no longer include tasks from the `@Templates` folder. This aligns with all other sections. (thanks, @dwertheimer; closes #802)

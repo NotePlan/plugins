@@ -16,6 +16,7 @@ import { getFirstDateInPeriod, getNPWeekData, getMonthData, getQuarterData, getY
 import { endOfFrontmatterLineIndex, noteHasFrontMatter } from '@helpers/NPFrontMatter'
 import { convertRawContentToContent, findStartOfActivePartOfNote, isTermInMarkdownPath, isTermInURL } from '@helpers/paragraph'
 import { RE_FIRST_SCHEDULED_DATE_CAPTURE } from '@helpers/regex'
+import { getUsersTaskMarkerPreferences } from '@helpers/NPTaskMarkerPreferences'
 import { caseInsensitiveMatch, caseInsensitiveSubstringMatch, caseInsensitiveStartsWith, getLineMainContentPos } from '@helpers/search'
 import { stripTodaysDateRefsFromString } from '@helpers/stringTransforms'
 import { parseTeamspaceFilename } from '@helpers/teamspace'
@@ -1726,15 +1727,16 @@ export function makeBasicParasFromContent(content: string): Array<any> {
   try {
     const allLines = content.split('\n')
     // logDebug('makeBasicParasFromEditorContent', `Starting with ${String(allLines.length)} lines of editorContent}`)
-    // read the user's prefs for what counts as a todo
-    const ASTERISK_TODO = DataStore.preference('isAsteriskTodo') ? '*' : ''
-    const DASH_TODO = DataStore.preference('isDashTodo') ? '-' : ''
-    const NUMBER_TODO = DataStore.preference('isNumbersTodo') ? '|\\d+\\.' : ''
+    // read the user's prefs for what counts as a todo (never-set ones are NotePlan's defaults, not false)
+    const prefs = getUsersTaskMarkerPreferences()
+    const ASTERISK_TODO = prefs.isAsteriskTodo ? '*' : ''
+    const DASH_TODO = prefs.isDashTodo ? '-' : ''
+    const NUMBER_TODO = prefs.isNumbersTodo ? '|\\d+\\.' : ''
     // previously used /^\s*([\*\-]\s[^\[]|[\*\-]\s\[\s\])/
     const RE_OPEN_TASK = new RegExp(`^\\s*(([${DASH_TODO}${ASTERISK_TODO}]${NUMBER_TODO})\\s(?!\\[[x\\-\\]])(\\[[\\s>]\\])?)`)
     // logDebug('makeBasicParas...', `RE_OPEN_TASK: ${String(RE_OPEN_TASK)}`)
-    const ASTERISK_BULLET = DataStore.preference('isAsteriskTodo') ? '' : '\\*'
-    const DASH_BULLET = DataStore.preference('isDashTodo') ? '' : '\\-'
+    const ASTERISK_BULLET = prefs.isAsteriskTodo ? '' : '\\*'
+    const DASH_BULLET = prefs.isDashTodo ? '' : '\\-'
     const RE_BULLET_LIST = new RegExp(`^\\s*([${DASH_BULLET}${ASTERISK_BULLET}])\\s+`)
     // logDebug('makeBasicParas...', `RE_BULLET_LIST: ${String(RE_BULLET_LIST)}`)
 

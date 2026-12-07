@@ -15,6 +15,7 @@ import { isTermInEventLinkHiddenPart, isTermInNotelinkOrURI, isTermInMarkdownPat
 import { RE_EVENT_LINK, RE_SYNC_MARKER } from '@helpers/regex'
 import { getTimeBlockString, isTimeBlockLine } from '@helpers/timeblocks'
 import { usersVersionHas } from '@helpers/NPVersions'
+import { getUsersTaskMarkerPreferences } from '@helpers/NPTaskMarkerPreferences'
 
 // ---------------------------------------------------------
 // Constants and Types
@@ -164,16 +165,18 @@ function separateBodyHorizontalRules(lines: Array<string>, bodyStart: number): A
 const RE_TASK_OR_LIST_LINE = /^((?:>\s*)*)([ \t]*)([*+-]|\d+\.)[ \t]+(?:(\[[ xX>\-]\])[ \t]+)?(.*)$/
 
 /**
- * A list marker with no checkbox is an open task only when the user's Markdown prefs say so.
+ * A list marker with no checkbox is an open task only when the user's Markdown prefs say so
+ * (never-set prefs count as NotePlan's defaults: `*` yes, `-` and `1.` no).
  * `+` is always a checklist. Explicit `[ ]` / `[x]` / `[-]` / `[>]` are handled separately.
  * @param {string} marker
  * @returns {boolean}
  */
 function markerCountsAsOpenTodo(marker: string): boolean {
   if (marker === '+') return true
-  if (marker === '*' && DataStore.preference('isAsteriskTodo')) return true
-  if (marker === '-' && DataStore.preference('isDashTodo')) return true
-  if (/^\d+\.$/.test(marker) && DataStore.preference('isNumbersTodo')) return true
+  const prefs = getUsersTaskMarkerPreferences()
+  if (marker === '*') return prefs.isAsteriskTodo
+  if (marker === '-') return prefs.isDashTodo
+  if (/^\d+\.$/.test(marker)) return prefs.isNumbersTodo
   return false
 }
 
