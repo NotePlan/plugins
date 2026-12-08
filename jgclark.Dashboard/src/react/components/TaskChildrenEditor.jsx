@@ -7,6 +7,7 @@
 // In the raw text: Tab / Shift-Tab change indent, Return keeps the indent, Cmd/Ctrl-Return saves.
 // Indents are relative to the task, so its direct children start at the left edge.
 // Created 2026-12-06 by @dwertheimer & Claude (POC)
+// Last updated 2026-12-08 by @jgclark & Cursor (first keystroke keeps the caret in the child textarea)
 //--------------------------------------------------------------------------
 
 import * as React from 'react'
@@ -27,13 +28,19 @@ type Props = {
   /** Bumped by 'Add text note': switch to the raw text with the caret on a new last line */
   editRequest: number,
   onSaved: (lineCount: number) => void,
+  /** When false, the text area is hidden and lineCountLabel is shown in its place */
+  open: boolean,
+  /** Closed-row button: true asks to open ready to add lines, false just shows them */
+  onRequestOpen: (addLines: boolean) => void,
+  /** Hide the text area */
+  onRequestClose: () => void,
 }
 
 const MAX_ROWS = 12
 
 function lineCountLabel(text: string): string {
   const n = text === '' ? 0 : text.split('\n').filter((l) => l.trim() !== '').length
-  return n === 0 ? 'Nothing underneath yet' : `${n} line${n === 1 ? '' : 's'} underneath`
+  return n === 0 ? 'None' : `Has ${n} child line${n === 1 ? '' : 's'}`
 }
 
 /**
@@ -55,12 +62,14 @@ function scrollCaretIntoView(ta: HTMLTextAreaElement, caret: number): void {
   ta.scrollIntoView({ block: 'nearest' })
 }
 
-function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editRequest, onSaved }: Props): React.Node {
+function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editRequest, onSaved, open, onRequestOpen, onRequestClose }: Props): React.Node {
   const requestFromPlugin = usePluginRequest()
   const { dashboardSettings, pluginData } = useAppContext()
   const textareaRef = useRef<?HTMLTextAreaElement>(null)
   // Where to put the caret once the textarea (re)renders with our text
   const pendingSelectionRef = useRef<?{ start: number, end: number }>(null)
+  // Caret to put back if a re-render (the footer switching to Save) blurs the field mid-keystroke
+  const keepCaretRef = useRef<?{ start: number, end: number }>(null)
   const handledEditRequestRef = useRef(0)
 
   const [loading, setLoading] = useState(true)
@@ -128,16 +137,27 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
     setShowRaw(true)
   }, [editRequest, loading])
 
-  // Put the caret where we want it after the textarea appears or we changed its text (Tab, Return, click-to-edit)
+  // Put the caret where we want it after the textarea appears or we changed its text (Tab, Return, click-to-edit).
+  // Also put it back when a re-render blurs the field: the first character makes the note dirty, which used to
+  // swap the footer buttons (and, on an empty note, swap in the formatted view) and WKWebView dismissed the keyboard.
   useLayoutEffect(() => {
-    const sel = pendingSelectionRef.current
     const ta = textareaRef.current
-    if (!sel || !ta) return
-    pendingSelectionRef.current = null
-    ta.focus()
-    ta.setSelectionRange(sel.start, sel.end)
-    scrollCaretIntoView(ta, sel.end)
-  }, [draft, showEditor])
+    const sel = pendingSelectionRef.current
+    if (sel && ta) {
+      pendingSelectionRef.current = null
+      keepCaretRef.current = null
+      ta.focus()
+      ta.setSelectionRange(sel.start, sel.end)
+      scrollCaretIntoView(ta, sel.end)
+      return
+    }
+    const caret = keepCaretRef.current
+    if (caret && ta && document.activeElement !== ta) {
+      ta.focus()
+      ta.setSelectionRange(caret.start, caret.end)
+    }
+    keepCaretRef.current = null
+  }, [draft, showEditor, isDirty])
 
   const save = async () => {
     if (!isDirty || saving) return
@@ -221,6 +241,35 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
 
   const rows = Math.min(MAX_ROWS, Math.max(3, draft.split('\n').length + 1))
 
+  // Closed: one action button, same style as the dialog's other buttons. No lines yet offers to add them;
+  // otherwise it opens the lines to add or edit.
+  if (!open) {
+    const noChildLines = lineCountLabel(draft) === 'None'
+    let closedBody = null
+    if (loading) {
+      closedBody = (
+        <div className="taskChildrenLoading">
+          <i className="fa-solid fa-spinner fa-spin"></i> Loading…
+        </div>
+      )
+    } else if (error) {
+      closedBody = error
+    } else {
+      closedBody = (
+        <button
+          className="PCButton"
+          aria-expanded={false}
+          title={noChildLines ? 'Add lines indented under this item' : 'Show the notes and child items under this item, to add or edit them'}
+          onClick={() => onRequestOpen(noChildLines)}
+        >
+          <i className={noChildLines ? 'fa-regular fa-plus' : 'fa-regular fa-pen'}></i>
+          <span className="buttonLabel">{noChildLines ? 'Add/Edit Child lines' : 'View/Edit Child lines'}</span>
+        </button>
+      )
+    }
+    return <div className="taskChildrenEditor taskChildrenClosed">{closedBody}</div>
+  }
+
   let body: React.Node
   if (loading) {
     body = (
@@ -236,9 +285,15 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
         rows={rows}
         value={draft}
         spellCheck={true}
-        placeholder="Lines to indent under this item. Tab / Shift-Tab to change indent."
+        placeholder="Lines to indent under this item. Tab / Shift-Tab to change indent. Enter to add a new line."
         aria-label="Lines underneath this item"
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          // An empty note shows this textarea only because there is nothing to format. The first character
+          // would otherwise switch to the formatted view and drop the keyboard. Stay on the raw text.
+          if (!showRaw) setShowRaw(true)
+          keepCaretRef.current = { start: e.target.selectionStart, end: e.target.selectionEnd }
+          setDraft(e.target.value)
+        }}
         onKeyDown={handleKeyDown}
       />
     )
@@ -250,39 +305,34 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
     <div className={`taskEditor taskChildrenEditor ${isDirty ? 'isDirty' : ''}`}>
       {body}
       <div className="taskEditorFooter">
-        <span className={`taskEditorStatus ${error ? 'isUrgent' : ''}`} title={error ?? ''}>
+        <button className="PCButton taskChildrenCloseButton" title="Hide the lines under this item" hidden={isDirty} onPointerDown={(e) => e.preventDefault()} onClick={onRequestClose}>
+          Close
+        </button>
+        {/* <span className={`taskEditorStatus ${error ? 'isUrgent' : ''}`} title={error ?? ''}>
           {error ?? (saving ? 'Saving…' : loading ? '' : lineCountLabel(draft))}
-        </span>
-        {isDirty ? (
-          <>
-            <span className="taskEditorHint">{isDesktop ? <><kbd>⌘↩</kbd> save</> : null}</span>
-            <button className="PCButton taskRevertButton" title="Discard your edits" onPointerDown={(e) => e.preventDefault()} onClick={revert}>
-              Revert
-            </button>
-            <button className="PCButton updateItemContentButton" title="Write these lines to the note, under the item" disabled={saving} onPointerDown={(e) => e.preventDefault()} onClick={save}>
-              Save
-            </button>
-          </>
-        ) : (
-          <>
-            <span className="taskEditorHint"></span>
-            {error ? (
-              <button className="PCButton" title="Read the lines from the note again" onClick={load}>
-                Reload
-              </button>
-            ) : null}
-            {renderedHtml !== '' && !loading ? (
-              <button
-                className="PCButton taskRawToggleButton"
-                title={showEditor ? 'Show the text formatted' : 'Show the raw text, to edit it'}
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={handleRawToggleClick}
-              >
-                <i className={showEditor ? 'fa-regular fa-eye' : 'fa-regular fa-pen'}></i>
-              </button>
-            ) : null}
-          </>
-        )}
+        </span> */}
+        {/* Pushes Close left, and Revert / Save / the shortcut to the right-hand edge. */}
+        <span className="taskEditorHint"></span>
+        {/* Revert / Save / the eye stay mounted. Mounting them on the first keystroke blurred the textarea. */}
+        <button className="PCButton taskChildrenRevertButton" title="Discard your edits" hidden={!isDirty} onPointerDown={(e) => e.preventDefault()} onClick={revert}>
+          Revert
+        </button>
+        <button className="PCButton updateItemContentButton" title="Write these lines to the note, under the item" hidden={!isDirty} disabled={saving} onPointerDown={(e) => e.preventDefault()} onClick={save}>
+          Save
+        </button>
+        <span className="taskChildrenSaveHint" hidden={!isDirty || !isDesktop}><kbd>⌘↩</kbd> save</span>
+        <button className="PCButton" title="Read the lines from the note again" hidden={!error || isDirty} onClick={load}>
+          Reload
+        </button>
+        <button
+          className="PCButton taskRawToggleButton"
+          title={showEditor ? 'Show the text formatted' : 'Show the raw text, to edit it'}
+          hidden={isDirty || renderedHtml === '' || loading}
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={handleRawToggleClick}
+        >
+          <i className={showEditor ? 'fa-regular fa-eye' : 'fa-regular fa-pen'}></i>
+        </button>
       </div>
     </div>
   )

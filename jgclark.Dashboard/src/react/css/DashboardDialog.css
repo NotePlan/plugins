@@ -344,7 +344,8 @@ dialog:modal {
   }
 
   .taskDialogControls i,
-  .buttonSegment i {
+  .buttonSegment i,
+  .taskChildrenClosed i {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -473,8 +474,6 @@ dialog:modal {
   }
 
   .taskDialogBody > .taskEditor,
-  .taskDialogBody > .taskChildrenEditor,
-  .taskDialogBody > .childDetails,
   .taskDialogBody > .taskQuickStrip,
   .taskDialogBody > .taskCommentPrompt {
     grid-column: 1 / -1;
@@ -555,17 +554,33 @@ dialog:modal {
     color: var(--fg-placeholder-color);
   }
 
-  .childDetails {
-    padding: 0;
-    margin-top: calc(var(--td-gap) - var(--td-section-gap));
-    font-size: 0.8rem;
-    color: var(--fg-placeholder-color);
+  /* Revert matches the outlined action buttons (Save stays the solid primary) */
+  .dialogBody .taskEditorFooter button.taskChildrenRevertButton {
+    height: var(--td-h);
+    padding: 0 0.6rem;
+    border: 1px solid var(--td-line);
+    background-color: var(--bg-main-color);
+    color: var(--fg-sidebar-color);
+    font-size: var(--td-font);
+    font-weight: 500;
+  }
+
+  /* Close uses the outlined action-button style, only shorter and with less padding */
+  .dialogBody .taskEditorFooter button.taskChildrenCloseButton {
+    height: calc(var(--td-h) - 0.45rem);
+    padding: 0 0.35rem;
+    border: 1px solid var(--td-line);
+    background-color: var(--bg-main-color);
+    color: var(--fg-sidebar-color);
+    font-size: 0.75rem;
+    font-weight: 500;
   }
 
   .taskOutcomeButtons > button,
   .taskEditButtons > button,
   .dialogMenuControl > button,
-  .taskQuickStrip > button {
+  .taskQuickStrip > button,
+  .taskChildrenClosed > button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -707,13 +722,26 @@ dialog:modal {
   font-weight: 400;
   color: var(--fg-placeholder-color);
 }
-.taskEditorHint kbd {
+.taskEditorHint kbd,
+.taskChildrenSaveHint kbd {
   font-family: var(--font-family);
   font-size: 0.72rem;
   line-height: 1;
   border: none;
   padding: 0;
   background: none;
+}
+/* Sits with Revert and Save at the right edge of the child-lines footer. Not a flex spacer. */
+.taskChildrenSaveHint {
+  flex: none;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--fg-placeholder-color);
+}
+.taskChildrenEditor .taskEditorFooter button.updateItemContentButton {
+  height: var(--td-h);
+  padding: 0 0.6rem;
 }
 
 /* Each section uses the body's shared columns, so every label right-aligns in the same column. */
@@ -1104,31 +1132,55 @@ dialog:modal {
   }
 }
 
-/* Lines underneath a task: a row with the ellipsis toggle and 'Add text note', then the same bordered box as the item editor */
-.taskControlDialog .childDetails {
+/* Last row: CHILDREN, with Show/Hide under it, in the label column; the panel fills the Actions button column */
+.taskControlDialog .taskChildLinesLabel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-self: stretch;
+  align-self: start;
+  gap: 0.1rem;
+}
+.taskControlDialog .taskChildLinesLabel > .taskDialogLabel,
+.taskControlDialog .taskChildLinesLabel > .childToggle {
+  width: max-content;
+  max-width: 100%;
+}
+/* Same line box as the other section labels, so the word sits the same distance below the top of the text area
+   as those labels sit below the top of their buttons */
+.taskControlDialog .taskChildLinesLabel .taskDialogLabel {
+  line-height: var(--td-h);
+}
+@media screen and (width <= 500px) {
+  .taskControlDialog .taskChildLinesLabel {
+    align-items: flex-start;
+    justify-self: start;
+    padding-inline-start: 0.1rem;
+  }
+  .taskControlDialog .taskChildLinesLabel .taskDialogLabel {
+    line-height: 1.2;
+  }
+}
+.taskControlDialog .taskChildLinesSection > .taskChildrenEditor {
+  min-width: 0;
+  width: 100%;
+}
+/* Closed: the Add / Add-Edit button sits where the text area would, lined up with the buttons above */
+.taskControlDialog .taskChildrenClosed {
   display: flex;
   align-items: center;
-  gap: var(--td-gap);
   min-height: var(--td-h);
+  border: none;
+  background: transparent;
 }
-.taskControlDialog .childDetails .addTextNoteButton {
-  margin-left: auto;
-}
-/* The box sits indented under the item, as children do in the note. The Notes/Children row above it stays aligned with
-   the item, as the box's label. Same indent in both modes, so nothing moves when you click to edit. */
-.taskControlDialog .taskDialogBody > .taskChildrenEditor {
-  margin-left: var(--td-child-indent, 1.75rem);
-}
-@media (max-width: 500px) {
-  .taskControlDialog .taskDialogBody > .taskChildrenEditor {
-    --td-child-indent: 1rem;
-  }
+.taskControlDialog .taskChildrenClosed > button {
+  color: var(--fg-sidebar-color);
 }
 .taskControlDialog .childToggle {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.15rem 0.25rem;
+  padding: 0;
   border: none;
   background: transparent;
   color: var(--fg-placeholder-color);
@@ -1137,12 +1189,6 @@ dialog:modal {
 }
 .taskControlDialog .childToggle:hover {
   color: var(--tint-color);
-}
-.taskControlDialog .childToggle .parentMarkerEllipsis {
-  margin-left: 0;
-}
-.taskControlDialog .childToggle i {
-  font-size: 0.65rem;
 }
 .taskChildrenEditor .taskChildrenText {
   display: block;

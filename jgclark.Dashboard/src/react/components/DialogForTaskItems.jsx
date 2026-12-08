@@ -2,12 +2,12 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for tasks
 // Called by TaskItem component
-// Last updated 2026-12-06 for v2.7.1 by @dwertheimer & Claude (Notes/Children row and editor; Add text note types into it)
+// Last updated 2026-12-08 for v2.7.1 by @jgclark & Cursor (Close sits at the bottom left of the open child lines)
 //--------------------------------------------------------------------------
 // Notes:
 // - onClose & detailsMessageObject are passed down from Dashboard.jsx::handleDialogClose
 //
-import React, { useEffect, useRef, useLayoutEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useLayoutEffect, useState } from 'react'
 import { validateAndFlattenMessageObject } from '../../shared'
 import { applyDashboardSettingsToDisplayedItemHtml, makeParaContentToLookLikeNPDisplayInReact } from '../dashboardLineToNPDisplayHTML.js'
 import type { MessageDataObject, TSectionCode, TSectionCodeOrLogical } from '../../types'
@@ -307,7 +307,6 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   logDebug('DialogForTaskItems', `thisSectionCode=${String(thisSectionCode)}`)
 
   const isDesktop = pluginData.platform === 'macOS'
-  const hasChildren = savedChildCount != null ? savedChildCount > 0 : Boolean(para?.hasChild)
 
   // Lines underneath were saved: refresh this item's section so its row (and ellipsis) match the note
   const handleChildrenSaved = (lineCount: number) => {
@@ -316,6 +315,14 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       sendActionToPlugin('refreshSomeSections', { actionType: 'refreshSomeSections', sectionCodes: [thisSectionCode] }, 'Dialog saved lines underneath item', true)
     }
   }
+  // The closed row's button: Show opens the lines; Add child lines opens them ready to type
+  const handleChildrenOpenRequest = useCallback((addLines: boolean) => {
+    setChildrenOpen(true)
+    if (addLines) setChildrenEditRequest((n) => n + 1)
+  }, [])
+  const handleChildrenClose = useCallback(() => {
+    setChildrenOpen(false)
+  }, [])
   const monthsToShow = 2 // fits on phones too, with the smaller cells set in DashboardDialog.css
 
   const resched = dashboardSettings?.rescheduleNotMove || pluginData?.dashboardSettings.rescheduleNotMove || false
@@ -451,14 +458,15 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       icons: [{ className: 'fa-regular fa-square-plus', position: 'left' }],
       sectionCodesToRefresh: [],
     },
-    {
-      label: 'Add text note',
-      controlStr: 'addtextnote',
-      description: 'Add text line(s) underneath this item',
-      handlingFunction: 'addTextNote',
-      icons: [{ className: 'fa-regular fa-comment', position: 'left' }],
-      sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
-    },
+    // TODO(later): decide whether to keep it
+    // {
+    //   label: 'Add text note',
+    //   controlStr: 'addtextnote',
+    //   description: 'Add text line(s) underneath this item',
+    //   handlingFunction: 'addTextNote',
+    //   icons: [{ className: 'fa-regular fa-comment', position: 'left' }],
+    //   sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
+    // },
   ]
 
   // Now filter out some that cannot be shown:
@@ -978,8 +986,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const outcomeButtons = otherControlButtons.filter((b) => outcomeControlStrs.includes(b.controlStr))
   const priorityButtons = otherControlButtons.filter((b) => b.controlStr === 'priup' || b.controlStr === 'pridown')
   const otherEditButtons = otherControlButtons.filter((b) => !outcomeControlStrs.includes(b.controlStr) && !b.controlStr.startsWith('pri') && b.controlStr !== 'qath' && b.controlStr !== 'addtextnote')
-  const addButtons = otherControlButtons.filter((b) => b.controlStr === 'qath')
-  const addTextNoteButton = otherControlButtons.find((b) => b.controlStr === 'addtextnote')
+  // Add item. Add text note stays in the filter so uncommenting its button puts it after Add item.
+  const addButtons = otherControlButtons.filter((b) => b.controlStr === 'qath' || b.controlStr === 'addtextnote')
   const completeButton = outcomeButtons.find((b) => b.controlStr === 'completetask')
 
   const ipPosition = typeof currentIPIndex === 'number' ? currentIPIndex + 1 : 0 // 1-based position of this item in IP
@@ -1108,34 +1116,6 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
             </div>
           </div>
 
-          {/* Lines underneath: the same ellipsis as on Dashboard rows shows/hides them; 'Add text note' types a new one ---------------- */}
-          <div className="childDetails">
-            {hasChildren || childrenOpen ? (
-              <button
-                className="childToggle"
-                aria-expanded={childrenOpen}
-                title={childrenOpen ? 'Hide the notes and child items under this item' : 'Show the notes and child items under this item'}
-                onClick={() => setChildrenOpen((open) => !open)}
-              >
-                <span className="parentMarkerEllipsis">•••</span>
-                <span className="childToggleLabel">Notes/Children</span>
-                <i className={`fa-solid ${childrenOpen ? 'fa-chevron-up' : 'fa-chevron-down'}`}></i>
-              </button>
-            ) : null}
-            {addTextNoteButton ? renderActionButton(addTextNoteButton, 'addTextNoteButton') : null}
-          </div>
-          {childrenOpen ? (
-            <TaskChildrenEditor
-              key={ID}
-              filename={filename}
-              content={savedContent ?? para?.content ?? ''}
-              lineIndex={para?.lineIndex}
-              isDesktop={isDesktop}
-              editRequest={childrenEditRequest}
-              onSaved={handleChildrenSaved}
-            />
-          ) : null}
-
           {/* Quick strip: only shown (by CSS) while editing on a touch device with the keyboard up ---------------- */}
           {isTouchDevice ? (
             <div className="taskQuickStrip">
@@ -1206,16 +1186,28 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                   }))}
                 />
                 {otherEditButtons.map((button) => renderActionButton(button))}
+                {addButtons.map((button) => renderActionButton(button))}
               </div>
             </div>
           </div>
 
-          {/* Add: a new item (Add text note is on the Notes/Children row) ---------------- */}
-          <div className="taskDialogSection">
-            <div className="taskDialogLabel">Add</div>
-            <div className="taskDialogControls">
-              {addButtons.map((button) => renderActionButton(button))}
+          {/* Last label row: CHILDREN. Close sits in the open editor's footer. */}
+          <div className="taskDialogSection taskChildLinesSection">
+            <div className="taskChildLinesLabel">
+              <div className="taskDialogLabel">Children</div>
             </div>
+            <TaskChildrenEditor
+              key={ID}
+              filename={filename}
+              content={savedContent ?? para?.content ?? ''}
+              lineIndex={para?.lineIndex}
+              isDesktop={isDesktop}
+              editRequest={childrenEditRequest}
+              onSaved={handleChildrenSaved}
+              onRequestOpen={handleChildrenOpenRequest}
+              onRequestClose={handleChildrenClose}
+              open={childrenOpen}
+            />
           </div>
         </div>
       </dialog>
