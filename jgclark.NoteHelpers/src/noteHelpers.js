@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Note Helpers plugin for NotePlan
 // Jonathan Clark & Eduard Metzger
-// Last updated 2026-08-18 for v1.4.0 by @jgclark
+// Last updated 2026-11-24 for v1.4.1 by @jgclark
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -11,7 +11,8 @@ import { displayTitle } from '@helpers/general'
 import { convertNoteToFrontmatter, printNote } from '@helpers/NPnote' // Note: not the one in 'NPTemplating'
 import { addTrigger, updateFrontMatterVars, TRIGGER_LIST } from '@helpers/NPFrontMatter'
 import { getTeamspaceTitleFromNote } from '@helpers/NPTeamspace'
-import {chooseFolder,chooseOption,getInput,showMessage} from '@helpers/userInput'
+import { getTeamspaceIDFromFilename } from '@helpers/teamspace'
+import { chooseFolder, chooseOption, getInput, showMessage } from '@helpers/userInput'
 
 //-----------------------------------------------------------------
 // Settings
@@ -74,33 +75,98 @@ export async function logEditorNoteDetailed(): Promise<void> {
 }
 
 /**
- * Command from Eduard to move a note to a different folder
- * @author @eduardme
+ * True when source note and destination folder are in different storage realms
+ * (personal vs a Space, or two different Spaces). DataStore.moveNote cannot cross realms.
+ * @author @jgclark
+ * @param {string} sourceFilename
+ * @param {string} destFolder
+ * @returns {boolean}
+ */
+export function isCrossRealmNoteMove(sourceFilename: string, destFolder: string): boolean {
+  return getTeamspaceIDFromFilename(sourceFilename) !== getTeamspaceIDFromFilename(destFolder)
+}
+
+/**
+ * Move a note across personal/(Team)Space realms by copying content then deleting the original.
+ * DataStore.moveNote only works within the same realm.
+ * @author @jgclark
+ * @param {TNote} note
+ * @param {string} filename
+ * @param {string} selectedFolder
+ * @param {boolean} isTeamspaceNote - whether the source is a (Team)Space note
+ * @returns {Promise<string>} new filename
+ */
+async function moveNoteAcrossRealms(note: TNote, filename: string, selectedFolder: string, isTeamspaceNote: boolean): Promise<string> {
+  const content = note.content ?? ''
+  if (content.trim() === '') {
+    throw new Error('Note is empty; cannot move it between personal notes and Spaces.')
+  }
+  if (isTeamspaceNote && NotePlan.environment.buildVersion < 1431) {
+    throw new Error(
+      "Sorry, before NotePlan v3.18.2 I cannot remove a Space note after copying it. Please upgrade NotePlan, or use 'duplicate note' and delete the original manually.",
+    )
+  }
+
+  logDebug('moveNote()', `Cross-realm move: copy '${filename}' into '${selectedFolder}', then delete original`)
+  const newFilename = DataStore.newNoteWithContent(content, selectedFolder)
+  if (!newFilename) {
+    throw new Error(`Failed to create a copy of the note in folder '${selectedFolder}'.`)
+  }
+
+  const trashed = DataStore.trashNote(filename)
+  if (!trashed) {
+    logWarn('moveNote()', `Created '${newFilename}' but failed to delete original '${filename}'. Leaving both.`)
+    await showMessage(`Note was copied to the new folder, but the original could not be deleted. You may have a duplicate.`)
+  } else {
+    logInfo('moveNote()', `Moved note across realms to '${newFilename}' (original deleted)`)
+  }
+  return newFilename
+}
+
+/**
+ * Command from Eduard to move a note to a different folder.
+ * Supports moving between personal notes and (Team)Spaces via copy-then-delete when needed.
+ * @author @eduardme, extended by @jgclark
  */
 export async function moveNote(): Promise<void> {
   try {
-    const { title, filename, type } = Editor
-    if (title == null || filename == null) {
+    const { title, filename, type, note, isTeamspaceNote } = Editor
+    if (title == null || filename == null || note == null) {
       // No note open, so don't do anything.
       logError('moveNote()', `No note open. Stopping.`)
-      const res = await showMessage(`No note open. Stopping.`)
+      await showMessage(`No note open. Stopping.`)
       return
     }
     if (type === 'Calendar') {
       // Can't move Calendar notes
       logError('moveNote()', `Can't move a calendar note. Stopping.`)
-      const res = await showMessage(`NotePlan doesn't allow moving calendar notes.`)
+      await showMessage(`NotePlan doesn't allow moving calendar notes.`)
       return
     }
     const selectedFolder = await chooseFolder(`Select a folder for '${title}'`, true, true) // include @Archive, and new folder options
+    if (!selectedFolder) {
+      logDebug('moveNote()', `No folder selected. Stopping.`)
+      return
+    }
     logDebug('moveNote()', `move ${title} (filename = ${filename}) to ${selectedFolder}`)
 
-    const newFilename = DataStore.moveNote(filename, selectedFolder)
+    let newFilename: ?string = null
+    if (isCrossRealmNoteMove(filename, selectedFolder)) {
+      newFilename = await moveNoteAcrossRealms(note, filename, selectedFolder, isTeamspaceNote === true)
+    } else {
+      newFilename = DataStore.moveNote(filename, selectedFolder)
+      // Same-realm teamspace moves can still fail under some NP builds; fall back to copy-then-delete.
+      if (newFilename == null && (isTeamspaceNote || getTeamspaceIDFromFilename(selectedFolder) !== '')) {
+        logWarn('moveNote()', `DataStore.moveNote failed within a Space; trying copy-then-delete fallback`)
+        newFilename = await moveNoteAcrossRealms(note, filename, selectedFolder, isTeamspaceNote === true)
+      }
+    }
 
     if (newFilename != null) {
       await Editor.openNoteByFilename(newFilename)
     } else {
-      logError('moveNote()', `Error trying to move note`)
+      logError('moveNote()', `Error trying to move note '${filename}' to '${selectedFolder}'`)
+      await showMessage(`Sorry, I couldn't move that note to '${selectedFolder}'.`)
     }
   } catch (err) {
     logError(pluginJson, `${err.name}: ${err.message}`)

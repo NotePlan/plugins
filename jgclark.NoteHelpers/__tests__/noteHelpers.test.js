@@ -5,7 +5,7 @@ import { CustomConsole } from '@jest/console'
 import { Calendar, Clipboard, CommandBar, DataStore, Editor, Note, NotePlan, simpleFormatter } from '@mocks/index'
 import { updateFrontMatterVars } from '@helpers/NPFrontMatter'
 import { getInput } from '@helpers/userInput'
-import { addItemToFrontmatter, getSettings, parseTriggerString, rewriteLocalHeadingMarkdownLinks } from '../src/noteHelpers'
+import { addItemToFrontmatter, getSettings, isCrossRealmNoteMove, parseTriggerString, rewriteLocalHeadingMarkdownLinks } from '../src/noteHelpers'
 
 jest.mock('@helpers/NPFrontMatter', () => {
   const actual = jest.requireActual('@helpers/NPFrontMatter')
@@ -89,5 +89,36 @@ describe('getSettings', () => {
     const config = await getSettings()
     expect(config.defaultFMText).toEqual('author: test')
     expect(config.authorID).toEqual('JC')
+  })
+})
+
+describe('isCrossRealmNoteMove', () => {
+  const spaceA = '%%NotePlanCloud%%/c484b190-77dd-4d40-a05c-e7d7144f24e1'
+  const spaceB = '%%NotePlanCloud%%/1b91b194-4c76-4a48-8d4d-4c499d64a919'
+  const spaceNote = `${spaceA}/FolderName/5a31e9ea-732f-45ba-8464-11260522e0de`
+  const spaceFolder = `${spaceA}/FolderName`
+  const otherSpaceFolder = `${spaceB}/Other`
+
+  test('false for personal to personal', () => {
+    expect(isCrossRealmNoteMove('Projects/Plan.md', 'Archive')).toEqual(false)
+    expect(isCrossRealmNoteMove('Plan.md', '/')).toEqual(false)
+  })
+
+  test('false for same Space note and folder', () => {
+    expect(isCrossRealmNoteMove(spaceNote, spaceFolder)).toEqual(false)
+    expect(isCrossRealmNoteMove(spaceNote, spaceA)).toEqual(false)
+  })
+
+  test('true for Space note to personal folder', () => {
+    expect(isCrossRealmNoteMove(spaceNote, 'FolderName')).toEqual(true)
+    expect(isCrossRealmNoteMove(spaceNote, '/')).toEqual(true)
+  })
+
+  test('true for personal note to Space folder', () => {
+    expect(isCrossRealmNoteMove('Projects/Plan.md', spaceFolder)).toEqual(true)
+  })
+
+  test('true for note in one Space to another Space', () => {
+    expect(isCrossRealmNoteMove(spaceNote, otherSpaceFolder)).toEqual(true)
   })
 })
