@@ -315,7 +315,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       sendActionToPlugin('refreshSomeSections', { actionType: 'refreshSomeSections', sectionCodes: [thisSectionCode] }, 'Dialog saved lines underneath item', true)
     }
   }
-  // The closed row's button: Show opens the lines; Add child lines opens them ready to type
+  // The closed row's button: Show opens the lines; Add indented lines opens them ready to type
   const handleChildrenOpenRequest = useCallback((addLines: boolean) => {
     setChildrenOpen(true)
     if (addLines) setChildrenEditRequest((n) => n + 1)
@@ -1191,10 +1191,10 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
             </div>
           </div>
 
-          {/* Last label row: CHILDREN. Close sits in the open editor's footer. */}
+          {/* Last label row: INDENTED LINES. Close sits in the open editor's footer. */}
           <div className="taskDialogSection taskChildLinesSection">
             <div className="taskChildLinesLabel">
-              <div className="taskDialogLabel">Children</div>
+              <div className="taskDialogLabel">Indented lines</div>
             </div>
             <TaskChildrenEditor
               key={ID}

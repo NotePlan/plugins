@@ -312,7 +312,7 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
     // label: 'Show parent/child markers on items?',
     // description: 'Add a small icon on items that either have indented sub-items, or is an indented child a parent item.',
     label: 'Show parent markers on items?',
-    description: 'If set, adds an ellipsis icon on items that have "children" (indented sub-items), whether they are also shown or not.',
+    description: 'If set, adds an ellipsis icon on items that have indented lines, whether they are also shown or not.',
     type: 'switch',
     default: true,
   },

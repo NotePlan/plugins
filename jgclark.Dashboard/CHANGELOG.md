@@ -3,6 +3,10 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.0.b5] 2026-12-09
+- Update language to "Indented lines" not "Child lines".
+- Refactored button styling and CSS to bring top bar and dialogs to be the same. Other small layout tweaks.
+
 ## [2.7.0.b4] 2026-12-08
 - New 'Children' textarea can be shown/hidden for adding/editing any child lines. Replaces the earlier 'Add text note' option. (Thanks for #805, @dwertheimer.)
 

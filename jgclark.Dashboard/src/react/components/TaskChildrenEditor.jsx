@@ -40,7 +40,7 @@ const MAX_ROWS = 12
 
 function lineCountLabel(text: string): string {
   const n = text === '' ? 0 : text.split('\n').filter((l) => l.trim() !== '').length
-  return n === 0 ? 'None' : `Has ${n} child line${n === 1 ? '' : 's'}`
+  return n === 0 ? 'None' : `Has ${n} indented line${n === 1 ? '' : 's'}`
 }
 
 /**
@@ -259,11 +259,11 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
         <button
           className="PCButton"
           aria-expanded={false}
-          title={noChildLines ? 'Add lines indented under this item' : 'Show the notes and child items under this item, to add or edit them'}
+          title={noChildLines ? 'Add lines indented under this item' : 'Show the indented lines under this item, to add or edit them'}
           onClick={() => onRequestOpen(noChildLines)}
         >
           <i className={noChildLines ? 'fa-regular fa-plus' : 'fa-regular fa-pen'}></i>
-          <span className="buttonLabel">{noChildLines ? 'Add/Edit Child lines' : 'View/Edit Child lines'}</span>
+          <span className="buttonLabel">{noChildLines ? 'Add Indented lines' : 'View/Edit Indented lines'}</span>
         </button>
       )
     }
@@ -286,7 +286,7 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
         value={draft}
         spellCheck={true}
         placeholder="Lines to indent under this item. Tab / Shift-Tab to change indent. Enter to add a new line."
-        aria-label="Lines underneath this item"
+        aria-label="Indented lines"
         onChange={(e) => {
           // An empty note shows this textarea only because there is nothing to format. The first character
           // would otherwise switch to the formatted view and drop the keyboard. Stay on the raw text.

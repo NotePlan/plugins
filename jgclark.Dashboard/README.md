@@ -78,6 +78,7 @@ You can make many more changes by clicking on the **pencil** icon after each tas
 - `<- Complete` completes an overdue task, but marks it `@done(...)` on the _original_ (earlier) task date, not today.
 - `Unsched` unschedules a task (i.e. removes any `>date`).
 - `+New Task` lets you add a completely new task in any note under any heading without having to leave the Dashboard, or even the Interactive Processing flow. (This is the same as running the '/quick add task under heading' command from the Quick Capture plugin.)
+- `Indented lines` shows the lines indented under the item. **Add Indented lines** opens an empty set ready to type. **View/Edit Indented lines** shows existing lines formatted; click them (or the pencil) to edit the raw text. **Save** writes them under the item, and **Close** hides them.
 
 You can also update the text of the item itself, which is saved whenever you press the `Update` button (or any of the other action buttons). You can press `ESC` key to close the dialog, or click on the `X` button.
 
@@ -347,7 +348,7 @@ _The settings in the 'Moving/Scheduling Items' section are covered above_.
 - Show note link for tasks? Whether to show the note link for an open task or checklist.
 - Show folder name in note link? Whether to include the folder name when showing a note link
 - Show scheduled date for tasks? Whether to display scheduled >dates for tasks in dashboard view.
-- Show parent markers on items? If set adds an ellipsis icon on items that have "children" (indented sub-items), whether they are also shown or not.
+- Show parent markers on items? If set adds an ellipsis icon on items that have indented lines, whether they are also shown or not.
 - Indented sub-tasks are indented in the Dashboard only when their parent task is shown just above them in that section. If the parent is not in the list (filtered out, completed, in another section, or past the section limit), the sub-task is shown at the left with a small marker. A deeper sub-task stays indented under its own parent when that parent row is shown. For example:
 <img width="350px" src="parent+child-markers@2x.png" alt="Examples of Parent and Child markers"/>
 
