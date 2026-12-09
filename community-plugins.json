@@ -82,5 +82,12 @@
     "author": "EduardMe",
     "description": "Import Apple Reminders into the current note as linked tasks with reminder pills that sync two-way (requires NotePlan 3.21.2+)",
     "repo": "EduardMe/noteplan-reminder-import-plugin"
+  },
+  {
+    "id": "joergoyen.Schatzsuche",
+    "name": "Schatzsuche",
+    "author": "Jörg Oyen",
+    "description": "Instant search in the sidebar with quick-search buttons, filters by date, heading, folder and task state, a collecting box to save results as Markdown, and optional Raindrop.io bookmarks",
+    "repo": "joergoyen/noteplan-schatzsuche-plugin"
   }
 ]
