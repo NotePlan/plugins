@@ -67,7 +67,7 @@ dialog:modal {
   /* border: 1px solid var(--divider-color); */
   border: 1px solid rgb(from var(--fg-main-color) r g b / 0.4);
   border-radius: 4px;
-  padding: 1px 4px 0px 4px;
+  /* padding and background come from .PCButton / .HAButton, except the overrides below */
   /* have margin to the right+top+bottom of buttons */
   margin: 0.2rem 0.3rem 0.2rem 0; /* 3px 4px 3px 0px; */
 }
@@ -322,7 +322,8 @@ dialog:modal {
     padding-inline-start: 1rem;
   }
 
-  /* Every control in the sections: same height, padding, radius, font.
+  /* Every control in the sections: same height, radius, font.
+     Padding and fill come from .PCButton.
      (Child selectors, so the calendar's own buttons are not caught.)
      Task-only targets (outcomes, edits, menus, quick strip) are below. */
   .taskDialogControls > button {
@@ -332,10 +333,8 @@ dialog:modal {
     gap: 0.35rem;
     height: var(--td-h);
     margin: 0;
-    padding: 0 0.6rem;
     border: 1px solid var(--td-line);
     border-radius: var(--td-radius);
-    background-color: var(--bg-main-color);
     box-shadow: none;
     font-size: var(--td-font);
     font-weight: 500;
@@ -369,7 +368,7 @@ dialog:modal {
     border: 1px solid var(--td-line);
     border-radius: var(--td-radius);
     overflow: hidden;
-    background-color: var(--bg-main-color);
+    background-color: var(--action-button-bg);
 
     > button {
       display: inline-flex;
@@ -378,7 +377,6 @@ dialog:modal {
       gap: 0.35rem;
       height: 100%;
       margin: 0;
-      padding: 0 0.6rem;
       border: none;
       border-radius: 0;
       background: transparent;
@@ -488,10 +486,8 @@ dialog:modal {
       justify-content: center;
       height: var(--td-h);
       margin: 0;
-      padding: 0 0.6rem;
       border: 1px solid var(--td-line);
       border-radius: var(--td-radius);
-      background-color: var(--bg-main-color);
       font-size: var(--td-font);
       font-weight: 500;
       line-height: 1;
@@ -528,11 +524,10 @@ dialog:modal {
     color: var(--fg-placeholder-color);
   }
 
-  /* Footer buttons are text-only: quiet until the text changes */
+  /* Footer buttons are text-only: quiet until the text changes. */
   .dialogBody .taskEditorFooter button {
     height: calc(var(--td-h) - 0.25rem);
     margin: 0;
-    padding: 0 0.55rem;
     border: 1px solid transparent;
     border-radius: var(--td-radius);
     background: transparent;
@@ -557,9 +552,9 @@ dialog:modal {
   /* Revert matches the outlined action buttons (Save stays the solid primary) */
   .dialogBody .taskEditorFooter button.taskChildrenRevertButton {
     height: var(--td-h);
-    padding: 0 0.6rem;
     border: 1px solid var(--td-line);
-    background-color: var(--bg-main-color);
+    /* Puts back the shared fill over the quiet footer */
+    background-color: var(--action-button-bg);
     color: var(--fg-sidebar-color);
     font-size: var(--td-font);
     font-weight: 500;
@@ -568,9 +563,11 @@ dialog:modal {
   /* Close uses the outlined action-button style, only shorter and with less padding */
   .dialogBody .taskEditorFooter button.taskChildrenCloseButton {
     height: calc(var(--td-h) - 0.45rem);
+    /* Shorter than the shared action-button padding */
     padding: 0 0.35rem;
     border: 1px solid var(--td-line);
-    background-color: var(--bg-main-color);
+    /* Puts back the shared fill over the quiet footer */
+    background-color: var(--action-button-bg);
     color: var(--fg-sidebar-color);
     font-size: 0.75rem;
     font-weight: 500;
@@ -587,10 +584,8 @@ dialog:modal {
     gap: 0.35rem;
     height: var(--td-h);
     margin: 0;
-    padding: 0 0.6rem;
     border: 1px solid var(--td-line);
     border-radius: var(--td-radius);
-    background-color: var(--bg-main-color);
     box-shadow: none;
     font-size: var(--td-font);
     font-weight: 500;
@@ -741,7 +736,6 @@ dialog:modal {
 }
 .taskChildrenEditor .taskEditorFooter button.updateItemContentButton {
   height: var(--td-h);
-  padding: 0 0.6rem;
 }
 
 /* Each section uses the body's shared columns, so every label right-aligns in the same column. */
@@ -1115,7 +1109,7 @@ dialog:modal {
   }
 
   .BorderlessButton {
-    font-size: 0.95rem;
+    font-size: calc(0.95rem * 1.1);
   }
 
   :is(

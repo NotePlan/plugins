@@ -114,6 +114,11 @@
 	line-height: 1.2rem;
 }
 
+/* IP button: the angles icon is the first thing in the button. One third less padding before it. */
+button.PCButton.ipSectionButton {
+	padding-inline-start: calc(var(--action-button-pad-inline) * 2 / 3);
+}
+
 /* Next part of sectionInfo. */
 .sectionInfoSecondLine {
 	/* contains DIVs, so need to flex to keep in the same line */

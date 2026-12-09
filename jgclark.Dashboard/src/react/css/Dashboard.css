@@ -19,6 +19,12 @@ html {
 
 	/* Define 'Magic Numbers' -------------------------------- */
 	--itemIndentWidth: 1.7rem;
+	/* Shared action-button chrome (header, section, and edit dialogs). */
+	/* Fill is the top-bar button colour from before the brief --bg-main-color trial. */
+	/* Padding is the midpoint of the old header padding (1px 3px) and the old edit-dialog padding (0 0.6rem). */
+	--action-button-bg: var(--bg-alt-color);
+	--action-button-pad-block: 0.5px;
+	--action-button-pad-inline: calc(1.5px + 0.3rem);
 	/* For the NP-generated close button on modal windows on mobile */
 	--modalCloseButtonSpacerWidth: 20px;
 
@@ -180,7 +186,7 @@ dialog::backdrop {
 	}
 
 	.BorderlessButton {
-		font-size: 0.855rem;
+		font-size: calc(0.855rem * 1.1);
 	}
 
 	.PCButton {
@@ -190,7 +196,7 @@ dialog::backdrop {
 
 	.iOS .BorderlessButton,
 	.iPadOS .BorderlessButton {
-		font-size: 0.9rem !important;
+		font-size: calc(0.9rem * 1.1) !important;
 	}
 
 	/* Compact: tighter line-height for DropdownSelect menus (Perspective, Settings, etc.) */
@@ -250,7 +256,7 @@ dialog::backdrop {
    - .HAButton: bordered text buttons (header Refresh, Perspectives table, SearchPanel)
    - .BorderlessButton: borderless icon buttons (section title, header search/settings/add)
    - .PCButton: bordered process buttons in sectionInfo / dialogs
-   Header dropdown-select controls stay separate (not buttons).
+   The perspective name field shares --action-button-bg only (Header.css). It is not a button.
    cursor:pointer comes from the global `button` rule below. */
 .HAButton,
 .BorderlessButton,
@@ -260,9 +266,12 @@ dialog::backdrop {
 	align-self: center;
 }
 
-/* Bordered text/process buttons share the same chrome + hover */
+/* Bordered text/process buttons share the same chrome + hover.
+   Dialog CSS only restates padding or background when a control differs. */
 .HAButton,
 .PCButton {
+	background-color: var(--action-button-bg);
+	padding: var(--action-button-pad-block) var(--action-button-pad-inline);
 	border-style: solid;
 	border-width: 1px;
 	border-radius: 4px;
@@ -279,13 +288,12 @@ dialog::backdrop {
 
 .HAButton {
 	font-size: 0.9rem;
-	padding: 1px 3px 0px 3px;
 	margin: 0px;
 }
 
 /* Borderless icon actions (section title + header icon buttons) */
 .BorderlessButton {
-	font-size: 0.95rem;
+	font-size: calc(0.95rem * 1.1);
 	margin: 1px 0px 0px 0px;
 	padding: 0px;
 }
@@ -308,7 +316,6 @@ dialog::backdrop {
 /* Process buttons in section info areas / dialogs */
 .PCButton {
 	font-size: 0.85rem;
-	padding: 1px 2px 0px 3px;
 	margin: 2px 4px 2px 0px;
 	line-height: 1.2rem;
 }
@@ -319,7 +326,7 @@ dialog::backdrop {
 }
 
 .iOS .BorderlessButton, .iPadOS .BorderlessButton {
-	font-size: 1.0rem !important;
+	font-size: calc(1rem * 1.1) !important;
 }
 
 /* Show click pointer over buttons and equivalent */
