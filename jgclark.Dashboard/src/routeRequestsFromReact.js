@@ -10,6 +10,7 @@ import { WEBVIEW_WINDOW_ID } from './constants'
 import { addReminder } from './requestHandlers/addReminder'
 import { addTaskToNote } from './requestHandlers/addTaskToNote'
 import { getReminderAddOptions } from './requestHandlers/getReminderAddOptions'
+import { getItemChildren, updateItemChildren } from './requestHandlers/itemChildren'
 import { doWindowResized } from './clickHandlers'
 import { bridgeClickDashboardItem } from './pluginToHTMLBridge'
 import { sendToHTMLWindow } from '@helpers/HTMLView'
@@ -44,6 +45,12 @@ async function routeRequest(actionType: string, data: any): Promise<RequestRespo
       }
       case 'getReminderAddOptions': {
         return await getReminderAddOptions(data, pluginJson)
+      }
+      case 'getItemChildren': {
+        return getItemChildren(data, pluginJson)
+      }
+      case 'updateItemChildren': {
+        return await updateItemChildren(data, pluginJson)
       }
       default: {
         // Return "not found" to trigger shared handler fallback

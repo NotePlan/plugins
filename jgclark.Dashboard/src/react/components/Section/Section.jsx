@@ -609,7 +609,7 @@ return hideSection ? null : (
           {processActionButtons?.map((item, index) => <CommandButton key={index} button={item} onClick={handleCommandButtonClick} className="PCButton" />) ?? []}
           {showIPButton && (
             // <>
-            <button className="PCButton tooltip" onClick={handleInteractiveProcessingClick} data-tooltip={`Interactively process ${ipItemCount} ${section.name} items`}>
+            <button className="PCButton tooltip ipSectionButton" onClick={handleInteractiveProcessingClick} data-tooltip={`Interactively process ${ipItemCount} ${section.name} items`}>
               {/* <i className="fa-solid fa-arrows-rotate" style={{ opacity: 0.7 }}></i> */}
               {/* wanted to use 'fa-arrow-progress' here but not in our build */}
               {/* <i className="fa-regular fa-layer-group fa-rotate-90"></i> */}

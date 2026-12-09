@@ -1,10 +1,10 @@
 // @flow
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Item Control and Project dialogs.
-// Last updated 2026-08-21 for v2.4.1 by @jgclark + @CursorAI
+// Last updated 2026-12-05 for v2.7.0 by @jgclark & @CursorAI (hide while Add item's Add dialog is open)
 //--------------------------------------------------------------------------
 
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { type TClickPosition } from '../../types'
 import DialogForProjectItems from './DialogForProjectItems.jsx'
 import DialogForReminderItems from './DialogForReminderItems.jsx'
@@ -33,6 +33,12 @@ type Props = {
  */
 const Dialog = ({ isOpen, onClose, isTask, details }: Props): React.Node => {
   const { reactSettings, pluginData } = useAppContext()
+
+  // True while the task or reminder dialog has handed over to the Add dialog: hidden, but kept mounted so IP carries on after
+  const [hiddenForAdd, setHiddenForAdd] = useState(false)
+  useEffect(() => {
+    if (!isOpen) setHiddenForAdd(false)
+  }, [isOpen])
 
   function onDialogClose(xWasClicked: boolean) {
     onClose(xWasClicked) // do nothing special here; pass it on to Dashboard::handleDialogClose
@@ -103,7 +109,8 @@ const Dialog = ({ isOpen, onClose, isTask, details }: Props): React.Node => {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      // While hidden for the Add dialog, Escape belongs to that dialog
+      if (event.key === 'Escape' && !hiddenForAdd) {
         onDialogClose(true)
       }
     }
@@ -115,18 +122,19 @@ const Dialog = ({ isOpen, onClose, isTask, details }: Props): React.Node => {
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isOpen])
+  }, [isOpen, hiddenForAdd])
 
   const isReminderDialog = details?.item?.itemType === 'reminder'
 
   return isOpen ? (
-    <Modal onClose={() => onDialogClose(true)}>
+    <Modal onClose={() => onDialogClose(true)} hidden={hiddenForAdd}>
       {isReminderDialog ? (
         <DialogForReminderItems
           key="reminder-dialog"
           onClose={onDialogClose}
           details={details}
           positionDialog={positionDialog}
+          setHiddenForAdd={setHiddenForAdd}
         />
       ) : isTask ? (
         <DialogForTaskItems
@@ -134,6 +142,7 @@ const Dialog = ({ isOpen, onClose, isTask, details }: Props): React.Node => {
           onClose={onDialogClose}
           details={details}
           positionDialog={positionDialog}
+          setHiddenForAdd={setHiddenForAdd}
         />
       ) : (
         <DialogForProjectItems

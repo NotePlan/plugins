@@ -123,7 +123,7 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
     key: 'excludedFolders',
     label: 'Folders to Exclude',
     description:
-      "Comma-separated list of folder(s) to ignore when selecting open tasks/checklists to show. The matches are partial, so 'Work' will exclude 'Work' and 'Work/CompanyA' etc. To ignore notes at the top-level (not in a folder), include '/' in the list. (@Trash is always ignored, but other special folders need to be specified, e.g. @Archive, @Templates.)",
+      "Comma-separated list of folder(s) to ignore when selecting open tasks/checklists to show. The matches are partial, so 'Work' will exclude 'Work' and 'Work/CompanyA' etc. To ignore notes at the top-level (not in a folder), include '/' in the list. (@Trash and @Templates are always ignored. Other special folders need to be specified where a section can show them, e.g. @Archive in a #tag section.)",
     type: 'input',
     default: '@Archive, @Templates, @Searches, @WindowSets',
     compactDisplay: true,
@@ -312,7 +312,7 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
     // label: 'Show parent/child markers on items?',
     // description: 'Add a small icon on items that either have indented sub-items, or is an indented child a parent item.',
     label: 'Show parent markers on items?',
-    description: 'If set, adds an ellipsis icon on items that have "children" (indented sub-items), whether they are also shown or not.',
+    description: 'If set, adds an ellipsis icon on items that have indented lines, whether they are also shown or not.',
     type: 'switch',
     default: true,
   },
@@ -537,7 +537,7 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
   {
     key: 'enableInteractiveProcessingTransitions',
     label: 'Show interactive processing transitions?',
-    description: 'By default, interactive processing will show a shrink/grow transition between each item to be processed. You can turn these off if you prefer.',
+    description: 'By default, interactive processing animates each change of item: the dialog grows in when it opens, and each new item slides in from the side. You can turn these off if you prefer.',
     type: 'switch',
     dependsOnKey: 'enableInteractiveProcessing',
     default: true,

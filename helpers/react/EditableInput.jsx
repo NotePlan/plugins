@@ -19,6 +19,9 @@ type Props = {
   onEnterPress?: () => void,
   /** Optional boolean to automatically focus the input when mounted */
   autofocusMe?: boolean,
+  /** Optional callbacks when the input gains / loses focus */
+  onFocus?: () => void,
+  onBlur?: () => void,
 }
 
 type RefType = {
@@ -91,6 +94,7 @@ const EditableInputBox: any = React.forwardRef<Props, RefType>((props, ref) => {
     if (divRef.current && !divRef.current.textContent) {
       divRef.current.innerHTML = `<span class="placeholder">${props.placeholder || ''}</span>`
     }
+    if (props.onBlur) props.onBlur()
   }
 
   const handleFocus = () => {
@@ -98,6 +102,7 @@ const EditableInputBox: any = React.forwardRef<Props, RefType>((props, ref) => {
       // Cast: the `querySelector()` call in the guard invalidates Flow's null-refinement of divRef.current; it is still non-null here
       (divRef.current: any).innerHTML = ''
     }
+    if (props.onFocus) props.onFocus()
   }
 
   React.useImperativeHandle(ref, () => ({
@@ -131,6 +136,8 @@ const EditableInputBox: any = React.forwardRef<Props, RefType>((props, ref) => {
         value={inputValue}
         onChange={handleChange}
         onKeyDown={onKeyDown}
+        onFocus={props.onFocus}
+        onBlur={props.onBlur}
       />
   )
 })

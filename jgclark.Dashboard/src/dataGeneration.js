@@ -237,7 +237,7 @@ export async function getSomeSectionsData(
 
     if (placement.homeless.length > 0) {
       const parts = placement.homeless.map((h) => `${String(h.count)} ${h.label}`)
-      logWarn('getSomeSectionsData', `- ${parts.join('; ')} reminder(s) have no visible section and will not be shown anywhere`)
+      logInfo('getSomeSectionsData', `- ${parts.join('; ')} reminder(s) have no visible section and will not be shown anywhere`)
     }
 
     // DT and TB sections are generated separately but share paragraph data fetching.

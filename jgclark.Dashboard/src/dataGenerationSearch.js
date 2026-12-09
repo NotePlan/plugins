@@ -20,6 +20,7 @@ import {
   setPluginData,
 } from './dashboardHelpers'
 import { getActivePerspectiveName, loadPerspectiveDefsFromPluginSettings } from './perspectiveHelpers'
+import { withTemplatesFolderAlwaysExcluded } from './templateFolderExclusion'
 import { stringListOrArrayToArray } from '@helpers/dataManipulation'
 import { filenameIsInFuture, getTodaysDateHyphenated, includesScheduledFutureDate } from '@helpers/dateTime'
 import { JSP, clo, logDebug, logError, logInfo, logTimer, logWarn } from '@helpers/dev'
@@ -53,6 +54,8 @@ export async function buildDashboardSearchOptions(
 ): Promise<TSearchOptions> {
   const foldersToExcludePlusArchive = config.applyCurrentFilteringToSearch && config.excludedFolders ? stringListOrArrayToArray(config.excludedFolders, ',') : []
   foldersToExcludePlusArchive.push('@Archive')
+  // @Templates is always ignored, same as tag sections. @Archive was already always added here.
+  const foldersToExclude = withTemplatesFolderAlwaysExcluded(foldersToExcludePlusArchive)
   const noteTypesToIncludeArr: Array<string> = noteTypesToIncludeStr === 'both' ? ['notes', 'calendar'] : stringListOrArrayToArray(noteTypesToIncludeStr, ',')
   const SEConfig = await getSearchSettings()
   const caseSensitiveSearching = SEConfig?.caseSensitiveSearching ?? false
@@ -62,7 +65,7 @@ export async function buildDashboardSearchOptions(
     noteTypesToInclude: noteTypesToIncludeArr,
     paraTypesToInclude: config.ignoreChecklistItems ? ['open', 'scheduled'] : ['open', 'scheduled', 'checklist', 'checklistScheduled'],
     foldersToInclude: config.applyCurrentFilteringToSearch && config.includedFolders ? stringListOrArrayToArray(config.includedFolders, ',') : [],
-    foldersToExclude: foldersToExcludePlusArchive,
+    foldersToExclude: foldersToExclude,
     caseSensitiveSearching: caseSensitiveSearching,
     fullWordSearching: fullWordSearching,
     fromDateStr: fromDateStr,
@@ -294,7 +297,7 @@ export async function getSavedSearchResults(
       caseSensitiveSearching: false,
       fullWordSearching: true,
       foldersToInclude: config.includedFolders ? stringListOrArrayToArray(config.includedFolders, ',') : [],
-      foldersToExclude: config.excludedFolders ? stringListOrArrayToArray(config.excludedFolders, ',') : [],
+      foldersToExclude: withTemplatesFolderAlwaysExcluded(config.excludedFolders ? stringListOrArrayToArray(config.excludedFolders, ',') : []),
       fromDateStr: '',
       toDateStr: '',
     }

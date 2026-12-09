@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions
-// Last updated 2026-12-02 for v2.6.1 by @jgclark + @CursorAI
+// Last updated 2026-12-06 for v2.7.1 by @dwertheimer & Claude (task-marker preferences for the window)
 //-----------------------------------------------------------------------------
 
 // import pluginJson from '../plugin.json'
@@ -50,6 +50,7 @@ import { hasDueDate, thisWeekIsInStartDueWeekSpan, todayIsBetweenStartAndDueDate
 import { DEFAULT_NOTE_FILE_EXTENSION } from '@helpers/NPFileExtensions'
 import { findNoteLinksForDisplay } from '@helpers/HTMLView'
 import { clo, clof, clvt, JSP, logDebug, logError, logInfo, logTimer, logWarn } from '@helpers/dev'
+import { getRawTaskMarkerPreferences, type TRawTaskMarkerPreferences } from '@helpers/NPTaskMarkerPreferences'
 import { getFoldersMatching, getFolderFromFilename } from '@helpers/folders'
 import { createRunPluginCallbackUrl, displayTitle } from '@helpers/general'
 import { getHeadingHierarchyForThisPara } from '@helpers/headings'
@@ -268,6 +269,18 @@ function getPlainPreferenceString(prefKey: string): string {
 }
 
 /**
+ * NotePlan's Markdown preferences for which list markers make a task, for the React window (which can't read
+ * DataStore.preference() itself). Logged, so the values NotePlan really returns can be checked in the log.
+ * @returns {TRawTaskMarkerPreferences}
+ */
+export function getTaskMarkerPreferences(): TRawTaskMarkerPreferences {
+  // Raw (unset stays undefined): the React side falls back to how NotePlan typed the note's own lines before defaults
+  const prefs = getRawTaskMarkerPreferences()
+  logDebug('getTaskMarkerPreferences', `isAsteriskTodo=${String(prefs.isAsteriskTodo)} isDashTodo=${String(prefs.isDashTodo)} isNumbersTodo=${String(prefs.isNumbersTodo)} defaultTodoCharacter=${String(prefs.defaultTodoCharacter)}`)
+  return prefs
+}
+
+/**
  * Get config settings from NotePlan's app-level preferences, which we need available for when NotePlan object isn't available to React.
  */
 export function getNotePlanSettings(): TNotePlanSettings {
@@ -280,6 +293,7 @@ export function getNotePlanSettings(): TNotePlanSettings {
       defaultFileExtension: DataStore.defaultFileExtension,
       doneDatesAvailable: !!DataStore.preference('isAppendCompletionLinks'),
       currentTeamspaces: getAllTeamspaceIDsAndTitles(),
+      ...getTaskMarkerPreferences(),
     }
   } catch (err) {
     logError('getNotePlanSettings', `Error: ${err.message}\nNote: will use default values instead.`)

@@ -52,7 +52,6 @@ export function isParaAMatchForHeading(para: TParagraph, headingName: string, he
  * @returns {Array<string>} array of headings, lowest (e.g. H4) to highest (e.g. H1)
  */
 export function getHeadingHierarchyForThisPara(para: TParagraph): Array<string> {
-  let lineIndex = para.lineIndex
   const noteFilename = para.note?.filename ?? '?'
   // logDebug('getHeadingHierarchyForThisPara', `Finding headings for line #${String(lineIndex)} in note ${noteFilename}:`)
   const thisNote = para.note
@@ -61,11 +60,15 @@ export function getHeadingHierarchyForThisPara(para: TParagraph): Array<string> 
     logWarn('getHeadingHierarchyForThisPara', `-> no note paras found for ${noteFilename}`)
     return []
   }
+  // lineIndex is not recalculated when another line is inserted, and Editor vs Note differ when the note has frontmatter.
+  // Walk from this paragraph's place in note.paragraphs so a just-added task is still under its real heading.
+  let lineIndex = noteParas.indexOf(para)
+  if (lineIndex < 0 && typeof para.lineIndex === 'number') lineIndex = para.lineIndex
   let currentHeadingLevel = 5
   const theseHeadings = []
   while (lineIndex >= 0) {
     const thisPara = noteParas[lineIndex]
-    if (thisPara.type === 'title') {
+    if (thisPara && thisPara.type === 'title') {
       const thisHeadingLevel = thisPara.headingLevel
       if (thisHeadingLevel < currentHeadingLevel) {
         theseHeadings.push(thisPara.content)

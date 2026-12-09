@@ -132,6 +132,11 @@ export async function addTaskToNote(
       }
     }
 
+    // Reload the note so the section refresh that follows sees the new line under its real heading.
+    // Paragraph.lineIndex is not updated when a line is inserted; the calendar-section filter then
+    // walks from the stale index and can drop the task (for example a Home-perspective task under ## Home).
+    DataStore.updateCache(destNote, true)
+
     const kindTitle = isChecklist ? 'Checklist' : 'Task'
     logDebug('requestHandlers/addTaskToNote', `Successfully added ${kindLabel} "${taskText}" to note "${filename}" under heading "${headingToUse || 'default'}"`)
     return {

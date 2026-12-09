@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Dashboard React component to show the main item content in a TaskItem in a ItemRow.
-// Last updated 2026-10-11 by @jgclark/@Cursor
+// Last updated 2026-12-06 for v2.7.1 by @dwertheimer & Claude (clickable ••• opens the dialog with Notes/Children shown)
 //--------------------------------------------------------------------------
 import React from 'react'
 import { applyDashboardSettingsToDisplayedItemHtml, makeParaContentToLookLikeNPDisplayInReact } from '../dashboardLineToNPDisplayHTML.js'
@@ -79,7 +79,20 @@ function ItemContent({ item /*, children */, thisSection, orphanChild }: Props):
 
   // If hasChild, then set suitable display indicator
   // (Earlier options had used 'fa-arrow-down-from-line' and 'fa-block-quote' icons. But switched to ellipsis to match what main Editor added in 3.15.2)
-  const possParentIcon = dashboardSettings.parentChildMarkersEnabled && item.para?.hasChild ? <span className="parentMarkerEllipsis" title="Parent task, whose children are currently not shown">•••</span> : ''
+  // Clicking it opens the task dialog with the lines underneath shown, ready to read or edit.
+  const possParentIcon =
+    dashboardSettings.parentChildMarkersEnabled && item.para?.hasChild ? (
+      <span
+        className="parentMarkerEllipsis clickable"
+        title="Has lines underneath: click to see and edit them"
+        role="button"
+        onClick={(e) => handleClickToOpenEditDialog(e, true)}
+      >
+        •••
+      </span>
+    ) : (
+      ''
+    )
   // Separate from the parent ellipsis: this row is a sub-task and its parent is not in the list.
   const possChildMarker = orphanChild ? (
     <span className="orphanChildMarkerEllipsis" title="Sub-task; its parent is not currently shown in this section">•••</span>
@@ -107,11 +120,12 @@ function ItemContent({ item /*, children */, thisSection, orphanChild }: Props):
     sendActionToPlugin(dataObjectToPassToFunction.actionType, dataObjectToPassToFunction, 'Item clicked', true)
   }
 
-  const handleClickToOpenEditDialog = (event: MouseEvent): void => {
+  const handleClickToOpenEditDialog = (event: MouseEvent, openChildren: boolean = false): void => {
     const clickPosition = { clientY: event.clientY, clientX: event.clientX }
     const { metaKey } = extractModifierKeys(event)
     // logDebug('ItemContent/handleClickToOpenEditDialog', `- metaKey=${String(metaKey)}`)
     messageObject.modifierKey = metaKey // boolean
+    messageObject.openChildren = openChildren
     const dialogData = { isOpen: true, isTask: true, details: messageObject, clickPosition }
     // logDebug('ItemContent/handleClickToOpenEditDialog', `- setting dialogData to: ${JSP(dialogData)}`)
     setReactSettings((prev) => ({
@@ -146,6 +160,7 @@ function ItemContent({ item /*, children */, thisSection, orphanChild }: Props):
               alwaysShowNoteTitle={false}
               suppressTeamspaceName={suppressTeamspaceName}
               suppressFolderName={isCompactDensity}
+              normalSize={false}
             />
           </span>
         </span>

@@ -1,6 +1,6 @@
 /**
  * CSS for the Dropdown menus
- * Last updated 2026-09-16 for v2.5.0.b6 by @jgclark + @CursorAI
+ * Last updated 2026-12-03 for v2.7.0 by @jgclark + @CursorAI
  */
 
 /* Content in just 1 column */
@@ -107,7 +107,8 @@
 /* Style for switch-line */
 .dropdown .switch-line {
   display: flex;
-  /* align-items: center; */
+  /* Centre the label on the switch. Normal inherits the theme body line-height, which is taller than the switch; Compact already tightens that line-height. */
+  align-items: center;
   justify-content: flex-end;
   gap: 0.3rem; /* between label and switch */
   padding-top: 0.3rem;

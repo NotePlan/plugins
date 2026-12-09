@@ -3,6 +3,38 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.0.b5] 2026-12-09
+- Update language to "Indented lines" not "Child lines".
+- Refactored button styling and CSS to bring top bar and dialogs to be the same. Other small layout tweaks.
+
+## [2.7.0.b4] 2026-12-08
+- New 'Children' textarea can be shown/hidden for adding/editing any child lines. Replaces the earlier 'Add text note' option. (Thanks for #805, @dwertheimer.)
+
+## [2.7.0.b3] 2026-12-06
+- Moved around some buttons in the Task edit dialog
+
+## [2.7.0.b2] 2026-12-04
+### Changes
+- Fix: #tag and Search sections no longer include tasks from the `@Templates` folder. This aligns with all other sections. (thanks, @dwertheimer; closes #802)
+- Change: More updates to Edit / Interactive Processing dialog for Tasks:
+  - The reminder dialog has an 'Add item' button on its own 'Add' row. It opens the same Add dialog as the top bar, with Reminder already selected, then returns to this reminder. That Add dialog stays where the reminder dialog was, shifted up only far enough that the whole form stays on screen.
+- Fix: A task added from Dashboard's Add dialog now shows in Today (or the other section that was refreshed) without waiting for a full refresh. The refresh was reading the note before the new line's heading was reliable, so a perspective that only shows one calendar heading (such as Home) left the task out.
+- Change: To match Priority markers in the main app, more than three leading `!`s are no longer are treated as a priority indicator. For NotePlan only recognises `!`, `!!`, `!!!` and `>>`.
+
+## [2.7.0.b1] 2026-12-04
+- Change: Redesigned Edit / Interactive Processing dialog for Tasks, Reminders and Projects items. It should be more responsive on smaller devices, and provides clearer button labels. (Thanks for the code, @dwertheimer.) Changes include:
+  - The item text shows more formatting, as on Dashboard rows (links, tags and priorities styled). Click the text to edit the raw text, with the cursor where you clicked (or use the pencil in its footer); the eye button, Revert or Update go back to the formatted view.
+  - Some move/reschedule-to dates are now in a "Later" sub-menu.
+  - On iPhone/iPad the dialog no longer opens with the keyboard showing.
+  - The 'Type' and 'Later' menus open upward when there isn't room below.
+  - The editor footer shows when the item is due or how overdue it is, using the due date (`!date`) when there is one.
+  - New: 'Add text note' asks for text, then inserts it under the item (after any children it already has), indented one level deeper. (for @Doug)
+  - 'Complete' is now the primary button, and 'Complete then' instead shows the date it was scheduled to (e.g. 'Done Jul 15') if available.
+  - On iPhone/iPad, swipe the Interactive Processing dialog left to skip to the next item.
+  - Interactive Processing now animates between items, not just into the first item.
+  - Opening the date picker keeps the top of the dialog where it is and only extends it downward.
+  - 'New Task' now opens the Dashboard's own Add dialog instead of the Quick Capture command sheet. The button is labelled 'Add item', and on a checklist it opens with Checklist selected. 'Add item' and 'Add text note' sit on their own 'Add' row.
+
 ## [2.6.2] 2026-12-03
 - Fix: Automatic refresh could stop working if the Time Block section was on after waking the device from sleep or changing to being the foreground window. dev: A second Time Block refresh was allowed to start while the first was still running, and both then stuck the plugin thread. The idle timer also skipped a refresh when its check ran late (sleep, or the window in the background) and started the wait over.
 - Fix: A task that starts with a due date (e.g. `!>date`) is no longer treated as priority 1.

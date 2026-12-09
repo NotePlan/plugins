@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Types for Dashboard code
-// Last updated 2026-11-03 for v2.6.0.b8 by @jgclark + @CursorAI
+// Last updated 2026-12-06 for v2.7.1 by @dwertheimer & Claude (openChildren; task-marker preferences)
 //-----------------------------------------------------------------------------
 
 // Types for Settings
@@ -21,6 +21,11 @@ export type TNotePlanSettings = {
   doneDatesAvailable: boolean,
   timeblockMustContainString: string,
   currentTeamspaces?: Array<TTeamspace>,
+  // NotePlan Markdown preferences for which list markers make a task (undefined if NotePlan returned nothing)
+  isAsteriskTodo?: boolean, // "Recognize * as todo": a bare '* ' line is a task (else a bullet)
+  isDashTodo?: boolean, // "Recognize - as todo": a bare '- ' line is a task (else a bullet)
+  isNumbersTodo?: boolean, // "Recognize 1. as todo": a '1. ' line is a task (else a numbered line)
+  defaultTodoCharacter?: string, // '*' or '-': the marker NotePlan writes for new tasks
 }
 
 /*
@@ -336,6 +341,7 @@ export type TActionButton = {
 
 export type TActionType =
   | 'addChecklist'
+  | 'addTextNote'
   | 'addProgress'
   | 'addReminder'
   | 'addTask'
@@ -445,6 +451,7 @@ export type MessageDataObject = {
   updatedNotes?: string, // optional notes for reminder edits from the dialog
   newSettings?: string /* either reactSettings or dashboardSettings depending on actionType */,
   modifierKey?: any /* used when modifier key is pressed with an action */,
+  openChildren?: boolean /* task dialog: start with the lines underneath the item shown (clicked the row's ellipsis) */,
   sectionCodes?: Array<TSectionCode>, // needed for processActionOnReturn to be able to refresh some but not all sections
   tagsToGenerate?: Array<string>, // optional subset of tag/mention names when refreshing TAG (exact match to tagsToShow entries)
   toFilename?: string,
@@ -466,6 +473,11 @@ export type MessageDataObject = {
    * Scheduled caches still queue via x-callback (never inline).
    */
   skipPostRefreshHeavyWork?: boolean,
+  /**
+   * When true, section generation reads Editor.paragraphs if that note is the open editor.
+   * DataStore paragraphs can lag a line just written into the open note.
+   */
+  useEditorWherePossible?: boolean,
 }
 
 /**

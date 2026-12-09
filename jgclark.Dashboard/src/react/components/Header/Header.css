@@ -1,5 +1,5 @@
 /* CSS specific to Header component from jgclark.Dashboard plugin */
-/* Last updated 2026-11-04 for v2.6.0 by @jgclark + @CursorAI */
+/* Last updated 2026-12-09 by @jgclark + Cursor (header buttons match dialog control height) */
 
 /* TODO: SearchPanel transition is not working well yet. Not sure if that's because of this file or SearchPanel.css */
 
@@ -39,11 +39,21 @@
 	font-size: 0.95rem;
 }
 
+/* Borderless icon buttons are 10% larger than the other header buttons.
+   These beat `.header button` / `.density-compact .header button`. */
+.header .BorderlessButton {
+	font-size: calc(0.95rem * 1.1);
+}
+
 /* Compact Display Density: ~10% smaller header text/icons (padding/margins unchanged) */
 .density-compact .header,
 .density-compact .header button,
 .density-compact .header input {
 	font-size: 0.855rem;
+}
+
+.density-compact .header .BorderlessButton {
+	font-size: calc(0.855rem * 1.1);
 }
 
 /* :focus {
@@ -63,21 +73,20 @@
 	-webkit-appearance: none;
 	appearance: none;
 	box-shadow: 1px 1px 0px 0px rgba(from var(--fg-main-color) r g b / 0.2);
+	background-color: var(--action-button-bg);
 }
 
-/* Refresh / Hard Refresh / Perspective field: same height; text+icons 1px optically higher */
+/* Refresh / Hard Refresh / Perspective field: same height as the task dialog controls (--td-h); text+icons 1px optically higher */
 .header .HAButton,
 .header .perspective-selector .dropdown-select-input-container > input[type="text"] {
 	box-sizing: border-box;
-	height: 1.4rem;
+	height: 1.75rem;
 	line-height: 1.15;
 }
 
 .header .HAButton {
 	display: inline-flex;
 	align-items: center;
-	/* was 1px 3px 0px 3px - same total vertical padding, content 1px higher */
-	padding: 1px 3px;
 }
 
 .header .perspective-selector.dropdown-select-container-compact {

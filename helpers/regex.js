@@ -19,6 +19,7 @@
 
 import { RE_DATE_TIME } from '@helpers/dateTime'
 import { escapeRegExp } from '@helpers/regexEscape'
+import { getUsersTaskMarkerPreferences } from '@helpers/NPTaskMarkerPreferences'
 
 export { escapeRegExp }
 
@@ -226,11 +227,12 @@ export const RE_ANY_TYPE_OF_CLOSED_TASK_OR_CHECKLIST_MARKER_MULTI_LINE: RegExp =
  * @returns {RegExp}
  */
 export function formRegExForUsersOpenTasks(multiLine: boolean): RegExp {
-  // read the user's prefs for what counts as a todo
+  // read the user's prefs for what counts as a todo (never-set ones are NotePlan's defaults, not false)
+  const prefs = getUsersTaskMarkerPreferences()
   const CHECKLIST_TODO = '+'
-  const ASTERISK_TODO = DataStore.preference('isAsteriskTodo') ? '*' : ''
-  const DASH_TODO = DataStore.preference('isDashTodo') ? '-' : ''
-  const NUMBER_TODO = DataStore.preference('isNumbersTodo') ? '|\\d+\\.' : ''
+  const ASTERISK_TODO = prefs.isAsteriskTodo ? '*' : ''
+  const DASH_TODO = prefs.isDashTodo ? '-' : ''
+  const NUMBER_TODO = prefs.isNumbersTodo ? '|\\d+\\.' : ''
   // form the regex to find open items for these type(s) of todos
   let RE: RegExp
   if (multiLine) {
