@@ -1,7 +1,9 @@
 /* CSS specific to showDashboard() from jgclark.Dashboard plugin */
-/* Last updated 2026-11-04 for v2.6.0 by @jgclark + @CursorAI */
+/* Last updated 2026-12-09 for v2.7.0.b4 by @jgclark + @CursorAI */
 
 /* ------------------------------------------------------------------ */
+/* Custom properties and section-title colors */
+
 html {
 	/* These colours specified from measuring the colour of NP elements from the sidebar */
 	--fg-sidebarDaily: #d0703c;
@@ -11,11 +13,20 @@ html {
 	--fg-sidebarYearly: #efba13;
 	--fg-sidebarSearch: #9da5a8;
 	/* Others that I have added */
-	--fg-HashtagColor: var(--hashtag-color);
-	--fg-MentionColor: var(--attag-color);
 	--fg-TimeBlockColor: #DDA731;
 	--fg-RemindersColor: #8d9598;
 	--fg-WinsColor: var(--fg-ok-color);
+
+	/* Define 'Magic Numbers' -------------------------------- */
+	--itemIndentWidth: 1.7rem;
+	/* For the NP-generated close button on modal windows on mobile */
+	--modalCloseButtonSpacerWidth: 20px;
+
+	height: 100%;
+	/* Scroll lives on .dashboard-sections so the header can stay fixed while sections bounce */
+	overflow: hidden;
+	overscroll-behavior-x: none;
+	overscroll-behavior-y: none;
 }
 
 /* Also need these as named styles. Each targets all child elements too. */
@@ -29,23 +40,11 @@ html {
 .MentionSectionColor * {color: var(--attag-color);}
 .WinsSectionColor * {color: var(--fg-WinsColor);}
 .TimeBlockSectionColor * {color: var(--fg-TimeBlockColor);}
-.RemindersSectionColor * {color: var(--fg-RemindersColor);}
+.RemindersSectionColor *,
 .DefaultSectionColor * {color: var(--fg-RemindersColor);}
 
 /* ------------------------------------------------------------------ */
-
-html {
-	/* Define 'Magic Numbers' -------------------------------- */
-	--itemIndentWidth: 1.7rem;
-	/* For the NP-generated close button on modal windows on mobile */
-	--modalCloseButtonSpacerWidth: 20px;
-
-	height: 100%;
-	/* Scroll lives on .dashboard-sections so the header can stay fixed while sections bounce */
-	overflow: hidden;
-	overscroll-behavior-x: none;
-	overscroll-behavior-y: none;
-}
+/* App shell */
 
 body {
 	margin: 0px;
@@ -111,6 +110,9 @@ body {
 	border-radius: 8px;
 }
 
+/* ------------------------------------------------------------------ */
+/* Global focus, dialog backdrop, icons */
+
 /* Add a focus-visible outline to any element that is focussed and the browser decides needs to show a focus ring */
 /* This is overridden later for a certain type of buttons */
 :focus-visible {
@@ -122,12 +124,18 @@ body {
  * Darken background under any dialogs when open (See https://developer.mozilla.org/en-US/docs/Web/CSS/::backdrop)
  */
 dialog::backdrop {
-  background: rgba(0,0,0,0.4);
+	background: rgba(0,0,0,0.4);
 }
 
 /* Make square-based icons a touch larger, as they're optically smaller than the circle equivalents. Advanced stuff! */
 .fa-square, .fa-square-plus, .fa-square-arrow-right {
 	font-size: 106%; /* 110%; */
+}
+
+/* Font Awesome specific overrides */
+/* Override what Font Awesome adds, which is a fixed width for fixed-with	icons of 1.25rem */
+.fa-fw {
+	width: 1.0rem;
 }
 
 /* Override the theme definition of a completed task a little */
@@ -155,26 +163,8 @@ dialog::backdrop {
 }
 
 /* ------------------------------------------------------------------ */
-/* For SHOW_BANNER messages in the top of the page as a Message Banner */
-/* Note: now handled by separate file: np.Shared/src/react/MessageBanner.css */
-
-/* ------------------------------------------------------------------ */
-/* Large rows on page */
-.sections {
-	display: block;
-	padding-right: 10px;
-	margin-right: 10px;
-}
-
-/* ------------------------------------------------------------------ */
-/* Font Awesome specific overrides */
-
-/* Override what Font Awesome adds, which is a fixed width for fixed-with	icons of 1.25rem */
-.fa-fw {
-	width: 1.0rem;
-}
-
 /* Compact Display Density: ~10% smaller FA fixed-width + SVG progress icons (padding/margins unchanged) */
+
 .density-compact {
 	.fa-fw {
 		width: 0.9rem;
@@ -218,7 +208,9 @@ dialog::backdrop {
 	}
 }
 
-/* --------------------------------------------------------------- */
+/* ------------------------------------------------------------------ */
+/* Buttons.
+   @layer A stays weaker than unlayered rules so later component CSS and color-scheme can override this button/input chrome. */
 
 /* All buttons and inputs, but at lower priority */
 @layer A {
@@ -251,24 +243,7 @@ dialog::backdrop {
 		background-color: unset;
 		color: var(--tint-color);
 		cursor: pointer;
-
-		/* Underline focus indicator for keyboard navigation */
-		&:focus-visible {
-			filter: brightness(112%);
-			outline: none;
-			border-radius: 0px;
-			border-bottom: 1px solid rgba(from var(--tint-color) r g b / 0.5);
-		}
 	}
-}
-
-/* Widen gaps between section borderless buttons on touchscreen; leave room for close button */
-.iOS .BorderlessButtons, .iPadOS .BorderlessButtons {
-	gap: 0.9rem !important; /* haven't tested whether !important is needed here */
-}
-
-.iOS .BorderlessButton, .iPadOS .BorderlessButton {
-	font-size: 1.0rem !important;
 }
 
 /* Shared chrome for Dashboard action buttons:
@@ -311,10 +286,17 @@ dialog::backdrop {
 /* Borderless icon actions (section title + header icon buttons) */
 .BorderlessButton {
 	font-size: 0.95rem;
-	border-style: none;
-	box-shadow: none;
 	margin: 1px 0px 0px 0px;
 	padding: 0px;
+}
+
+/* Underline focus indicator for keyboard navigation.
+   Unlayered, and after the global :focus-visible rule, so it actually replaces that outline. */
+.BorderlessButton:focus-visible {
+	filter: brightness(112%);
+	outline: none;
+	border-radius: 0px;
+	border-bottom: 1px solid rgba(from var(--tint-color) r g b / 0.5);
 }
 
 .BorderlessButton:hover {
@@ -331,19 +313,26 @@ dialog::backdrop {
 	line-height: 1.2rem;
 }
 
+/* Widen gaps between section borderless buttons on touchscreen; leave room for close button */
+.iOS .BorderlessButtons, .iPadOS .BorderlessButtons {
+	gap: 0.9rem !important; /* haven't tested whether !important is needed here */
+}
+
+.iOS .BorderlessButton, .iPadOS .BorderlessButton {
+	font-size: 1.0rem !important;
+}
+
 /* Show click pointer over buttons and equivalent */
+/* change cursor for elements which can be clicked on */
 button,
 .fake-button,
 .clickTarget {
 	cursor: pointer;
 }
 
-.greyedText {
-	color: rgba(from var(--fg-sidebar-color) r g b / 0.5);
-}
-
-/* --------------------------------------------------------------- */
+/* ------------------------------------------------------------------ */
 /* Tooltips should render on macOS only */
+
 .macOS {
 	/* Add tooltips to these buttons, using CSS-only technique at https://www.youtube.com/watch?v=M4lQwiUvGlY&t=157s or https://www.youtube.com/watch?v=ujlpzTyJp-M */
 	.tooltip {
@@ -395,7 +384,9 @@ button,
 }
 
 /* ------------------------------------------------------------------ */
-/* Miscellaneous styles */
+/* Spacing and text utilities.
+   Padding utilities use !important so they beat component padding.
+   rem and em values are intentional and not interchangeable. */
 
 .teamspace-color {
 	color: var(--teamspace-color);
@@ -407,61 +398,23 @@ button,
 	font-style: italic;
 }
 
-/* change cursor for elements which can be clicked on */
-.clickTarget {
-	cursor: pointer;
+.greyedText {
+	color: rgba(from var(--fg-sidebar-color) r g b / 0.5);
 }
 
-.margin-left {
-	/* add gap before something (normally an icon) */
-	margin-left: 0.3rem;
-}
-
-.margin-right {
-	/* add gap after something (normally an icon) */
-	margin-right: 0.3rem;
-}
-
-.pad-left {
-	/* add space before something (normally an icon) */
-	padding-left: 0.3rem !important;
-}
-
-.pad-left-small {
-	padding-left: 0.15rem !important;
-}
-
-.pad-left-larger {
-	/* add space before something */
-	padding-left: 0.5rem !important;
-}
-
-.margin-right-larger {
-	/* add more space after something */
-	margin-right: 0.5em !important;
-}
-
-.pad-right {
-	/* add space after something (normally an icon) */
-	padding-right: 0.3em !important;
-}
-
-.pad-right-small {
-	padding-right: 0.15em !important;
-}
-
-.pad-right-larger {
-	/* add more space after something */
-	padding-right: 0.5em !important;
-}
-
-.space-under {
-	/* add space under item */
-	padding-bottom: 0.3em;
-}
+.margin-left { margin-left: 0.3rem; }
+.margin-right { margin-right: 0.3rem; }
+.pad-left { padding-left: 0.3rem !important; }
+.pad-left-small { padding-left: 0.15rem !important; }
+.pad-left-larger { padding-left: 0.5rem !important; }
+.margin-right-larger { margin-right: 0.5em !important; }
+.pad-right { padding-right: 0.3em !important; }
+.pad-right-small { padding-right: 0.15em !important; }
+.pad-right-larger { padding-right: 0.5em !important; }
 
 /* ------------------------------------------------------------------ */
 /* Default colouring/cursors/decorations for note titles, note links, folders, teamspaces, info */
+
 @layer Default {
 	button {
 		width: fit-content;
@@ -469,21 +422,23 @@ button,
 
 	/* ItemNoteLink lozenge smaller size, used at RHS of task lines: 
 	wraps teamspace + folder + note title; same tint fill/border as .scheduledDate */
+	/* Project title chips in PROJACT/PROJREVIEW: full body size (not compact context badge) */
+	.itemNoteLinkSmaller,
+	.itemNoteLink {
+		color: rgba(from var(--fg-main-color) r g b / 0.5);
+		white-space: nowrap;
+	}
+
 	.itemNoteLinkSmaller {
 		font-size: 84%;
-		color: rgba(from var(--fg-main-color) r g b / 0.5);
 		background-color: rgba(from var(--tint-color) r g b / 0.03);
 		border: 1px solid rgba(from var(--tint-color) r g b / 0.15);
 		border-radius: 5px;
 		padding-inline: 3px;
-		white-space: nowrap;
 	}
 
-	/* Project title chips in PROJACT/PROJREVIEW: full body size (not compact context badge) */
 	.itemNoteLink {
 		font-size: inherit;
-		color: rgba(from var(--fg-main-color) r g b / 0.5);
-		white-space: nowrap;
 	}
 
 	/* Colour the note titles (inside .itemNoteLink or wiki links in content) */
@@ -568,9 +523,6 @@ button,
 		white-space: nowrap;
 		text-overflow: ellipsis; /* FIXME: This is not working as expected, so doing truncation in generation instead */
 	}
-	/* .projectProgress i {
-		color: var(--fg-placeholder-color);
-	} */
 	.projectProgressHtml {
 		font-style: italic;
 		padding-left: 0.6rem;
@@ -585,14 +537,24 @@ button,
 	}
 
 	/* The marker for parent items, designed to mimic what EM introduced in 3.15.1 */
-	.parentMarkerEllipsis {
+	/* Sub-task whose parent row is not in this section. */
+	/* Same as .parentMarkerEllipsis, but with different margin */
+	.parentMarkerEllipsis,
+	.orphanChildMarkerEllipsis {
 		font-size: 70%;
 		color: rgba(from var(--fg-main-color) r g b / 0.7);
 		background-color: var(--divider-color);
-		margin-left: 0.35rem;
 		border-radius: 30%;
 		padding: 0px 4px;
 		vertical-align: middle;
+	}
+
+	.parentMarkerEllipsis {
+		margin-left: 0.35rem;
+	}
+
+	.orphanChildMarkerEllipsis {
+		margin-right: 0.3rem;
 	}
 
 	.parentMarkerEllipsis.clickable {
@@ -600,25 +562,6 @@ button,
 	}
 	.parentMarkerEllipsis.clickable:hover {
 		color: var(--tint-color);
-	}
-
-	/* Sub-task whose parent row is not in this section. */
-	/* Same as .parentMarkerEllipsis, but with different margin */
-	.orphanChildMarkerEllipsis {
-		font-size: 70%;
-		color: rgba(from var(--fg-main-color) r g b / 0.7);
-		background-color: var(--divider-color);
-		margin-right: 0.3rem;
-		border-radius: 30%;
-		padding: 0px 4px;
-		vertical-align: middle;
-	}
-
-	/* Progress row: button then latest summary to the right */
-	.dialogProgressRow {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
 	}
 
 	.dialogLatestProgressLabel {
@@ -634,39 +577,10 @@ button,
 	}
 }
 
-/* .multi-cols { /* allow multi-column flow: set max columns and min width, and some other bits and pieces. Reference: https://drafts.csswg.org/css-multicol/#the-multi-column-model */
-/*	column-count: 3;
-	column-fill: balance;
-	column-width: 25rem;
-	column-gap: 1rem;
-	column-rule: 1px dotted var(--tint-color);
-} */
-.avoidColumnBreakHere {
-	/* apply to a <div> to avoid column break part-way through item */
-	break-inside: avoid;
-}
+/* ------------------------------------------------------------------ */
 
 .fadeOutAndHide {
 	/* Start from fully visible */
 	transition: opacity 500ms ease-out;
 	opacity: 0;
-}
-
-/* Circular progress bar for Project items */
-.CircularProgressbar-path {
-  stroke: var(--item-icon-color) !important;
-	stroke-linecap: butt !important;
-}
-.CircularProgressbar-trail {
-  fill: var(--bg-sidebar-color) !important;
-}
-/* .CircularProgressbar-text {
-  fill: yellow;
-} */
-.CircularProgressbar-background {
-  fill: var(--bg-sidebar-color) !important;
-}
-
-.dynamic-dialog.dashboard-command-button .dynamic-dialog-content {
-	overflow: visible;
 }
