@@ -20,6 +20,7 @@ new CLI(process.argv, __dirname)
     [
       `noteplan-cli plugin:create ${colors.gray('(creates noteplan plugin project)')}`,
       `  noteplan-cli plugin:dev codedungeon.Toolbox -wcn ${colors.gray('(plugin development watch, compact and notify)')}`,
+      `  noteplan-cli build:react jgclark.Dashboard -nc --open showDashboard ${colors.gray('(React performRollup, plugin:dev, then open)')}`,
       `  noteplan-cli plugin:test codedungeon.Toolbox -ws ${colors.gray('(plugin testing watch, silent)')}`,
     ].join('\n'),
   )

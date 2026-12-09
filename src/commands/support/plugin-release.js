@@ -208,7 +208,15 @@ module.exports = {
 
     const result = await tasks.run()
 
-    // Now display the release information after Listr has completed
+    // Success first -- prune suggestions are useful but secondary
+    console.log('')
+    if (preview) {
+      print.note(`${pluginId} v${pluginVersion} Released Successfully [PREVIEW]`, 'PREVIEW')
+    } else {
+      print.success(`${pluginId} ${pluginVersion} Released Successfully`, 'SUCCESS')
+    }
+
+    // Finish with existing-release list and prune suggestions
     if (releaseInfo) {
       const { releases, pluginId: resultPluginId } = releaseInfo
       if (releases && releases.length > 0) {
@@ -236,15 +244,9 @@ module.exports = {
           print.note(`Plugin has ${releases.length} releases (≤3), no pruning recommendations`)
         }
       } else {
+        console.log('')
         print.note('No existing releases found for this plugin')
       }
-    }
-
-    console.log('')
-    if (preview) {
-      print.note(`${pluginId} v${pluginVersion} Released Successfully [PREVIEW]`, 'PREVIEW')
-    } else {
-      print.success(`${pluginId} ${pluginVersion} Released Successfully`, 'SUCCESS')
     }
   },
 }
