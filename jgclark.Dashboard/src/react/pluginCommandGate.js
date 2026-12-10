@@ -52,6 +52,16 @@ export function isQueueableWhilePluginBusy(command: string): boolean {
 }
 
 /**
+ * True for Hard Refresh (`windowReload`): must still be sendable while a stuck generation
+ * holds `refreshing` / the in-flight lock, otherwise the recovery button does nothing.
+ * @param {string} command
+ * @returns {boolean}
+ */
+export function isRecoveryCommand(command: string): boolean {
+  return command === 'windowReload'
+}
+
+/**
  * True when pluginData says a generation, perspective switch, or section refresh is running.
  * @param {any} pluginDataIn
  * @returns {boolean}

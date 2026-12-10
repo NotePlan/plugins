@@ -5,6 +5,7 @@ import {
   isOpenNoteCommand,
   isQueueableUserMutationCommand,
   isQueueableWhilePluginBusy,
+  isRecoveryCommand,
   pluginDataLooksBusy,
 } from '../pluginCommandGate.js'
 
@@ -26,6 +27,12 @@ describe('pluginCommandGate', () => {
   test('does not queue refresh or search commands', () => {
     expect(isQueueableWhilePluginBusy('startSearch')).toBe(false)
     expect(isQueueableWhilePluginBusy('refreshEnabledSections')).toBe(false)
+  })
+
+  test('treats Hard Refresh windowReload as a recovery command', () => {
+    expect(isRecoveryCommand('windowReload')).toBe(true)
+    expect(isRecoveryCommand('refreshEnabledSections')).toBe(false)
+    expect(isQueueableWhilePluginBusy('windowReload')).toBe(false)
   })
 
   test('pluginDataLooksBusy treats a section-code refresh list as busy', () => {

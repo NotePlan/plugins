@@ -316,10 +316,11 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
         break
       }
       case 'windowReload': {
-        // Used by 'Hard Refresh' button for devs
-        const useDemoData = false
-        // Using Plugin command invocation rather than `await showDashboardReact('full', useDemoData)` to avoid circular dependency
-        await DataStore.invokePluginCommandByName('Show Dashboard', 'jgclark.Dashboard', ['full', useDemoData])
+        // Used by 'Hard Refresh' button for devs.
+        // Signature is showDashboardReact(callMode, perspectiveName, useDemoData) -- arg1 is perspective,
+        // not demo mode. Empty perspective keeps the current one.
+        // Using Plugin command invocation rather than `await showDashboardReact(...)` to avoid circular dependency
+        await DataStore.invokePluginCommandByName('Show Dashboard', 'jgclark.Dashboard', ['full', ''])
         result = { success: true }
         return
       }

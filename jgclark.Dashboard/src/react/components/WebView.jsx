@@ -36,6 +36,7 @@ import { clo, logDebug, logError } from '@helpers/dev'
 import {
   isQueueableUserMutationCommand,
   isQueueableWhilePluginBusy,
+  isRecoveryCommand,
   pluginDataLooksBusy,
 } from '../pluginCommandGate.js'
 
@@ -221,15 +222,39 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
       logDebug('WebView', `Startup gate: not sending "${command}" (${additionalInfo})`)
       return false
     }
-    // Lookups (getNotes, getHeadings, getReminderAddOptions, ...) must not take or wait on the
-    // refresh lock. That lock stays up for 30s after a request that never sets `refreshing`,
-    // and anything sent meanwhile was dropped, so the caller timed out.
+    // Lookups (getNotes, getHeadings, getReminderAddOptions, ...) must not take the in-flight
+    // lock (a 30s lock after a non-refresh command used to drop them). But they also must not
+    // be injected into a live generation: a second onMessageFromHTMLView mid-await deadlocks
+    // the JSContext (seen: PRIORITY async finished, then nested Executing function, then silence;
+    // Hard Refresh / timer refresh then never left the WebView).
     const isPluginRequest = Boolean(dataToSend && dataToSend.__requestType === 'REQUEST')
+    const generationBusy = pluginDataLooksBusy(pluginData)
     // Hold while our lock is set, or while pluginData still says a search/refresh is running.
     // The 30s watchdog used to clear the lock during a multi-minute search; the next task click
     // was then sent into that busy JSContext and never ran, so no note opened.
-    const pluginBusy = pluginCommandInFlightRef.current || pluginDataLooksBusy(pluginData)
-    if (!isPluginRequest && pluginBusy) {
+    const pluginBusy = pluginCommandInFlightRef.current || generationBusy
+
+    // Hard Refresh must recover from a stuck refresh (refreshing=true forever). Drop pending
+    // clicks -- the window is about to reload -- and clear the in-flight lock so we can send.
+    if (isRecoveryCommand(command)) {
+      pendingPluginCommandsRef.current = []
+      pluginCommandInFlightRef.current = false
+      pluginCommandSawBusyRef.current = false
+      mutationCommandInFlightRef.current = false
+      sectionsAtMutationSendRef.current = null
+      if (pluginCommandWatchdogRef.current) {
+        clearTimeout(pluginCommandWatchdogRef.current)
+        pluginCommandWatchdogRef.current = null
+      }
+      logDebug('WebView', `Recovery command "${command}": clearing gate and sending (${additionalInfo})`)
+    } else if (isPluginRequest && generationBusy) {
+      pendingPluginCommandsRef.current.push({ command, dataToSend, additionalInfo, updateGlobalData })
+      logDebug(
+        'WebView',
+        `Queued REQUEST "${command}" (${String(pendingPluginCommandsRef.current.length)} pending) until generation finishes (${additionalInfo})`,
+      )
+      return true
+    } else if (!isPluginRequest && pluginBusy) {
       if (isPerspectiveSwitchCommand(command) || isQueueableWhilePluginBusy(command)) {
         pendingPluginCommandsRef.current.push({ command, dataToSend, additionalInfo, updateGlobalData })
         logDebug('WebView', `Queued "${command}" (${String(pendingPluginCommandsRef.current.length)} pending) until the in-flight plugin command finishes (${additionalInfo})`)
@@ -238,7 +263,7 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
       logDebug('WebView', `Not sending "${command}" while another plugin command is in flight (${additionalInfo})`)
       return false
     }
-    if (!isPluginRequest) {
+    if (!isPluginRequest && !isRecoveryCommand(command)) {
       pluginCommandInFlightRef.current = true
       pluginCommandSawBusyRef.current = false
       mutationCommandInFlightRef.current = isQueueableUserMutationCommand(command)

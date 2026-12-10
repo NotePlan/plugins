@@ -27,6 +27,8 @@ import SearchBar from './SearchBar.jsx'
 import SearchPanel from './SearchPanel.jsx'
 import useLastFullRefresh from './useLastFullRefresh.js'
 import { clo, logDebug, logInfo, logError } from '@helpers/dev'
+import { pluginDataLooksBusy } from '../../pluginCommandGate.js'
+import { createRunPluginCallbackUrl } from '@helpers/general'
 
 // --------------------------------------------------------------------------
 // Type Definitions
@@ -206,6 +208,25 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
   const handleRefreshClick =
     (isHardRefresh: boolean = false): Function =>
     (): void => {
+      // When a refresh is stuck (refreshing=true, JSContext deadlocked mid-await), windowReload
+      // via the bridge never runs. Open Show Dashboard via x-callback so NotePlan starts a fresh
+      // plugin invocation outside that hung call stack.
+      if (isHardRefresh && pluginDataLooksBusy(pluginData)) {
+        // Args match showDashboardReact(callMode, perspectiveName, useDemoData): omit trailing args so
+        // defaults apply. Do not pass 'false' as arg1 -- that would be read as perspectiveName.
+        const url = createRunPluginCallbackUrl('jgclark.Dashboard', 'Show Dashboard', ['full'])
+        logDebug('Header', `Hard Refresh while busy: opening x-callback ${url}`)
+        const body = document.body
+        if (body) {
+          const anchor = document.createElement('a')
+          anchor.href = url
+          anchor.style.display = 'none'
+          body.appendChild(anchor)
+          anchor.click()
+          body.removeChild(anchor)
+        }
+        return
+      }
       const actionType = isHardRefresh ? 'windowReload' : 'refreshEnabledSections'
       logDebug('Header', `Refresh button clicked; isHardRefresh:${String(isHardRefresh)} sending action:${actionType}`)
       sendActionToPlugin(actionType, { actionType: actionType, sectionCodes: visibleSectionCodes }, 'Refresh button clicked', true)

@@ -13,6 +13,7 @@ import { loadDashboardPluginSettings, saveDashboardPluginSettings } from './dash
 import { dashboardFilterDefs, dashboardSettingDefs } from './dashboardSettings'
 import { prepareDashboardSettingsForSave } from './dashboardSettingsClean'
 import { getAllSectionsData } from './dataGeneration'
+import { endGeneration } from './generationLock'
 import { windowOptionsFromPreferredWindowType } from './preferredWindowType'
 import {
   getActivePerspectiveDef,
@@ -346,6 +347,10 @@ async function updateSectionFlagsToShowOnly(limitToSections: string): Promise<vo
 export async function showDashboardReact(callMode: string = 'full', perspectiveName: string = '', useDemoData: boolean = false): Promise<void> {
   try {
     logInfo(pluginJson, `showDashboardReact starting up (mode '${callMode}') with perpsectiveName '${perspectiveName}' ${useDemoData ? 'in DEMO MODE' : 'using LIVE data'}`)
+
+    // A hung incremental refresh can leave generationInProgress true forever (same JSContext).
+    // Hard Refresh / Show Dashboard must clear it or every later refresh is a no-op.
+    endGeneration()
 
     // plugin.dependsOn gate (np.Shared): must run here, not in init().
     // init() is sync (void) so it cannot await installs or showMessage, and cannot cancel the

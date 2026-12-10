@@ -3,6 +3,9 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.0.b6] 2026-12-10
+- Fix: A full refresh could hang after Priority section work finished (nested WebView lookups re-entered the plugin mid-await and deadlocked the JSContext). Hard Refresh and later Refresh clicks then did nothing because the WebView gate kept dropping them while `refreshing` stayed true. Lookups are now queued until generation finishes; Hard Refresh bypasses the gate and, when already busy, restarts Dashboard via x-callback. Show Dashboard also clears a stuck generation lock left by a hung refresh.
+
 ## [2.7.0.b5] 2026-12-09
 - Update language to "Indented lines" not "Child lines".
 - Refactored button styling and CSS to bring top bar and dialogs to be the same. Other small layout tweaks.
