@@ -89,6 +89,7 @@ import type {
   TSectionCode,
 } from './types'
 import { clo, clof, logDebug, logError, logInfo, logWarn, JSP, logTimer } from '@helpers/dev'
+import { createRunPluginCallbackUrl } from '@helpers/general'
 import { sendToHTMLWindow, getGlobalSharedData, sendBannerMessage, sendToastMessage, themeHasChanged } from '@helpers/HTMLView'
 import { getNoteByFilename } from '@helpers/note'
 import { saveEditorIfNecessary } from '@helpers/NPEditorBasics'
@@ -317,10 +318,14 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
       }
       case 'windowReload': {
         // Used by 'Hard Refresh' button for devs.
+        // Do not await invokePluginCommandByName('Show Dashboard') here. That nests showDashboardReact
+        // inside this click handler. It logs installDependsOnPlugins and then stops, and the WebView
+        // is never reloaded (the Hard Refresh icon keeps spinning). Open a fresh command and return.
         // Signature is showDashboardReact(callMode, perspectiveName, useDemoData) -- arg1 is perspective,
         // not demo mode. Empty perspective keeps the current one.
-        // Using Plugin command invocation rather than `await showDashboardReact(...)` to avoid circular dependency
-        await DataStore.invokePluginCommandByName('Show Dashboard', 'jgclark.Dashboard', ['full', ''])
+        const url = createRunPluginCallbackUrl('jgclark.Dashboard', 'Show Dashboard', ['full'])
+        logInfo('bCDI / windowReload', `Restarting Dashboard via x-callback ${url}`)
+        NotePlan.openURL(url)
         result = { success: true }
         return
       }

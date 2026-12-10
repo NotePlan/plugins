@@ -8,7 +8,7 @@
 // --------------------------------------------------------------------------
 // Imports
 // --------------------------------------------------------------------------
-import React, { useState, useCallback, useMemo, useEffect } from 'react'
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import { createDashboardSettingsItems } from '../../../dashboardSettings.js'
 import { getVisibleSectionCodes } from '../Section/sectionHelpers.js'
 import { useSettingsDialogHandler } from '../../customHooks/useSettingsDialogHandler.jsx'
@@ -27,7 +27,6 @@ import SearchBar from './SearchBar.jsx'
 import SearchPanel from './SearchPanel.jsx'
 import useLastFullRefresh from './useLastFullRefresh.js'
 import { clo, logDebug, logInfo, logError } from '@helpers/dev'
-import { pluginDataLooksBusy } from '../../pluginCommandGate.js'
 import { createRunPluginCallbackUrl } from '@helpers/general'
 
 // --------------------------------------------------------------------------
@@ -65,6 +64,8 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
   const [openDropdownMenu, setOpenDropdownMenu] = useState<string | null>(null)
   const [tempDashboardSettings, setTempDashboardSettings] = useState({ ...dashboardSettings }) // for queuing up changes from dropdown menu to be applied when it is closed
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [hardRefreshing, setHardRefreshing] = useState(false)
+  const hardRefreshingRef = useRef(false)
   const [lastSearchPanelToggleTime, setLastSearchPanelToggleTime] = useState(0)
   // State to track if the panel should be rendered
   const [shouldRenderPanel, setShouldRenderPanel] = useState(false)
@@ -208,27 +209,37 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
   const handleRefreshClick =
     (isHardRefresh: boolean = false): Function =>
     (): void => {
-      // When a refresh is stuck (refreshing=true, JSContext deadlocked mid-await), windowReload
-      // via the bridge never runs. Open Show Dashboard via x-callback so NotePlan starts a fresh
-      // plugin invocation outside that hung call stack.
-      if (isHardRefresh && pluginDataLooksBusy(pluginData)) {
+      // Hard Refresh keeps spinning until the window restarts. Refresh stays unavailable for that time.
+      // The ref blocks a second click before React re-renders the disabled Refresh button.
+      if (hardRefreshingRef.current) return
+      if (isHardRefresh) {
+        hardRefreshingRef.current = true
+        setHardRefreshing(true)
+        // Do not send windowReload. That awaits Show Dashboard from inside the click handler.
+        // The nested command logs installDependsOnPlugins and then never continues, so this
+        // window is not replaced and the icon spins forever. An x-callback starts Show Dashboard
+        // as its own command (same recovery used when a refresh is already stuck).
         // Args match showDashboardReact(callMode, perspectiveName, useDemoData): omit trailing args so
         // defaults apply. Do not pass 'false' as arg1 -- that would be read as perspectiveName.
         const url = createRunPluginCallbackUrl('jgclark.Dashboard', 'Show Dashboard', ['full'])
-        logDebug('Header', `Hard Refresh while busy: opening x-callback ${url}`)
-        const body = document.body
-        if (body) {
-          const anchor = document.createElement('a')
-          anchor.href = url
-          anchor.style.display = 'none'
-          body.appendChild(anchor)
-          anchor.click()
-          body.removeChild(anchor)
-        }
+        logDebug('Header', `Hard Refresh: opening x-callback ${url}`)
+        // Let the spin paint, then open the URL. A click in this same turn reloads before the frame is drawn.
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const body = document.body
+            if (!body) return
+            const anchor = document.createElement('a')
+            anchor.href = url
+            anchor.style.display = 'none'
+            body.appendChild(anchor)
+            anchor.click()
+            body.removeChild(anchor)
+          })
+        })
         return
       }
-      const actionType = isHardRefresh ? 'windowReload' : 'refreshEnabledSections'
-      logDebug('Header', `Refresh button clicked; isHardRefresh:${String(isHardRefresh)} sending action:${actionType}`)
+      const actionType = 'refreshEnabledSections'
+      logDebug('Header', `Refresh button clicked; sending action:${actionType}`)
       sendActionToPlugin(actionType, { actionType: actionType, sectionCodes: visibleSectionCodes }, 'Refresh button clicked', true)
     }
 
@@ -342,11 +353,23 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
 
         {showRefreshButton && (
           <div className="refreshButtons">
-            <RefreshControl refreshing={pluginData.refreshing === true} firstRun={firstRun} handleRefreshClick={handleRefreshClick(false)} />
+            <RefreshControl
+              refreshing={pluginData.refreshing === true}
+              firstRun={firstRun}
+              unavailable={hardRefreshing}
+              handleRefreshClick={handleRefreshClick(false)}
+            />
             {showHardRefreshButton && (
-              <button onClick={handleRefreshClick(true)} className="HAButton hardRefreshButton" title="Hard Refresh (restart whole Dashboard)">
-                <i className={'fa-regular fa-arrows-retweet'}></i>
-                <span className="pad-left">HR</span>
+              <button
+                onClick={handleRefreshClick(true)}
+                className={hardRefreshing ? 'HAButton hardRefreshButton hardRefreshButton--busy' : 'HAButton hardRefreshButton'}
+                aria-disabled={hardRefreshing ? 'true' : 'false'}
+                title={hardRefreshing ? 'Hard refreshing…' : 'Hard Refresh (restart whole Dashboard)'}
+              >
+                <span className="hardRefreshButtonIcon">
+                  <i className="fa-regular fa-arrows-retweet"></i>
+                </span>
+                <span className={hardRefreshing ? 'pad-left greyedText' : 'pad-left'}>HR</span>
               </button>
             )}
           </div>

@@ -3,6 +3,10 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.0.b7] 2026-12-10
+- Change: Hard Refresh spins its icon the same way Refresh does, and Refresh is unavailable while that restart is in progress.
+- Fix: Hard Refresh no longer leaves its icon spinning. The restart starts a fresh Show Dashboard command. Calling that from inside the click handler had stalled during the dependency check, so the window never reloaded.
+
 ## [2.7.0.b6] 2026-12-10
 - Fix: A full refresh could hang after Priority section work finished (nested WebView lookups re-entered the plugin mid-await and deadlocked the JSContext). Hard Refresh and later Refresh clicks then did nothing because the WebView gate kept dropping them while `refreshing` stayed true. Lookups are now queued until generation finishes; Hard Refresh bypasses the gate and, when already busy, restarts Dashboard via x-callback. Show Dashboard also clears a stuck generation lock left by a hung refresh.
 

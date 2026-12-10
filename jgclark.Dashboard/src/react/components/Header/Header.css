@@ -105,26 +105,47 @@
 	transform: translateY(calc(-50% - 1px));
 }
 
-/* Busy refresh control stays clickable in the DOM so the icon animation runs. Clicks are ignored in RefreshControl. */
+/* Busy refresh / hard-refresh controls stay clickable in the DOM so the icon animation runs. Clicks are ignored in the handlers.
+   Do not set disabled on the spinning button: the web view will not animate inside a disabled button. */
 @keyframes dashboard-refresh-spin {
 	from { transform: rotate(0deg); }
 	to { transform: rotate(360deg); }
 }
 
-.refreshButtonIcon {
+.refreshButtonIcon,
+.hardRefreshButtonIcon {
 	display: inline-block;
 	line-height: 1;
 }
 
-.refreshButton--busy {
+.refreshButton--busy,
+.hardRefreshButton--busy {
 	cursor: default;
 }
 
-.refreshButton--busy .refreshButtonIcon {
+.refreshButton--busy .refreshButtonIcon,
+.hardRefreshButton--busy .hardRefreshButtonIcon {
 	display: inline-block;
 	transform-origin: center;
 	animation: dashboard-refresh-spin 2s linear infinite;
 	-webkit-animation: dashboard-refresh-spin 2s linear infinite;
+}
+
+/* Refresh is unavailable while Hard Refresh is restarting. Disabled, so it does not spin. */
+.header button.refreshButton--unavailable,
+.header button.refreshButton--unavailable:hover,
+.header button.refreshButton--unavailable:disabled {
+	cursor: default;
+	filter: none;
+	opacity: 1;
+	color: var(--fg-sidebar-color);
+}
+
+.header button.refreshButton--unavailable .refreshButtonIcon,
+.header button.refreshButton--unavailable .refreshButtonIcon i,
+.header button.refreshButton--unavailable:disabled .refreshButtonIcon,
+.header button.refreshButton--unavailable:disabled .refreshButtonIcon i {
+	color: rgba(from var(--fg-sidebar-color) r g b / 0.5);
 }
 
 /* Refresh button(s) area */
