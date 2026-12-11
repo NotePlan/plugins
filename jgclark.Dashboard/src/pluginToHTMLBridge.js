@@ -1,10 +1,11 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Bridging functions for Dashboard plugin -- both ways!
-// Last updated 2026-11-05 for v2.6.0.b10 by @CursorAI & @jgclark
+// Last updated 2026-12-11 for v2.7.0.b7 by @CursorAI & @jgclark
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
+import { getReviewSettings } from '../../jgclark.Reviews/src/reviewSettings'
 import {
   doAddItem,
   // doAddItemToFuture, // see below
@@ -36,8 +37,8 @@ import {
   doWindowResized,
 } from './clickHandlers'
 import { ALL_CALENDAR_SECTION_CODES, ALL_SECTION_CODES, SEARCH_RELATED_SECTION_CODES, SYNTHETIC_SECTION_CODES, WEBVIEW_WINDOW_ID } from './constants'
+import { dismissWhatsNewForCurrentVersion } from './dataGenerationWhatsNew'
 import { updateProjectsListIfProjectSection } from './projectsListSync'
-import { getReviewSettings } from '../../jgclark.Reviews/src/reviewSettings'
 import { scheduleReviewsListAfterPerspectiveSwitch, syncReviewsAfterDashboardFolderFilterChange } from './reviewsListSync'
 import {
   doAddNewPerspective,
@@ -610,6 +611,15 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
         }
         break
       }
+      case 'dismissWhatsNew': {
+        const dismissed = await dismissWhatsNewForCurrentVersion()
+        result = {
+          success: dismissed,
+          actionsOnSuccess: dismissed ? ['CLOSE_WHATSNEW_SECTION'] : [],
+          errorMsg: dismissed ? '' : 'Could not save What\'s New dismiss setting',
+        }
+        break
+      }
 
       default: {
         result = {
@@ -957,6 +967,26 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
       )
     }
 
+    if (actionsOnSuccess.includes('CLOSE_WHATSNEW_SECTION')) {
+      logDebug('processActionOnReturn', `CLOSE_WHATSNEW_SECTION: closing section: [WHATSNEW]`)
+      const reactWindowData = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
+      const sectionToClose = 'WHATSNEW'
+      const actuallyClosed: Array<string> = []
+      const sectionIndex = reactWindowData.pluginData.sections.findIndex((section) => section.sectionCode === sectionToClose)
+      if (sectionIndex !== -1) {
+        logDebug('processActionOnReturn', `Closing section: ${sectionToClose}`)
+        reactWindowData.pluginData.sections.splice(sectionIndex, 1)
+        actuallyClosed.push(sectionToClose)
+      }
+
+      await sendToHTMLWindow(
+        WEBVIEW_WINDOW_ID,
+        'UPDATE_DATA',
+        reactWindowData,
+        `Closed section: [${actuallyClosed.join(',')}]`
+      )
+    }
+
     if (actionsOnSuccess.includes('INCREMENT_DONE_COUNT')) {
       const reactWindowData = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
       // Update the total done count for all sections
@@ -1069,11 +1099,10 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
     }
 
     if (actionsOnSuccess.includes('START_DELAYED_REFRESH_TIMER')) {
-      // TEST: turning this off for now: make it INFO level so I see it
       logInfo('processActionOnReturn', `START_DELAYED_REFRESH_TIMER: 😳 NOT NOW setting startDelayedRefreshTimer in pluginData`)
-      // const reactWindowData = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
-      // reactWindowData.pluginData.startDelayedRefreshTimer = true
-      // await sendToHTMLWindow(WEBVIEW_WINDOW_ID, 'UPDATE_DATA', reactWindowData, `Setting startDelayedRefreshTimer`)
+      const reactWindowData = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
+      reactWindowData.pluginData.startDelayedRefreshTimer = true
+      await sendToHTMLWindow(WEBVIEW_WINDOW_ID, 'UPDATE_DATA', reactWindowData, `Setting startDelayedRefreshTimer`)
     }
 
   } catch (error) {
