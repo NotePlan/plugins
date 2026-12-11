@@ -128,10 +128,12 @@ Dashboard extends the NotePlan syntax for tasks, to optionally allow both **star
 
 - From the start date through the due date, the open task appears in **Today** (day dates) or **This Week** (week dates). With no start date, it appears on the due day, or during the due week.
 - While the due date is still today or ahead, the task stays out of **Overdue**. After that day (or after the last day of the due week) it is overdue.
-- A flag chip shows when the due date is within the number of days in the setting "When to start showing due dates?" (default 5), including today and overdue. The date is left off the task line while that chip is shown. A later due date stays on the line as its own chip. A week due counts days when it is within 6 days, and whole weeks otherwise.
+- A blue flag chip shows when the due date is within the number of days in the setting "When to start showing due dates?" (default 5), including today and overdue. The (start) date is left off the task line while that chip is shown. A later due date stays on the line as its own chip. A week due counts days when it is within 6 days, and whole weeks otherwise.
+<img src="task-nearly-at-due-date.png" border="1px" margin="8px" width="600px" alt="A task flagged as being nearly at the due date"/>
+- A red flag chip shows when the task is past its due date:
+<img src="task-past-due-date.png" border="1px" margin="8px" width="600px" alt="A task flagged as being past due date"/>
 
 The `!>date` syntax is found in calendar notes and regular notes. A plain `!date` is only found in calendar notes. (This is because of a technical limitation in the API.)
-
 
 ## Other notes about the Dashboard display
 The Dashboard uses a flexible HTML-based display, that's entirely different technology from NotePlan's editors. Behind the scenes it cleverly translates your current NotePlan theme into its CSS equivalent. (You're welcome.)
