@@ -1,5 +1,5 @@
 # Dashboard plugin
-<img alt="Example of Dashboard window" src="dashboard-medium-2.4.0.png" width="700px"/>
+<img alt="Example of Dashboard window" src="dashboard-medium-2.4.0.png"/>
 
 This plugin provides a **dashboard window** for your NotePlan data that in one place can show a compact list of any or all of:
 - open tasks and checklists from today's note
@@ -14,8 +14,8 @@ This plugin provides a **dashboard window** for your NotePlan data that in one p
 - the next Project notes ready to review (if you have the "Projects and Reviews" plugin installed)
 - plus a 'Search' field to show all open items that match a search.
 
-This avoids you having to keep _copying_ tasks into your Today note to see them, but instead you can _see_ them all in one place in the Dashboard window.  From there you can quickly edit, complete, cancel or move any of these items to be due on different days/week/months, with the pop-up Edit Dialog.
-<img src="task-dialog-2.1.8.png" width="600px" margin="8px" alt="dialog showing task + checklist action buttons" />
+This avoids you having to keep _copying_ tasks into your Today note to see them, but instead you can _see_ them all in one place in the Dashboard window.  From there you can quickly edit, complete, cancel or move any of these items to be due on different days/week/months, with the pop-up Edit Dialog:
+<img src="task-dialog-2.7.0.png" width="600px" margin="8px" alt="dialog showing task + checklist action buttons" />
 
 You start it with the **/show dashboard** command (aliases 'db' or 'sdb'). It automatically picks up the Theme from NotePlan and mimics it as far as possible (you're welcome).
 
@@ -55,35 +55,34 @@ Use the Settings dialog to change your settings for the current perspective. Whe
 
 The '-' Perspective is a default, which doesn't do any filtering. This can't be deleted.
 
-## Updating items from the Dashboard
+## Updating and editing items from the Dashboard
 All tasks and checklists shown in the Dashboard view can be marked as **complete** by clicking in its usual open circle or square.  The item is then completed in the NotePlan note, and removed from view in this list. You can also **cancel** the item by pressing **⌘ (command)** button when clicking on the open circle or square.
 
 <img  src="complete+cancel-2.1.0.gif" width="440px" border="1pt solid" margin="8px" alt="example of completing or cancelling a task"/>
 
-You can make many more changes by clicking on the **pencil** icon after each task. An **edit dialog** box pops up with many possible actions:
+You can make many more changes by clicking on the **pencil** icon after each task. An **Edit Dialog** box pops up with many possible actions:
 
-<img src="task-dialog-2.1.8.png" width="600px" margin="8px" alt="dialog showing task + checklist action buttons" />
+<img src="task-dialog-2.7.0.png" width="600px" margin="8px" alt="dialog showing task + checklist action buttons" />
 
-- `today` moves to today's note
 - `+1d` moves to the next day's note
 - `+1b` moves to the next business day's note (which ignores weekends)
 - `+1w` moves to next week's note etc.
-- `this week` moves to this week's note etc.
-- `🗓️` moves to any date you choose, via a date picker
+- `today` moves to today's note (if it isn't already)
+- `Later` dropdown offers other date intervals to move to
+- `Pick date` moves to any date you choose, via a date picker
+- `Unsched` on tasks in regular notes unschedules it -- i.e. removes its `>date`.
+- `Complete` completes a task. The `Done <date>` completes an overdue task, but marks it `@done(...)` on the _original_ (earlier) task date, not today.
 - `Cancel` cancels the task/checklist
-- `Move to note` opens the command bar asking which note + heading you want to move this item to
-- `↑ Priority` increases the priority of the current item (i.e. the start of the underlying item goes from none -> `!` -> `!!` -> `!!!` -> `>>`)
-- `↓ Priority` decreases the priority of the current item (i.e. the start of the underlying item goes from none -> `!` -> `!!` -> `!!!` -> `>>`)
-- `Change type` switches an item between task, completed task, list, checklist, completed checklist, and plain text
-- `<- Complete` completes an overdue task, but marks it `@done(...)` on the _original_ (earlier) task date, not today.
-- `Unsched` unschedules a task (i.e. removes any `>date`).
-- `+New Task` lets you add a completely new task in any note under any heading without having to leave the Dashboard, or even the Interactive Processing flow. (This is the same as running the '/quick add task under heading' command from the Quick Capture plugin.)
+- `Move to` opens the command bar asking which note + heading you want to move this item to
+- `Priority ↑ ↓` increases/decreases the priority of the current item (i.e. the start of the underlying item goes from none -> `!` -> `!!` -> `!!!` -> `>>` or the other way)
+- `Line type` dropdown switches an item between task, completed task, list, checklist, completed checklist, and plain text
+- `Add item` lets you add a completely new task in any note under any heading without having to leave the Dashboard, or even the Interactive Processing flow. (This is the same as running the '/quick add task under heading' command from the Quick Capture plugin.)
 - `Indented lines` shows the lines indented under the item. **Add Indented lines** opens an empty set ready to type. **View/Edit Indented lines** shows existing lines formatted; click them (or the pencil) to edit the raw text. **Save** writes them under the item, and **Close** hides them.
 
 You can also update the text of the item itself, which is saved whenever you press the `Update` button (or any of the other action buttons). You can press `ESC` key to close the dialog, or click on the `X` button.
 
 ### Moving/Scheduling items
-A very common action is to move items from calendar note to another, or to a regular note. The Dashboard supports many different possible workflows, which will hopefully suit all users.  The main choice is whether to:
+A very common action is to move items from calendar note to another, or to a regular note, using the Edit Dialog (shown above). The Dashboard supports many different possible workflows, which will hopefully suit all users.  The main choice is whether to:
 - **move items** from one note to the other -- which deletes from the origin note; or
 - **(re)schedule items** -- which makes a *copy* in the destination note and appends a `<date` indicating the date it was copied from.
 
@@ -112,7 +111,7 @@ Note:
 - there are 3 settings that control aspects of this in the Dashboard Settings dialog.
 
 ### Add items on a calendar section
-<img src="add-buttons-2.2.0.png" border="1px" margin="8px" width="200px" alt="add buttons" align="left"/>
+<img src="add-buttons-2.7.0.png" border="1px" margin="8px" width="200px" alt="add buttons" align="right"/>
 On the Today, Tomorrow, Week, Month, Quarter, and Year sections there is an add icon for that period's note. Where a next period exists, an arrow icon adds to that next note. Each opens the header **Add** dialog on Task, with that note already selected (and the usual default heading). You can switch to Checklist or Reminder in the same dialog.
 
 ### Move 'All -> ...' buttons
@@ -149,11 +148,9 @@ Calendar sections (Today, Yesterday, Week, Month, etc.) can optionally show a **
 
 The display will **automatically refresh** in the background if you set the "Automatic Update interval" to any number > 0. This number is the number of minutes after the window is idle when it will refresh the sections you want to display. You can also press the 'Refresh' button at any point, and/or you can set a trigger (see below).
 
-The Dashboard will show notes held in any **(Team)Spaces** you are part of. It shows with the title of the (Team)Space in green with the (Team)Space icon, before the note title:
+<img src="teamspace-title-2.3.0.png" width="300px" margin="8px" border="1px solid grey" alt="example of (Team)Space title" align="right"/>The Dashboard will show notes held in any **(Team)Spaces** you are part of. It shows with the title of the (Team)Space in green with the (Team)Space icon, before the note title.
 
-<img src="teamspace-title-2.3.0.png" width="300px" margin="8px" border="1px solid grey" alt="example of (Team)Space title" align="center"/>
-
-(From v2.4) The settings screen allow you to specify which (Team)Spaces and/or the Private notes you wish to include in the current Perspective.
+You can specify which (Team)Spaces and/or the Private notes you wish to include in the current Perspective.
 
 ### 'Wins' section
 See this [Video Walkthrough of the 'Wins' section](https://www.youtube.com/watch?v=hdJZhR9v6fQ)
@@ -183,11 +180,11 @@ It shows the time first, minus any 'Text must contain' string that you have set 
 When **Show Reminders** is on (Filters), this section additionally shows today's Apple Reminders that have a due time. By default (**Hide timed reminders until their due time?** in Settings) they appear only once that due time has been reached; turn that setting off to show them in Timed Items immediately. The section refreshes about once a minute while the Dashboard window is visible. The section appears if **either** Time Block or Show Reminders is enabled (or both). With Show Reminders on and Time Block off, only those timed reminders appear (title **Timed Reminders**). With both sources present the title is **Timed Items**; with Show Reminders off it stays **Time Blocks**.
 
 ### Reminders section
-<img src="reminders-section-2.4.0.png" width="740px" margin="8px" border="1px solid grey" alt="reminders section" />
+<img src="reminders-section-2.7.0.png" width="740px" margin="8px" border="1px solid grey" alt="reminders section" />
 
-(From v2.4) Incomplete items from your **Apple Reminders** lists can appear across several Dashboard sections. 
+Incomplete items from your **Apple Reminders** lists can appear across several Dashboard sections. 
 
-See this [Video Walkthrough of the 'Reminders' integration and section]( https://www.youtube.com/watch?v=tdECGIwSDHU)
+See this [Video Walkthrough of the 'Reminders' integration and section]( https://www.youtube.com/watch?v=tdECGIwSDHU) (from v2.4).
 
 The Filters menu has a single "Show Reminders?" toggle: when off, reminders appear nowhere.  Finer controls live in Dashboard Settings:
 
@@ -221,16 +218,7 @@ On Reminder items, you can take the following actions, all of which are reflecte
 - Use the **+** button on the Reminders section heading to open the header **Add** dialog on Reminder: enter the text, choose the list, and optionally a date and time. You can switch that dialog to Task or Checklist. (Note: requires NP 3.21.2.)
 - Click the **pencil** icon to open the Reminder edit dialog:
 
-  <img src="reminders-edit-dialog-2.4.3.png" width="600px" margin="8px" alt="reminder edit dialog" />
-
-  In that dialog you can:
-  - Edit the reminder title and notes, then press **Update** (or Enter) to save
-  - Set or clear a due time (`HH:MM`)
-  - Reschedule with `today`, `+1d`, `+1b`, `+2d`, `+3d`, the calendar picker, or **Unsched** (removes the `>date` on the task)
-  - **Complete** the reminder
-  - **Convert to** an open task prepended to today's daily note (and delete the Apple Reminder), carrying notes, location, date, time, and priority when set
-  - **Open** in Apple Reminders (when NotePlan supports it and the reminder has an id)
-  - **Delete** the reminder
+  <img src="reminders-edit-dialog-2.7.0.png" width="600px" margin="8px" alt="reminder edit dialog" />
 
 ### Search section
 <img src="search-bar-2.2.0.gif" margin="8px" border="1px solid grey" alt="using Dashboard search" />
@@ -266,18 +254,17 @@ You can use the '#Tags' section to create a "deferred date" function. To do this
 ### Project section
 If you use the **[Projects & Reviews Plugin](https://github.com/NotePlan/plugins/tree/main/jgclark.Reviews)**, the Dashboard will show up the projects ready for review. It reads this from a hidden list that's updated every time its **/project lists** command is run, or you **/finish project review** on a project note.  **Note**: It uses that Plugin's definition of which folders to look in for Project notes, rather than the Perspective's definition, so that the display in both plugins stay aligned.
 
-<img src="project-dialog-2.0.0.png" width="600px" margin="8px" alt="project action buttons" />
+<img src="project-dialog-2.7.0.png" width="600px" margin="8px" alt="project action buttons" />
 
-The actions available in the Edit dialog for this section are:
+The actions available in the Project Edit dialogs are:
+- `Start`: does the same as the button of the same name in the Project & Reviews plugin, and is the equivalent of its **/start reviews** command. See the documentation for how that works, and which commands to follow it with once you've done reviewed the note.
 - `Finish Review` does the equivalent of the "/finish review" command, marking that project as @reviewed today.
 - the various `Skip ...` buttons do the equivalent of the "/skip project review" command, that override (or skips) the normal review interval by the duration given. This adds a `@nextReview(...)` to the note's metadata. See [Project + Reviews documentation](../jgclark.Reviews/README.md) for more details.
-- `🗓️` skips  to any date you choose, via a date picker
-- "Toggle Pause", "Complete" and "Cancel" buttons, that each mimic the same command from the Project & Reviews plugin
-- shows the latest 'Progress' comment for a project, and an `Add` button to add a new progress comment.
+- `Skip to Date` skips  to any date you choose, via a date picker
+- `Toggle Pause`, `Complete` and `Cancel` and `New Interval` buttons, that each mimic the same command from the Project & Reviews plugin
+- shows the latest 'Progress' comment for a project (if set), and an `Add` button to add a new progress comment.
 
-The 'Start Reviews' button does the same as the button of the same name in the Project & Reviews plugin, and is the equivalent of its **/start reviews** command. See the documentation for how that works, and which commands to follow it with once you've done reviewed the note.
-
-Both project sections also support **Interactive Processing** (the `>> N` button) when there is more than one project row: same project edit dialog, walked one project at a time. See [Interactive Processing Dialog](#interactive-processing-dialog) above.
+Both Project sections also support **Interactive Processing** (the `>> N` button) when there is more than one project row: same project edit dialog, walked one project at a time. See [Interactive Processing Dialog](#interactive-processing-dialog) above.
 
 ### Overdue section
 This finds open items with a schedule date (e.g. `>2025-01-22`) in the past. This can generate a lot of tasks, and take a while, so there's a setting "Number of days to look back for Overdue tasks", which if set to any number > 0, will filter by the `>date` (if present) or on date of a calendar note.
