@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // A grid layout for items within a section.
 // Called by ItemGrid component.
-// Last updated 2026-07-29 for v2.4.0.b55 by @jgclark + @CursorAI
+// Last updated 2026-12-11 for v2.7.0.b7 by @jgclark + @CursorAI
 //--------------------------------------------------------------------------
 
 import React from 'react'
@@ -47,14 +47,15 @@ function ItemGrid({ items, thisSection, onToggleShowAll }: Props): React.Node {
       ))
     : []
 
-  // Calculate a subtle green background colour for the section if there are no items,
-  // or if the first item is a congrats message.
-  // or if the section has asked for a coloured background.
-  // WINS uses theme alt background only for that section.
+  // Subtle section background:
+  // - WINS: theme alt background
+  // - empty / congrats: light green tint
+  // - otherwise: showColoredBackground + sectionTitleColorPart (e.g. SEARCH, WHATSNEW)
+  const firstItemType = items[0]?.itemType
   const sectionBackgroundColor =
     thisSection.sectionCode === 'WINS'
       ? 'var(--bg-alt-color)'
-      : items.length === 0 || items[0].itemType === 'itemCongrats'
+      : items.length === 0 || firstItemType === 'itemCongrats'
       ? `color-mix(in srgb, var(--bg-main-color), green 4%)`
       : thisSection.showColoredBackground && thisSection.sectionTitleColorPart
       ? `color-mix(in srgb, var(--bg-main-color), var(--fg-${thisSection.sectionTitleColorPart}) 4%)`

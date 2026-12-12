@@ -34,6 +34,7 @@ import { AppProvider } from './AppContext.jsx'
 import { dashboardSettingsDefaults } from '../support/settingsHelpers.js'
 import { clo, logDebug, logError } from '@helpers/dev'
 import {
+  isCoalescedRefreshCommand,
   isQueueableUserMutationCommand,
   isQueueableWhilePluginBusy,
   isRecoveryCommand,
@@ -217,17 +218,37 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
    * @param {boolean} updateGlobalData - if false, don't save any passthrough data (eg scroll position, to try to limit redraws)
    * @returns {boolean} true if the command was sent or queued; false if gated/dropped
    */
+  const withDashContext = (payload: any): any => {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload
+    const sections = pluginData?.sections
+    let searchTerms = ''
+    if (Array.isArray(sections)) {
+      const searchSection = sections.find((section) => section && section.sectionCode === 'SEARCH')
+      if (searchSection && typeof searchSection.searchTerms === 'string') searchTerms = searchSection.searchTerms
+    }
+    return {
+      ...payload,
+      _dashContext: {
+        demoMode: pluginData?.demoMode === true,
+        dashboardSettings: pluginData?.dashboardSettings,
+        searchTerms,
+        themeName: typeof pluginData?.themeName === 'string' ? pluginData.themeName : '',
+      },
+    }
+  }
+
   const sendActionToPlugin = (command: string, dataToSend: any, additionalInfo: string = '', updateGlobalData: boolean = true): boolean => {
     if (suppressPluginCommandsRef.current) {
       logDebug('WebView', `Startup gate: not sending "${command}" (${additionalInfo})`)
       return false
     }
+    const outbound = withDashContext(dataToSend)
     // Lookups (getNotes, getHeadings, getReminderAddOptions, ...) must not take the in-flight
     // lock (a 30s lock after a non-refresh command used to drop them). But they also must not
     // be injected into a live generation: a second onMessageFromHTMLView mid-await deadlocks
     // the JSContext (seen: PRIORITY async finished, then nested Executing function, then silence;
     // Hard Refresh / timer refresh then never left the WebView).
-    const isPluginRequest = Boolean(dataToSend && dataToSend.__requestType === 'REQUEST')
+    const isPluginRequest = Boolean(outbound && outbound.__requestType === 'REQUEST')
     const generationBusy = pluginDataLooksBusy(pluginData)
     // Hold while our lock is set, or while pluginData still says a search/refresh is running.
     // The 30s watchdog used to clear the lock during a multi-minute search; the next task click
@@ -248,7 +269,7 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
       }
       logDebug('WebView', `Recovery command "${command}": clearing gate and sending (${additionalInfo})`)
     } else if (isPluginRequest && generationBusy) {
-      pendingPluginCommandsRef.current.push({ command, dataToSend, additionalInfo, updateGlobalData })
+      pendingPluginCommandsRef.current.push({ command, dataToSend: outbound, additionalInfo, updateGlobalData })
       logDebug(
         'WebView',
         `Queued REQUEST "${command}" (${String(pendingPluginCommandsRef.current.length)} pending) until generation finishes (${additionalInfo})`,
@@ -256,7 +277,10 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
       return true
     } else if (!isPluginRequest && pluginBusy) {
       if (isPerspectiveSwitchCommand(command) || isQueueableWhilePluginBusy(command)) {
-        pendingPluginCommandsRef.current.push({ command, dataToSend, additionalInfo, updateGlobalData })
+        if (isCoalescedRefreshCommand(command)) {
+          pendingPluginCommandsRef.current = pendingPluginCommandsRef.current.filter((pending) => pending.command !== command)
+        }
+        pendingPluginCommandsRef.current.push({ command, dataToSend: outbound, additionalInfo, updateGlobalData })
         logDebug('WebView', `Queued "${command}" (${String(pendingPluginCommandsRef.current.length)} pending) until the in-flight plugin command finishes (${additionalInfo})`)
         return true
       }
@@ -286,12 +310,12 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
       }
       armPluginCommandWatchdog()
     }
-    logDebug(`Webview`, `sendActionToPlugin: sending sendToPlugin with command:${command}: "${additionalInfo}" dataToSend:`, { messageObject: dataToSend })
+    logDebug(`Webview`, `sendActionToPlugin: sending sendToPlugin with command:${command}: "${additionalInfo}" dataToSend:`, { messageObject: outbound })
     if (updateGlobalData) {
       const newData = addPassthroughVars(data) // save scroll position and other data in data object at root level
       dispatch('UPDATE_DATA', newData, additionalInfo) // save the data at the Root React Component level, which will give the plugin access to this data also
     }
-    sendToPlugin([command, dataToSend, additionalInfo]) // send action to plugin
+    sendToPlugin([command, outbound, additionalInfo]) // send action to plugin
     return true
   }
 

@@ -2,9 +2,15 @@
 //--------------------------------------------------------------------------
 // Which Dashboard WebView commands may be queued while the plugin is busy.
 // Open-note clicks used to be dropped, so a task click during a long search did nothing.
-// Last updated 2026-12-03 for v2.6.2
+// Last updated 2026-12-11 for v2.7.0.b7 by @CursorAI
 //--------------------------------------------------------------------------
 
+/**
+ * Commands that change a row. While the plugin is busy these wait in the queue
+ * instead of being dropped. Date moves are included: they write the note, then
+ * refresh sections, and a second move must not be discarded while the first is still in flight.
+ * @type {Array<string>}
+ */
 const MUTATION_COMMANDS = [
   'completeTask',
   'completeTaskThen',
@@ -15,8 +21,30 @@ const MUTATION_COMMANDS = [
   'completeReminder',
   'deleteReminder',
   'convertReminderToTask',
+  // Date moves write the note, then refresh sections. A second move while the first
+  // is still in flight must wait, or the click is dropped and that task stays on screen.
+  'rescheduleItem',
+  'moveFromCalToCal',
+  // Note chooser is in the WebView. The move itself still has to wait out a refresh, or the click is dropped.
+  'moveToNote',
+  'moveAllLastWeekThisWeek',
+  'moveAllThisWeekNextWeek',
+  'moveAllTodayToTomorrow',
+  'moveAllYesterdayToToday',
 ]
 
+/**
+ * Header Refresh commands. Only one queued copy is kept. A click during a Time Block
+ * refresh must wait: the Refresh button stays active then, because `refreshing` is not set yet.
+ * @type {Array<string>}
+ */
+const REFRESH_COMMANDS = ['refreshEnabledSections']
+
+/**
+ * Commands that open a note or URL. These must still run after a long search or refresh,
+ * so a task click during that work is queued instead of dropped.
+ * @type {Array<string>}
+ */
 const OPEN_NOTE_COMMANDS = [
   'showLineInEditorFromFilename',
   'showNoteInEditorFromFilename',
@@ -47,8 +75,19 @@ export function isOpenNoteCommand(command: string): boolean {
  * @param {string} command
  * @returns {boolean}
  */
+/**
+ * True for the header Refresh command. Keep one queued copy; a click while a
+ * Time Block refresh holds the plugin must not be discarded. The button stays
+ * active during that timer refresh, because `refreshing` is not set yet.
+ * @param {string} command
+ * @returns {boolean}
+ */
+export function isCoalescedRefreshCommand(command: string): boolean {
+  return REFRESH_COMMANDS.includes(command)
+}
+
 export function isQueueableWhilePluginBusy(command: string): boolean {
-  return isQueueableUserMutationCommand(command) || isOpenNoteCommand(command)
+  return isQueueableUserMutationCommand(command) || isOpenNoteCommand(command) || isCoalescedRefreshCommand(command)
 }
 
 /**

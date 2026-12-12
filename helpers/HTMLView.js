@@ -1075,13 +1075,27 @@ export async function getGlobalSharedData(windowId: string, varName: string = 'g
  * @returns {Promise<boolean>} - true if the theme has changed, false otherwise.
  */
 export async function themeHasChanged(windowID: string, overrideThemeName?: string): Promise<boolean> {
-  const reactWindowData = await getGlobalSharedData(windowID)
-  if (!reactWindowData || typeof reactWindowData !== 'object' || !reactWindowData.pluginData) {
-    logWarn('themeHasChanged', `No reactWindowData/pluginData available for window '${windowID}'; skipping theme check`)
+  // Read only themeName. Returning the whole globalSharedData object from a WebView-invoked
+  // command never resumes, so every later section refresh (including after a move) was skipped.
+  let themeInWindow = ''
+  try {
+    if (typeof HTMLView === 'undefined' || typeof HTMLView.runJavaScript !== 'function') {
+      logWarn('themeHasChanged', `HTMLView API is not available; skipping theme check for window '${windowID}'`)
+      return false
+    }
+    const value = await HTMLView.runJavaScript(
+      `(typeof globalSharedData !== 'undefined' && globalSharedData && globalSharedData.pluginData && globalSharedData.pluginData.themeName) ? String(globalSharedData.pluginData.themeName) : ''`,
+      windowID,
+    )
+    themeInWindow = value == null ? '' : String(value)
+  } catch (error) {
+    logWarn('themeHasChanged', `Could not read themeName from window '${windowID}': ${error.message}`)
     return false
   }
-  const { pluginData } = reactWindowData
-  const { themeName: themeInWindow } = pluginData
+  if (!themeInWindow) {
+    logWarn('themeHasChanged', `No themeName in window '${windowID}'; skipping theme check`)
+    return false
+  }
 
   const notePlanThemeName = typeof NotePlan !== 'undefined' && NotePlan.currentTheme ? NotePlan.currentTheme.name : null
   const editorThemeName = typeof Editor !== 'undefined' && Editor.currentTheme ? Editor.currentTheme.name : null

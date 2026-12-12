@@ -71,6 +71,7 @@ import {
   getDashboardSettings,
   getDashboardSettingsForOpenWebView,
   getListOfEnabledSections,
+  removeDisplayedItemsInWebView,
   setPluginData,
 } from './dashboardHelpers'
 import { syncTagSectionsWithSettings } from './dashboardSettingsClean'
@@ -103,139 +104,6 @@ const FAILURE_REFRESH_TOAST_TIMEOUT_MS = 10000
 
 //-----------------------------------------------------------------
 
-/**
- * Splice out SEARCH/SAVEDSEARCH sections that have no items (used after REMOVE_LINE_FROM_JSON).
- * Always checks both section types: one completion can remove the same line from SEARCH and SAVEDSEARCH in one pass.
- * @returns section codes removed from plugin JSON
- */
-function removeEmptySearchOrSavedSections(sections: Array<any>, _handlerResult: TBridgeClickHandlerResult): Array<string> {
-  const codesToMatch: Set<TSectionCode> = new Set(SEARCH_RELATED_SECTION_CODES)
-  const removed: Array<string> = []
-  for (let i = sections.length - 1; i >= 0; i--) {
-    const sec = sections[i]
-    if (!codesToMatch.has(sec.sectionCode)) continue
-    if (!SEARCH_RELATED_SECTION_CODES.includes(sec.sectionCode)) continue
-    const len = sec.sectionItems?.length ?? 0
-    if (len === 0) {
-      sections.splice(i, 1)
-      removed.push(String(sec.sectionCode))
-    }
-  }
-  return removed
-}
-
-/**
- * Splice matching rows out of in-memory `pluginData.sections` for `REMOVE_LINE_FROM_JSON`
- * (tasks/checklists, projects, or Apple Reminders).
- * Idempotent on the same `sections` reference. Call again on a **fresh** `getGlobalSharedData()` snapshot before `sendToHTMLWindow(UPDATE_DATA, ...)`:
- * the plugin<->webview bridge often returns a **deserialized copy**, so the first
- * pass may not mutate the object that gets posted to React (e.g. Wins rollup still seeing the removed `>>` row in DT).
- * @author @CursorAI
- * @param {Array<any>} sections - `pluginData.sections`
- * @param {MessageDataObject} data - bridge message (item para / project / reminder)
- * @param {boolean} isProject - project row vs task/checklist/reminder
- * @param {'initial' | 'payload'} pass - which pass (for logs)
- * @returns {number} number of rows removed
- */
-function removeLineItemsFromPluginSections(
-  sections: Array<any>,
-  data: MessageDataObject,
-  isProject: boolean,
-  pass: 'initial' | 'payload',
-): number {
-  if (!Array.isArray(sections)) return 0
-
-  /**
-   * Splice sectionItems at the given indexes (highest itemIndex first so splices stay valid).
-   * @param {Array<{ sectionIndex: number, itemIndex: number }>} indexes
-   * @returns {number}
-   */
-  function spliceIndexes(indexes: Array<{ sectionIndex: number, itemIndex: number }>): number {
-    let count = 0
-    indexes.reverse().forEach((index) => {
-      const { sectionIndex, itemIndex } = index
-      logDebug('processActionOnReturn', `(${pass}) -> removing item ${data.item?.ID || '?'} from sections[${sectionIndex}].sectionItems[${itemIndex}]`)
-      sections[sectionIndex].sectionItems.splice(itemIndex, 1)
-      // Keep totalCount in step with local removals so section descriptions
-      // ({countWithLimit}) show the current count, not "1 of 2" after a complete.
-      if (typeof sections[sectionIndex].totalCount === 'number' && sections[sectionIndex].totalCount > 0) {
-        sections[sectionIndex].totalCount -= 1
-      }
-      count += 1
-    })
-    return count
-  }
-
-  // First handle project items
-  if (isProject) {
-    const projFilename = data.item?.project?.filename
-    if (!projFilename) {
-      logWarn('processActionOnReturn', `removeLineItemsFromPluginSections(${pass}): missing project.filename`)
-      return 0
-    }
-    logDebug('processActionOnReturn', `REMOVE_LINE_FROM_JSON (${pass}): for ID:${data?.item?.ID || ''} project filename:"${projFilename}"`)
-    const indexes = findSectionItems(sections, ['itemType', 'project.filename'], { itemType: 'project', 'project.filename': projFilename })
-    if (indexes.length) {
-      logInfo(
-        'processActionOnReturn',
-        `(${pass}) -> found ${indexes.length} project item(s) to remove: ${String(
-          indexes.map((i) => `s[${i.sectionIndex}_${sections[i.sectionIndex].sectionCode}]:si[${i.itemIndex}]`).join(', '),
-        )}`,
-      )
-    }
-    return spliceIndexes(indexes)
-  }
-
-  // Apple Reminders: match by stable Calendar reminder.id (row IDs are index-based and remapped on refresh)
-  const isReminder = data.item?.itemType === 'reminder' || Boolean(data.item?.reminder?.id)
-  if (isReminder) {
-    const reminderId = data.item?.reminder?.id ?? ''
-    logDebug('processActionOnReturn', `REMOVE_LINE_FROM_JSON (${pass}): reminder ID:${data?.item?.ID || ''} reminder.id:"${reminderId}"`)
-    if (reminderId) {
-      const indexes = findSectionItems(sections, ['itemType', 'reminder.id'], {
-        itemType: 'reminder',
-        'reminder.id': reminderId,
-      })
-      if (indexes.length) {
-        logInfo(
-          'processActionOnReturn',
-          `(${pass}) -> found ${indexes.length} reminder item(s) to remove: ${String(
-            indexes.map((i) => `s[${i.sectionIndex}_${sections[i.sectionIndex].sectionCode}]:si[${i.itemIndex}]`).join(', '),
-          )}`,
-        )
-        return spliceIndexes(indexes)
-      }
-    }
-    const fallbackIndexes = findSectionItems(sections, ['ID'], { ID: data.item?.ID ?? '' })
-    if (fallbackIndexes.length) {
-      logInfo('processActionOnReturn', `(${pass}) -> reminder fallback match by row ID found ${fallbackIndexes.length} item(s) to remove`)
-      return spliceIndexes(fallbackIndexes)
-    }
-    logWarn('processActionOnReturn', `(${pass}) -> no reminder items found to remove for reminder.id="${reminderId}" rowID="${data.item?.ID || ''}"`)
-    return 0
-  }
-
-  // Or handle task or checklist items
-  const { content: oldContent = '', filename: oldFilename = '' } = data.item?.para ?? { content: 'error', filename: 'error' }
-  const indexes = findSectionItems(sections, ['itemType', 'para.filename', 'para.content'], {
-    itemType: /open|checklist/,
-    'para.filename': oldFilename,
-    'para.content': oldContent,
-  })
-  if (indexes.length) {
-    logInfo('processActionOnReturn', `(${pass}) -> found ${indexes.length} items to remove: ${String(indexes.map((i) => `s[${i.sectionIndex}_${sections[i.sectionIndex].sectionCode}]:si[${i.itemIndex}]`).join(', '))}`)
-    return spliceIndexes(indexes)
-  }
-
-  // Or Handle fallback for cases where content matching misses due to fast section refresh/rebuild.
-  const fallbackIndexes = findSectionItems(sections, ['ID'], { ID: data.item?.ID ?? '' })
-  if (fallbackIndexes.length) {
-    logInfo('processActionOnReturn', `(${pass}) -> fallback match by ID found ${fallbackIndexes.length} item(s) to remove`)
-    return spliceIndexes(fallbackIndexes)
-  }
-  logWarn('processActionOnReturn', `(${pass}) -> no items found to remove for content="${oldContent}" filename="${oldFilename}"`)
-  return 0
-}
 
 /**
  * Somebody clicked on a something in the HTML React view
@@ -644,7 +512,7 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
 /**
  * One function to handle all actions on return from the various handlers.
  * On success: run all requested `actionsOnSuccess` (line updates, closes, refreshes, etc.).
- * On failure: run refresh-only actions (handlers often promise "I will refresh"), then show a toast (10s).
+ * On failure: show an immediate toast (10s), then run refresh-only actions (handlers often promise "I will refresh").
  * Toast (not banner) so the message appears before a slow SEARCH refresh finishes, and does not scroll the page.
  * Line mutations, done-count, theme, and perspective actions are skipped on failure.
  * For `REMOVE_LINE_FROM_JSON` after PROJ* list sync: do not send `UPDATE_DATA` using the `reactWindowData` captured at the start of that block;
@@ -659,7 +527,12 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
     // check to see if the theme has changed and if so, update it
     let config: any = await getDashboardSettings()
     // dashboardSettingsChanged already applies CHANGE_THEME + updates pluginData.themeName; avoid redundant full reload.
-    const themeChanged = await themeHasChanged(WEBVIEW_WINDOW_ID, config.dashboardTheme)
+    // Prefer the theme name the WebView sent with this click. themeHasChanged's full-window read
+    // never resumed, so a move updated the note and then never refreshed Last Week.
+    const ctxTheme = data._dashContext?.themeName
+    const themeChanged = (typeof ctxTheme === 'string' && ctxTheme !== '')
+      ? Boolean(config.dashboardTheme) && ctxTheme !== config.dashboardTheme
+      : await themeHasChanged(WEBVIEW_WINDOW_ID, config.dashboardTheme)
     if (themeChanged && data.actionType !== 'dashboardSettingsChanged') {
       logDebug('processActionOnReturn', `Theme changed; forcing a refresh of the dashboard`)
       DataStore.invokePluginCommandByName('showDashboardReact', 'jgclark.Dashboard', ['full'])
@@ -734,18 +607,23 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
     }
 
     if (actionsOnSuccess.includes('REMOVE_LINE_FROM_JSON')) {
-      // reactWindowData is used for in-place splices below; after await updateProjectsListIfProjectSection, shared pluginData may be replaced
-      // by setPluginData from refreshSomeSections - do not use this reference for the final UPDATE_DATA without re-fetching (see end of block).
-      const reactWindowData = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
-      const sections = reactWindowData.pluginData.sections
-      logDebug('processActionOnReturn', `Starting REMOVE_LINE_FROM_JSON from active sections: ${String(sections.map((s) => s.sectionCode).join(','))}`)
-
       if (isProject && !data.item?.project?.filename) {
         throw new Error(`unable to find data.item.project.filename`)
       }
-      removeLineItemsFromPluginSections(sections, data, isProject, 'initial')
-
-      let updateMsg = `Removed item ${data.item?.ID || '?'}`
+      const para = data.item?.para
+      const removeSpec: TAnyObject = {
+        kind: isProject ? 'project' : isReminder ? 'reminder' : 'task',
+        rowId: data.item?.ID ?? '',
+        filename: para?.filename ?? '',
+        content: para?.content ?? '',
+        reminderId: data.item?.reminder?.id ?? '',
+        projectFilename: data.item?.project?.filename ?? '',
+        removeEmptySearch: actionsOnSuccess.includes('REMOVE_SECTION_IF_EMPTY'),
+        emptySectionCodes: SEARCH_RELATED_SECTION_CODES,
+      }
+      const updateMsg = `Removed item ${data.item?.ID || '?'}`
+      const removeResult = await removeDisplayedItemsInWebView(removeSpec, updateMsg)
+      logInfo('processActionOnReturn', `REMOVE_LINE_FROM_JSON in WebView -> ${removeResult}`)
 
       // If this changes a note in the Projects List, advise the P+R plugin to update the Projects List
       const codesFromHandler: Array<TSectionCode> = Array.isArray(handlerResult.sectionCodes) ? handlerResult.sectionCodes : []
@@ -762,35 +640,12 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
           logError('processActionOnReturn', `updateProjectsListIfProjectSection after REMOVE_LINE_FROM_JSON: ${syncErr.message}`)
         }
       }
-      logDebug('processActionOnReturn', `-> sending UPDATE_DATA after REMOVE_LINE_FROM_JSON`)
-
-      // Re-fetch: reactWindowData was read before splices and before updateProjectsListIfProjectSection (which runs refreshSectionsByCode in-process).
-      // Sending that stale object would overwrite merged PROJ* rows; fresh payload matches shared state after list sync + refresh.
-      // Re-apply the same row removal on `freshPluginPayload`: getGlobalSharedData often returns a JSON **copy**, so splices on the first
-      // snapshot do not affect the object that postMessage serializes; without this, React/Wins still see the completed line in DT.
-      const freshPluginPayload = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
-      const payloadSections = freshPluginPayload?.pluginData?.sections
-      if (Array.isArray(payloadSections)) {
-        removeLineItemsFromPluginSections(payloadSections, data, isProject, 'payload')
-        if (actionsOnSuccess.includes('REMOVE_SECTION_IF_EMPTY')) {
-          const removedEmpty = removeEmptySearchOrSavedSections(payloadSections, handlerResult)
-          if (removedEmpty.length) {
-            logDebug('processActionOnReturn', `REMOVE_SECTION_IF_EMPTY: removed empty sections [${removedEmpty.join(',')}]`)
-            updateMsg += `; removed empty [${removedEmpty.join(',')}]`
-          }
-        }
-      } else {
-        logWarn('processActionOnReturn', `REMOVE_LINE_FROM_JSON: fresh pluginData.sections missing; sending reactWindowData fallback`)
-      }
-      await sendToHTMLWindow(WEBVIEW_WINDOW_ID, 'UPDATE_DATA', freshPluginPayload ?? reactWindowData, updateMsg)
     } else if (actionsOnSuccess.includes('REMOVE_SECTION_IF_EMPTY')) {
-      const reactWindowData = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
-      const sections = reactWindowData.pluginData.sections
-      const removedEmpty = removeEmptySearchOrSavedSections(sections, handlerResult)
-      if (removedEmpty.length) {
-        logDebug('processActionOnReturn', `REMOVE_SECTION_IF_EMPTY (no REMOVE_LINE): removed [${removedEmpty.join(',')}]`)
-        await sendToHTMLWindow(WEBVIEW_WINDOW_ID, 'UPDATE_DATA', reactWindowData, `REMOVE_SECTION_IF_EMPTY: [${removedEmpty.join(',')}]`)
-      }
+      const removeResult = await removeDisplayedItemsInWebView(
+        { kind: 'none', removeEmptySearch: true, emptySectionCodes: SEARCH_RELATED_SECTION_CODES },
+        'REMOVE_SECTION_IF_EMPTY',
+      )
+      logDebug('processActionOnReturn', `REMOVE_SECTION_IF_EMPTY (no REMOVE_LINE) -> ${removeResult}`)
     }
 
     if (actionsOnSuccess.includes('UPDATE_LINE_IN_JSON')) {
@@ -1099,7 +954,8 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
         logWarn('processActionOnReturn', `REFRESH_SECTION_IN_JSON: no sectionCodes provided; falling back to ALL_SECTION_CODES`)
       }
       logDebug('processActionOnReturn', `REFRESH_SECTION_IN_JSON: calling refreshSomeSections (for ['${String(wantedsectionCodes)}']) ...`)
-      await refreshSomeSections({ ...data, sectionCodes: wantedsectionCodes })
+      // Read the open editor when this refresh follows a move: DataStore can still have the old >week line.
+      await refreshSomeSections({ ...data, sectionCodes: wantedsectionCodes, useEditorWherePossible: true })
     }
 
     if (actionsOnSuccess.includes('START_DELAYED_REFRESH_TIMER')) {

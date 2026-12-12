@@ -246,7 +246,7 @@ dialog:modal {
 /* ------------------------------------------------------------------ */
 
 :is(.taskControlDialog, .projectControlDialog) {
-  --td-h: 1.75rem;          /* control height */
+  --td-h: 1.65rem;          /* control height */
   --td-gap: 0.4rem;         /* gap between controls */
   --td-section-gap: 0.65rem;/* gap between sections */
   --td-pad: 0.75rem;        /* dialog body padding */

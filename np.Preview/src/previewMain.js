@@ -2,7 +2,7 @@
 
 //--------------------------------------------------------------
 // Main rendering function for Preview
-// by Jonathan Clark, last updated 2026-10-10 for v0.5.1
+// by Jonathan Clark, last updated 2026-12-09 for v0.6.x (shared markdown helpers)
 //--------------------------------------------------------------
 
 
@@ -14,10 +14,15 @@ import { displayTitle } from '@helpers/general'
 import { getNoteFromFilename, getNoteFromIdentifier } from '@helpers/NPnote'
 
 import {
-  getNoteContentAsHTML,
   type HtmlWindowOptions,
   showHTMLV2
 } from '@helpers/HTMLView'
+import {
+  getMathJaxScriptTag,
+  getMermaidBootScript,
+  MERMAID_OFFLINE_FILENAME,
+  renderMarkdownContentToHTML,
+} from '@helpers/markdownContentToHTML'
 import { showMessageYesNo } from '@helpers/userInput'
 
 /**
@@ -76,61 +81,10 @@ function resolveNoteAndContent(noteSpec?: string | TNote | null): PreviewNoteAnd
 // Constants
 const savedFilename = '../../np.Preview/preview.html'
 
-// Local offline Mermaid UMD snapshot (refresh by copying mermaid/dist/mermaid.min.js after bumping dep)
-const MERMAID_OFFLINE_FILENAME = 'mermaid@11.16.1.min.js'
-
-// Set up for MathJax
-const initMathJaxScripts = `
-<script type="text/javascript" id="MathJax-script" async
-  src="tex-chtml.js">
-</script>
-`
-
 // is current NP theme dark or light?
 const isDarkTheme = (Editor.currentTheme.mode === 'dark')
 
-/**
- * Build Mermaid boot script for the preview HTML window.
- * Tries CDN latest Mermaid 11.x first; falls back to shipped UMD for offline use.
- * @param {string?} mermaidTheme - optional Mermaid theme name
- * @returns {string} HTML script tag module
- */
-function initMermaidScripts(mermaidTheme?: string): string {
-  const mermaidThemeToUse = mermaidTheme
-    ? mermaidTheme : isDarkTheme
-      ? 'dark' : 'default'
-  // Online: floating major from jsDelivr. Offline: official UMD snapshot in requiredFiles.
-  return `
-<script type="module">
-const theme = '${mermaidThemeToUse}';
-const CDN = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-const LOCAL = './${MERMAID_OFFLINE_FILENAME}';
-
-async function loadLocalUmd() {
-  await new Promise((resolve, reject) => {
-    const s = document.createElement('script')
-    s.src = LOCAL
-    s.onload = resolve
-    s.onerror = reject
-    document.head.appendChild(s)
-  })
-  return window.mermaid
-}
-
-async function getMermaid() {
-  try {
-    return (await import(CDN)).default
-  } catch (_e) {
-    return await loadLocalUmd()
-  }
-}
-
-const mermaid = await getMermaid()
-mermaid.initialize({ startOnLoad: false, theme })
-await mermaid.run()
-</script>
-`
-}
+const initMathJaxScripts = getMathJaxScriptTag('tex-chtml.js')
 
 const extraCSS = `
 .stickyButton { position: sticky; float: right; top: 6px; right: 8px; }
@@ -231,29 +185,18 @@ export async function previewNote(noteSpec?: string | TNote | null, mermaidTheme
   try {
     const { note, content } = resolveNoteAndContent(noteSpec)
     logDebug(pluginJson, `previewNote: '${displayTitle(note)}' (${note.filename})`)
-    let lines = content.split('\n')
-    lines = lines.filter(l => l !== 'triggers: onEditorWillSave => np.Preview.updatePreview')
-    // Update mermaid fenced code blocks to suitable <divs>
-    // Note: did try to use getCodeBlocksOfType() helper but found it wasn't architected helpfully for this use case
-    let includesMermaid = false
-    let inMermaidCodeblock = false
-    for (let i = 0; i < lines.length; i++) {
-      if (inMermaidCodeblock && lines[i].trim() === "```") {
-        lines[i] = "</pre>"
-        inMermaidCodeblock = false
-      }
-      if (!inMermaidCodeblock && lines[i].trim().match(/```\s*mermaid/)) {
-        lines[i] = "<pre class='mermaid'>"
-        inMermaidCodeblock = true
-        includesMermaid = true
-      }
-    }
+    const lines = content.split('\n').filter(l => l !== 'triggers: onEditorWillSave => np.Preview.updatePreview')
+    const mermaidThemeToUse = mermaidTheme
+      ? mermaidTheme
+      : isDarkTheme
+        ? 'dark'
+        : 'default'
+    const { html, includesMermaid } = await renderMarkdownContentToHTML(lines.join('\n'), note, { mermaid: true })
+    let body = html
 
-    let body = await getNoteContentAsHTML(lines.join('\n'), note) ?? ''
-
-    // Add mermaid script if needed
+    // Add mermaid script if needed (CDN then offline UMD next to preview.html)
     if (includesMermaid) {
-      body = initMermaidScripts(mermaidTheme) + body
+      body = getMermaidBootScript(mermaidThemeToUse, `./${MERMAID_OFFLINE_FILENAME}`) + body
     }
     // Add sticky button at top right offering to print
     // (But printing doesn't work on i(Pad)OS ...)

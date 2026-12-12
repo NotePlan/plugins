@@ -83,16 +83,32 @@ Other plugins call the same `helpers/HTMLView.js`. Their built `script.js` copie
 
 The plugin never calls `getGlobalSharedData` on this path. That avoids the hang of serializing a large section list back into the plugin right after paint.
 
+#### Section refresh and row removal also stay in the WebView
+
+`refreshSomeSections`, `incrementallyRefreshSomeSections`, and `batchReplaceSections` do not call `getGlobalSharedData` either. A Refresh click, and `REFRESH_SECTION_IN_JSON` after a move, used to log "Starting" and then never paint: that full-window read does not resume when the command came from the WebView. `refreshing` is set only after the read, so the Refresh button stayed in its ready state.
+
+The click carries a small `_dashContext` (`sendActionToPlugin` in `WebView.jsx`): live `dashboardSettings`, `demoMode`, the open search query, and `themeName`. Generation uses that, or disk settings when it is missing. The new section rows are applied inside the page:
+
+- `mergeSectionsForRefresh()` replaces sections by ID (TAG rows also by name), drops synthetic codes, drops referenced sections when asked, and drops TAG rows that are not enabled.
+- `mergeRefreshedSectionsInWebView()` runs that function in the WebView, applies flag fields (`refreshing`, `lastFullRefresh`, and so on) and any reminder-display patch, then `postMessage`s `UPDATE_DATA`. It returns a short status (`ok`), not the section list.
+- `batchReplaceSections` still replaces `pluginData.sections` wholesale with `setPluginData({ sections })`. It does not merge.
+
+`REMOVE_LINE_FROM_JSON` and `REFRESH_SECTION_IN_JSON` are the same actions as before. `doRescheduleItem` still returns both, and `processActionOnReturn` still runs line removal first, then the section refresh. Neither starts by reading the window back.
+
+- `themeHasChanged` reads only `pluginData.themeName` (a string). When the click included `_dashContext.themeName`, `processActionOnReturn` compares that and skips the read. The old full-window read stalled before either handler ran, so a move updated the note and left Last Week on screen.
+- `REMOVE_LINE_FROM_JSON` calls `removeDisplayedItemsInWebView()`. That is the splice this handler used to do on a plugin-side copy of every section. The page matches the row (task content and filename, else row ID; reminder id; project filename), drops it, optionally drops empty SEARCH/SAVEDSEARCH sections, and posts `UPDATE_DATA`. It is not a new action type.
+- `REFRESH_SECTION_IN_JSON` still calls `refreshSomeSections` for the handler's `sectionCodes` (a Last Week "this week" move refreshes Last Week and This Week). It sets `useEditorWherePossible` so the open editor is read: DataStore paragraphs can still hold the old `>week` line. That rebuild is what corrects the section. The line removal is the immediate update, including sections that are not in the refresh list.
+
 What is still required vs what to avoid:
 
 - **Required:** getting newly generated sections into the WebView so React can paint (the plugin already built that array). Prefer in-WebView merge / a carried seed over read-back.
 - **Avoid after a large send:** a follow-up update whose only job is a flag, if it would force another full-state read. Fold flags into the payload you already have (`perspectiveChanging: false` / `firstRun: false` on the `batchReplaceSections` replace, or on the first / last incremental section).
 - **Heavy work** (Priority / tag cache rebuilds, multi-second scans): queue a **separate** plugin invocation with `NotePlan.openURL` (x-callback). Do not start them inline at the end of refresh -- even without `await`, the sync scan after the first `await` still beachballs the JSContext and can delay the next WebView command (e.g. the next perspective switch).
 
-Perspective switch always wipes to `sections: []` first (`doSwitchToPerspective`), using in-WebView merge, and returns a `reactWindowData` **seed** so `PERSPECTIVE_CHANGED` incremental refresh can continue without `getGlobalSharedData`:
+Perspective switch always wipes to `sections: []` first (`doSwitchToPerspective`), using in-WebView merge, and returns a `reactWindowData` **seed**. The seed supplies settings, demo mode, and search terms when the command has no `_dashContext`. Section merge itself happens in the WebView, so the seed is not a carried copy of `sections`:
 
 - **Replace path** (`PERSPECTIVE_SWITCH_USES_REPLACE_METHOD = true`): one write of the full section list after the wipe.
-- **Incremental path** (default, flag `false`): progressive pop-in; each section update patches inside the WebView and carries the plugin-side seed forward for merge (see **Perspective switch refresh path** under Section refresh functions).
+- **Incremental path** (default, flag `false`): progressive pop-in; each section update is merged inside the WebView (see **Perspective switch refresh path** under Section refresh functions).
 
 #### Other JSContext blockers (same theme)
 
@@ -106,8 +122,8 @@ The WebView sends **only one non-REQUEST plugin command at a time** (`pluginComm
 
 **While locked -- queue vs drop:**
 
-- **Queued** (FIFO in `pendingPluginCommandsRef`): complete / cancel / delete / reminder mutations, and perspective switch commands. Dropping those left broken UI (e.g. emptied StatusIcon with the title still visible).
-- **Dropped** (logged as `Not sending "<command>" while another plugin command is in flight`): everything else, including `showLineInEditorFromFilename` / note title clicks. A click during a SEARCH or TB refresh does nothing until the user clicks again after the lock clears.
+- **Queued** (FIFO in `pendingPluginCommandsRef`): complete / cancel / delete / reminder mutations, date moves (`rescheduleItem`, `moveFromCalToCal`, and the move-all commands), open-note / `openURL` clicks, perspective switch commands, and header Refresh (`refreshEnabledSections`, one queued copy only). Dropping a move or a complete left the note changed and the row still on screen. A Refresh click during a Time Block refresh is queued for the same reason: the button stays ready, because `refreshing` is not set yet.
+- **Dropped** (logged as `Not sending "<command>" while another plugin command is in flight`): everything else, including `startSearch`. A dropped click does nothing until the user clicks again after the lock clears.
 
 **Release paths (why "several seconds" is common):**
 
@@ -348,9 +364,9 @@ There are three related backend functions that re-generate a subset of Sections 
 
 ### How they work
 
-- `refreshSomeSections(data, calledByTrigger?, cachedRemindersData?, extraPluginDataPatch?, carriedReactWindowData?)` -- the core worker. Refreshes the `sectionCodes` in `data` and **merges** them into the existing `pluginData.sections` (stripping synthetic sections, removing referenced sections when `separateSectionForReferencedNotes` is off, and de-duping TAG rows via `syncTagSectionsWithSettings()`). Uses the live in-memory settings (`getDashboardSettingsForOpenWebView()`), not the on-disk settings. One `setPluginData()` per call (the generated sections plus any `extraPluginDataPatch`). Optional `carriedReactWindowData` avoids reading the WebView between sections in an incremental pass.
-- `incrementallyRefreshSomeSections(data, calledByTrigger?, setFullRefreshDate?, seedReactWindowData?)` -- loops over `sectionCodes` and calls `refreshSomeSections()` **once per section**, so each section is sent to React as soon as it is generated (**N updates**, sections "pop in" progressively). Reminders are prefetched once for the batch. End flags (`refreshing` / `firstRun` / `perspectiveChanging` / optional `lastFullRefresh`) are included on the **last** section update rather than a trailing extra redraw. Perspective switch passes a seed from `doSwitchToPerspective` and sets `skipPostRefreshHeavyWork` so done-count recount is skipped and "Generating" clears on the first section.
-- `batchReplaceSections(data)` (formerly `refreshSectionsBatch` / `batchRefreshSomeSections`) -- generates **all** the requested sections in one `getSomeSectionsData(sectionCodes, ...)` call and sends a **single** `setPluginData()` that **replaces** `sections` wholesale (**1 update**, no intermediate flicker). It does **not** run the merge logic, so the caller must pass the complete set of sectionCodes to show.
+- `refreshSomeSections(data, calledByTrigger?, cachedRemindersData?, extraPluginDataPatch?, carriedReactWindowData?)` -- the core worker. Generates the `sectionCodes` in `data` and **merges** them into the sections already in the WebView via `mergeRefreshedSectionsInWebView()` (strip synthetic sections, drop referenced sections when `separateSectionForReferencedNotes` is off, drop disabled or duplicate TAG rows). Settings come from `_dashContext` through `getDashboardSettingsForOpenWebView()`, not from a `getGlobalSharedData` snapshot. One in-WebView merge per call, including any `extraPluginDataPatch`. `carriedReactWindowData` is no longer read for the merge.
+- `incrementallyRefreshSomeSections(data, calledByTrigger?, setFullRefreshDate?, seedReactWindowData?)` -- loops over `sectionCodes` and calls `refreshSomeSections()` **once per section**, so each section is sent to React as soon as it is generated (**N updates**, sections "pop in" progressively). It sets `refreshing: true` with `setPluginData` before the loop and does not read the window back. Reminders are prefetched once for the batch. End flags (`refreshing` / `firstRun` / `perspectiveChanging` / optional `lastFullRefresh`) are included on the **last** section update rather than a trailing extra redraw. A seed from `doSwitchToPerspective` fills settings / demo mode / search terms when `_dashContext` is absent. `skipPostRefreshHeavyWork` skips the done-count recount and clears "Generating" on the first section.
+- `batchReplaceSections(data)` (formerly `refreshSectionsBatch` / `batchRefreshSomeSections`) -- generates **all** the requested sections in one `getSomeSectionsData(sectionCodes, ...)` call and sends a **single** `setPluginData({ sections })` that **replaces** `sections` wholesale (**1 update**, no intermediate flicker). It does **not** run the merge logic, so the caller must pass the complete set of sectionCodes to show. Settings and search terms come from `_dashContext`, not from `getGlobalSharedData`.
 
 `incrementallyRefreshSomeSections` recounts header done-task totals (when `doneDatesAvailable`) after sections are sent, unless `skipPostRefreshHeavyWork` is set (perspective switch). Scheduled Priority / tag cache rebuilds are queued via x-callback (`NotePlan.openURL`), not started inline -- see **Plugin vs WebView** above. `refreshSomeSections` does neither recount nor cache kick; that is why it is cheap enough for small post-action updates. `batchReplaceSections` also skips the done-count recount: the header total is all completions today anywhere (not perspective-scoped), so a switch cannot change it, and the scan is often >1s -- it used to leave switch UI busy after the new sections were already painted.
 
@@ -390,7 +406,7 @@ If you only have a partial `sectionCodes` list, batch will **drop** every sectio
 
 1. Persists the new active def / merged live `dashboardSettings`.
 2. `setPluginData` with `sections: []`, `firstRun: true`, and `perspectiveChanging: true` (in-WebView merge -- no `getGlobalSharedData`).
-3. Returns `PERSPECTIVE_CHANGED` plus a `reactWindowData` seed; `processActionOnReturn` regenerates enabled sections with that seed so incremental refresh also skips reading the WebView back.
+3. Returns `PERSPECTIVE_CHANGED` plus a `reactWindowData` seed. `processActionOnReturn` regenerates enabled sections in the WebView. The seed is settings / demo mode / search terms, not a copy of `sections`.
 
 UI during switch: header `RefreshControl` shows **Generating** (driven by `firstRun`), same as initial load. There is **no** separate "Switching perspectives" `NonModalSpinner`. `perspectiveChanging` still blocks settings sync-back while generation runs. On the incremental path, `firstRun` / `perspectiveChanging` clear on the **first** section (so a mid-loop stall does not leave the button stuck on Generating); `refreshing` clears on the last. Replace folds both into the single payload.
 

@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Pure helpers for the task actions / Interactive Processing dialog (DialogForTaskItems).
 // Kept free of NotePlan API calls so they run in the WebView and in jest.
-// Last updated 2026-12-02 for v2.7.0 by @dwertheimer & @Claude (click-to-caret mapping)
+// Last updated 2026-12-11 for v2.7.0.b7 by @jgclark & @CursorAI
 //--------------------------------------------------------------------------
 
 import { RE_FIRST_SCHEDULED_DATE_CAPTURE } from '@helpers/regex'
@@ -99,6 +99,21 @@ function getNonDayScheduledPeriod(content: string, filename: ?string): ?string {
     if (periodMatch) return periodMatch[2]
   }
   return null
+}
+
+const RE_WEEK_PERIOD = /^\d{4}-W\d{2}$/
+
+/**
+ * True when the item is dated to a week: scheduled `>YYYY-Www`, or it lives in a weekly note
+ * and has no day schedule of its own. Month, quarter, and year periods are not week dates.
+ * Required to accurately determine week dated tasks in Priority, Search, Tags Sections.
+ * @param {string} content
+ * @param {?string} filename
+ * @returns {boolean}
+ */
+export function itemHasWeekDate(content: string, filename: ?string): boolean {
+  const period = getNonDayScheduledPeriod(content ?? '', filename)
+  return period != null && RE_WEEK_PERIOD.test(period)
 }
 
 /**

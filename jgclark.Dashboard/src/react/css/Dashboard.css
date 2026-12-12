@@ -16,6 +16,17 @@ html {
 	--fg-TimeBlockColor: #DDA731;
 	--fg-RemindersColor: #8d9598;
 	--fg-WinsColor: var(--fg-ok-color);
+	/* Aliases so ItemGrid color-mix can use sectionTitleColorPart class names as --fg-* vars */
+	--fg-DefaultSectionColor: var(--fg-RemindersColor);
+	--fg-SearchSectionColor: var(--fg-sidebarSearch);
+	--fg-TimeBlockSectionColor: var(--fg-TimeBlockColor);
+	--fg-RemindersSectionColor: var(--fg-RemindersColor);
+	--fg-DailySectionColor: var(--fg-sidebarDaily);
+	--fg-WeeklySectionColor: var(--fg-sidebarWeekly);
+	--fg-MonthlySectionColor: var(--fg-sidebarMonthly);
+	--fg-QuarterlySectionColor: var(--fg-sidebarQuarterly);
+	--fg-YearlySectionColor: var(--fg-sidebarYearly);
+	--fg-WinsSectionColor: var(--fg-WinsColor);
 
 	/* Define 'Magic Numbers' -------------------------------- */
 	--itemIndentWidth: 1.7rem;
@@ -270,11 +281,12 @@ dialog::backdrop {
    Dialog CSS only restates padding or background when a control differs. */
 .HAButton,
 .PCButton {
+	height: 1.5rem;
 	background-color: var(--action-button-bg);
 	padding: var(--action-button-pad-block) var(--action-button-pad-inline);
 	border-style: solid;
 	border-width: 1px;
-	border-radius: 4px;
+	border-radius: 6px;
 
 	i {
 		color: var(--tint-color);

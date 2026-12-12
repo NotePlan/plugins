@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Diagnostic: explain why the selected (or given) paragraph would or would not
 // appear in each enabled Dashboard section under the active Perspective settings.
-// Last updated 2026-08-15 for v2.4.0.b64 by @CursorAI
+// Last updated 2026-12-11 for v2.7.0.b7 by @CursorAI
 // TODO(later): remove when no longer needed for filter debugging
 //-----------------------------------------------------------------------------
 
@@ -629,6 +629,8 @@ function explainSpecialSection(sectionCode: TSectionCode, settings: TDashboardSe
       }
     case 'INFO':
       return { sectionCode, sectionLabel: label, verdict: 'N/A', reason: 'INFO is not an item list', steps: [] }
+    case 'WHATSNEW':
+      return { sectionCode, sectionLabel: label, verdict: 'N/A', reason: 'What\'s New is not an item list', steps: [] }
     default:
       return { sectionCode, sectionLabel: label, verdict: 'N/A', reason: 'no explainer for this section', steps: [] }
   }

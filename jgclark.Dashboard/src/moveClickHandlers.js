@@ -25,6 +25,7 @@ import {
   moveItemBetweenCalendarNotes,
   moveItemToRegularNote,
 } from '@helpers/NPMoveItems'
+import type { TMoveToNoteDestination } from '@helpers/NPMoveItems'
 import { findParaFromRawContentAndFilename, findParaFromStringAndFilename } from '@helpers/NPParagraph'
 import { convertRawContentToContent } from '@helpers/paragraph'
 import { scheduleItem, scheduleItemLiteMethod } from '@helpers/NPScheduleItems'
@@ -153,7 +154,8 @@ export async function doMoveFromCalToCal(data: MessageDataObject): Promise<TBrid
 
 /**
  * Instruction to move task from any note to a regular note.
- * Note: Requires user input, so most of the work is done in moveItemToRegularNote() on plugin side.
+ * The note and heading come from the Dashboard dialog (CommandBar does not appear over that window).
+ * If those fields are missing, moveItemToRegularNote asks with CommandBar.
  * @param {MessageDataObject} data for the item
  * @returns {TBridgeClickHandlerResult} how to handle this result
  */
@@ -167,7 +169,16 @@ export async function doMoveToNote(data: MessageDataObject): Promise<TBridgeClic
       throw new Error(`Can't find ID for item)}`)
     }
     logDebug('doMoveToNote', `starting for ID ${item.ID} / ${filename} / {${rawContent}} / ${itemType}`)
-    const newPara: ?TParagraph = await moveItemToRegularNote(filename, rawContent, itemType, config.newTaskSectionHeadingLevel, true)
+    const chosenDestination: ?TMoveToNoteDestination = data.destFilename || data.newNoteTitle
+      ? {
+        filename: String(data.destFilename || ''),
+        heading: String(data.destHeading || ''),
+        newNoteTitle: String(data.newNoteTitle || ''),
+        newHeading: String(data.newHeading || ''),
+        removeScheduledDate: data.removeScheduledDate === true,
+      }
+      : null
+    const newPara: ?TParagraph = await moveItemToRegularNote(filename, rawContent, itemType, config.newTaskSectionHeadingLevel, true, chosenDestination)
 
     if (!newPara) {
       throw new Error(`Moving item to note '${filename}' not successful. This is most often caused by changing a task in NotePlan since the last time the Dashboard was refreshed. Please refresh and try again.`)

@@ -34,7 +34,7 @@
 	width: 100%;
 	font-family: system-ui;
 	border: 1px solid rgba(from var(--fg-main-color) r g b / 0.2);
-	border-radius: 4px;
+	border-radius: 6px;
 }
 
 .dropdown-select-input-container > input[type="text"]:focus {

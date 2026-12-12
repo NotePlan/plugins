@@ -1,6 +1,6 @@
 // @flow
 /* globals describe, expect, test */
-import { addDaysISO, daysFromToday, formatShortDate, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, findLatestLineContent, isSkipSwipe, mapRenderedOffsetToRaw, parseISODateLocal } from '../taskDialogHelpers.js'
+import { addDaysISO, daysFromToday, formatShortDate, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, findLatestLineContent, isSkipSwipe, itemHasWeekDate, mapRenderedOffsetToRaw, parseISODateLocal } from '../taskDialogHelpers.js'
 
 const TODAY = '2026-11-19'
 const LOCALE = 'en-US'
@@ -103,6 +103,28 @@ describe('taskDialogHelpers', () => {
       })
     })
   })
+
+  describe('itemHasWeekDate', () => {
+    test('scheduled >week in a project note', () => {
+      expect(itemHasWeekDate('x >2026-W45', 'a.md')).toBe(true)
+    })
+    test('lives in a weekly note, including a teamspace path', () => {
+      expect(itemHasWeekDate('write post', '2026-W45.md')).toBe(true)
+      expect(itemHasWeekDate('write post', 'Team/2026-W45.md')).toBe(true)
+    })
+    test('a day schedule wins over the weekly note it currently sits in', () => {
+      expect(itemHasWeekDate('x >2026-12-02', '2026-W45.md')).toBe(false)
+    })
+    test('day, month, and quarter dates are not week dates', () => {
+      expect(itemHasWeekDate('x >2026-12-02', 'a.md')).toBe(false)
+      expect(itemHasWeekDate('write post', '20261202.md')).toBe(false)
+      expect(itemHasWeekDate('x >today', 'a.md')).toBe(false)
+      expect(itemHasWeekDate('x >2026-11', 'a.md')).toBe(false)
+      expect(itemHasWeekDate('x >2026-Q4', 'a.md')).toBe(false)
+      expect(itemHasWeekDate('x', '2026-11.md')).toBe(false)
+    })
+  })
+
   describe('getTopAfterDialogGrows', () => {
     test('keeps the top exactly where it is when the taller dialog still fits', () => {
       expect(getTopAfterDialogGrows(270, 430, 899, 40, 12)).toBe(270)

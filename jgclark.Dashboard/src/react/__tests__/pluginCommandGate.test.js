@@ -2,6 +2,7 @@
 /* globals describe, expect, test */
 
 import {
+  isCoalescedRefreshCommand,
   isOpenNoteCommand,
   isQueueableUserMutationCommand,
   isQueueableWhilePluginBusy,
@@ -24,9 +25,15 @@ describe('pluginCommandGate', () => {
     expect(isQueueableWhilePluginBusy('completeReminder')).toBe(true)
   })
 
-  test('does not queue refresh or search commands', () => {
+  test('queues header Refresh and a task reschedule, and does not queue search', () => {
     expect(isQueueableWhilePluginBusy('startSearch')).toBe(false)
-    expect(isQueueableWhilePluginBusy('refreshEnabledSections')).toBe(false)
+    expect(isCoalescedRefreshCommand('refreshEnabledSections')).toBe(true)
+    expect(isQueueableWhilePluginBusy('refreshEnabledSections')).toBe(true)
+    expect(isQueueableUserMutationCommand('rescheduleItem')).toBe(true)
+    expect(isQueueableWhilePluginBusy('rescheduleItem')).toBe(true)
+    expect(isQueueableUserMutationCommand('moveToNote')).toBe(true)
+    expect(isQueueableWhilePluginBusy('moveToNote')).toBe(true)
+    expect(isQueueableWhilePluginBusy('moveAllLastWeekThisWeek')).toBe(true)
   })
 
   test('treats Hard Refresh windowReload as a recovery command', () => {

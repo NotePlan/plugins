@@ -82,6 +82,8 @@ export { updateDoneCountsFromChangedNotes, logDoneCounts } from './countDoneTask
 
 export { externallyStartSearch } from './dataGenerationSearch.js'
 
+export { showWhatsNew } from './dataGenerationWhatsNew.js'
+
 //-----------------------------------------------------------------------------
 
 export { repairDashboardSettings } from './dashboardPluginSettings'
@@ -97,9 +99,13 @@ export async function backupSettings(): Promise<void> {
 }
 
 // Carry out any operations necessary when the plugin is updated.
+// Note: do not call pluginUpdated() here -- What's New section (when plugin.showWhatsNew) is the upgrade notice.
 export async function onUpdateOrInstall(): Promise<void> {
   try {
     logInfo(pluginJson, `onUpdateOrInstall() starting ...`)
+    if (pluginJson['plugin.showWhatsNew'] === true) {
+      logInfo(pluginJson, `What's New is enabled for v${pluginJson['plugin.version']}; it will show on next Dashboard open until dismissed`)
+    }
     const initialSettings = (await loadDashboardPluginSettings()) || DataStore.settings
     // clo(initialSettings, `onUpdateOrInstall - initialSettings:`)
     // Note: this is deceptive because dashboardSettings is one single JSON stringified key inside initialSettings

@@ -3,7 +3,7 @@
 // Represents a row item within a section.
 // Could be: Task, Project (Review) Item, Filtered Indicator, No Tasks left, No Projects, No Search Results.
 // Called by ItemGrid component.
-// Last updated 2026-07-23 for v2.4.0.b54 by @jgclark + @CursorAI
+// Last updated 2026-12-11 for v2.7.0.b7 by @jgclark + @CursorAI
 //--------------------------------------------------------------------------
 
 import React, { type Node } from 'react'
@@ -15,6 +15,7 @@ import ReminderItem from './ReminderItem.jsx'
 import TaskItem from './TaskItem.jsx'
 import TasksFiltered from './TasksFiltered.jsx'
 import MessageOnlyItem from './MessageOnlyItem.jsx'
+import RichMarkdownItem from './RichMarkdownItem.jsx'
 import { logDebug, logInfo } from '@helpers/dev'
 import './ItemRow.css'
 
@@ -77,6 +78,11 @@ function ItemRow({ item, thisSection, onToggleShowAll, childDisplay }: Props): N
                   <MessageOnlyItem message={winsCongratsMessage} contentClassName="winsCongrats" closingFAIconClassName={`${WINS_SECTION_HEADER_FA_ICON_CLASS} pad-left`} />
       ) : itemType === 'info' ? (
                     <MessageOnlyItem message={item?.message ?? ''} contentClassName="infoItemRow" />
+                      ) : itemType === 'richMarkdown' ? (
+                        <RichMarkdownItem
+                          html={item.html ?? item.message ?? ''}
+                          includesMermaid={Boolean(item.includesMermaid)}
+                        />
       ) : (
         <TaskItem item={item} thisSection={thisSection} childDisplay={childDisplay} />
       )}
