@@ -16,7 +16,7 @@ import { addParagraphsToNote, findEndOfActivePartOfNote, findHeading, findHeadin
 import { findParaFromRawContentAndFilename, insertParagraph, noteHasRawContent } from '@helpers/NPParagraph'
 import { removeDateTagsAndToday } from '@helpers/stringTransforms'
 import { parseTeamspaceFilename } from '@helpers/teamspace'
-import { chooseHeadingV2, showMessage, showMessageYesNo } from '@helpers/userInput'
+import { chooseHeadingV2, showMessageYesNo } from '@helpers/userInput'
 
 // -----------------------------------------------------------------
 
@@ -48,8 +48,9 @@ export async function moveItemToRegularNote(
     // find para in the given origFilename
     const possiblePara: TParagraph | boolean = findParaFromRawContentAndFilename(origFilename, paraRawContentIn)
     if (typeof possiblePara === 'boolean') {
+      // No CommandBar dialog here. It was not awaited, so it stayed open while Dashboard started
+      // the section refresh, and that refresh never finished (Yesterday/Today, 2026-12-12).
       logWarn('moveItemToRegularNote', `Cannot find paragraph {${paraRawContentIn}} in note '${origFilename}'. Likely cause: updated note since last Dashboard refresh.`)
-      showMessage(`Cannot find paragraph {${paraRawContentIn}} in note '${origFilename}'. Have you updated this line in the note since the last Dashboard refresh?`, 'OK', 'Dashboard: Move Item', false)
       return null
     }
     // Store reference to original paragraph to avoid race condition
@@ -192,8 +193,9 @@ export function moveItemBetweenCalendarNotes(
     // find para in the originNote
     const matchedPara: TParagraph | boolean = findParaFromRawContentAndFilename(fromFilename, paraRawContentIn)
     if (typeof matchedPara === 'boolean') {
+      // No CommandBar dialog here. It was not awaited, so it stayed open while Dashboard started
+      // the section refresh, and that refresh never finished (Yesterday/Today, 2026-12-12).
       logWarn('moveItemBetweenCalendarNotes', `Cannot find paragraph {${paraRawContentIn}} in note '${NPFromDateStr}'. Likely cause: updated note since last Dashboard refresh. Stopping this operation.`)
-      showMessage(`Cannot find paragraph {${paraRawContentIn}} in calendar note '${NPFromDateStr}'. Have you updated this line in the note since the last Dashboard refresh?`, 'OK', 'Dashboard: Move Item', false)
       return false
     }
 

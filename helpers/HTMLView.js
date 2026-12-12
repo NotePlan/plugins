@@ -958,11 +958,18 @@ export function replaceMarkdownLinkWithHTMLLink(str: string): string {
  * The function must return a short string. With no return, `HTMLView.runJavaScript` never
  * resumes, so the plugin stays on that await. A failure toast then never reaches the
  * section refresh that the toast promised (Last Week stayed stale after a missing line).
+ * Toasts and banners also defer `postMessage`. Running that handler inside `runJavaScript`
+ * still never resumes, even when the script returns 'ok' (This Year, 2026-12-12).
+ * `UPDATE_DATA` stays synchronous so a refresh is applied before the plugin continues.
  * @param {string} actionType
  * @param {string} doubleStringifiedPayload - JSON.stringify(JSON.stringify(payload))
  * @returns {string}
  */
 export function buildHTMLWindowPostMessageJS(actionType: string, doubleStringifiedPayload: string): string {
+  const deferPost = actionType === 'SHOW_TOAST' || actionType === 'REMOVE_TOAST' || actionType === 'SHOW_BANNER' || actionType === 'REMOVE_BANNER'
+  const postLine = deferPost
+    ? `setTimeout(function() { window.postMessage(messageObj, '*'); }, 0);`
+    : `window.postMessage(messageObj, '*');`
   return `
       (function() {
         try {
@@ -972,7 +979,7 @@ export function buildHTMLWindowPostMessageJS(actionType: string, doubleStringifi
             type: '${actionType}',
             payload: payloadData
           };
-          window.postMessage(messageObj, '*');
+          ${postLine}
           return 'ok';
         } catch (error) {
           console.error('sendToHTMLWindow: Error in postMessage:', error);

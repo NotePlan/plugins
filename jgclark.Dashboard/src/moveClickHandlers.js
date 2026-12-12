@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions that need to refresh Dashboard
-// Last updated 2026-10-02 for v2.5.1 by @jgclark + @CursorAI
+// Last updated 2026-12-12 for v2.7.0.b7 by @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 
 import {
@@ -10,7 +10,7 @@ import {
   makeDashboardParas,
   validateMessageDataForHandler,
 } from './dashboardHelpers'
-import type { MessageDataObject, TBridgeClickHandlerResult, TDashboardSettings } from './types'
+import type { MessageDataObject, TBridgeClickHandlerResult, TDashboardSettings, TSectionCode } from './types'
 import { clo, JSP, logDebug, logError, logInfo, logWarn, logTimer, timer, } from '@helpers/dev'
 import {
   getDateStringFromCalendarFilename,
@@ -81,6 +81,26 @@ export function calculateNewDateStr(
 }
 
 /**
+ * Sections to refresh after a calendar move fails.
+ * The dialog sends `sectionCodes` (This Year plus the destination). `thisSectionCode` is not on that payload,
+ * so `[thisSectionCode]` was `[undefined]` and the refresh had no section.
+ * @param {?Array<TSectionCode>} sectionCodes
+ * @param {?TSectionCode} thisSectionCode
+ * @param {?TSectionCode} itemSectionCode
+ * @returns {Array<TSectionCode>}
+ */
+export function sectionCodesForFailedCalendarMove(
+  sectionCodes: ?Array<TSectionCode>,
+  thisSectionCode: ?TSectionCode,
+  itemSectionCode: ?TSectionCode,
+): Array<TSectionCode> {
+  const fromDialog = Array.isArray(sectionCodes) ? sectionCodes.filter((code) => Boolean(code)) : []
+  if (fromDialog.length) return fromDialog
+  const one = thisSectionCode || itemSectionCode
+  return one ? [one] : []
+}
+
+/**
  * Move an item from one calendar note to a different one.
  * The date to move to is indicated by controlStr, which is a relative date.
  * TODO: Extend to move sub-items as well, if wanted.
@@ -92,7 +112,7 @@ export async function doMoveFromCalToCal(data: MessageDataObject): Promise<TBrid
   try {
     const validated = validateMessageDataForHandler(data, 'doMoveFromCalToCal')
     if (!validated.ok) return validated.result
-    const { filename, rawContent, controlStr, thisSectionCode, sectionCodes } = validated.data
+    const { filename, rawContent, controlStr, thisSectionCode, sectionCodes, item } = validated.data
     const config = await getDashboardSettings()
     const dateOrInterval = String(controlStr)
     logDebug('doMoveFromCalToCal', `Starting with controlStr ${controlStr} and rawContent {${rawContent}}`)
@@ -103,7 +123,7 @@ export async function doMoveFromCalToCal(data: MessageDataObject): Promise<TBrid
       newDateStr = calculateNewDateStr(dateOrInterval, startDateStr, config, filename, false)
     } catch (error) {
       logWarn('doMoveFromCalToCal', `Error "${String(error)}" for calculateNewDateStr`)
-      return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes: [thisSectionCode], errorMsg: `Error calculating date from '${dateOrInterval}' from '${startDateStr}'. I will refresh this section, then please try again.`, errorMessageLevel: 'WARN' })
+      return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes: sectionCodesForFailedCalendarMove(sectionCodes, thisSectionCode, item?.sectionCode), errorMsg: `Error calculating date from '${dateOrInterval}' from '${startDateStr}'. I will refresh this section, then please try again.`, errorMessageLevel: 'WARN' })
     }
     logDebug('doMoveFromCalToCal', `move task from ${startDateStr} -> ${newDateStr}`)
 
@@ -123,7 +143,7 @@ export async function doMoveFromCalToCal(data: MessageDataObject): Promise<TBrid
       return handlerResult(true, ['REFRESH_SECTION_IN_JSON', 'START_DELAYED_REFRESH_TIMER'], { sectionCodes: sectionCodes })
     } else {
       logWarn('doMoveFromCalToCal', `-> to date ${newDateStr} not successful`)
-      return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes: [thisSectionCode], errorMsg: `Moving item from note ${startDateStr} to date ${newDateStr} not successful. I will refresh this section, then please try again.`, errorMessageLevel: 'WARN' })
+      return handlerResult(false, ['REFRESH_SECTION_IN_JSON'], { sectionCodes: sectionCodesForFailedCalendarMove(sectionCodes, thisSectionCode, item?.sectionCode), errorMsg: `Moving item from note ${startDateStr} to date ${newDateStr} not successful. I will refresh this section, then please try again.`, errorMessageLevel: 'WARN' })
     }
   } catch (error) {
     logError('doMoveFromCalToCal', JSP(error))

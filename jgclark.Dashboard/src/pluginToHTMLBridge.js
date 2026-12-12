@@ -644,7 +644,7 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
 /**
  * One function to handle all actions on return from the various handlers.
  * On success: run all requested `actionsOnSuccess` (line updates, closes, refreshes, etc.).
- * On failure: show an immediate toast (10s), then run refresh-only actions (handlers often promise "I will refresh").
+ * On failure: run refresh-only actions (handlers often promise "I will refresh"), then show a toast (10s).
  * Toast (not banner) so the message appears before a slow SEARCH refresh finishes, and does not scroll the page.
  * Line mutations, done-count, theme, and perspective actions are skipped on failure.
  * For `REMOVE_LINE_FROM_JSON` after PROJ* list sync: do not send `UPDATE_DATA` using the `reactWindowData` captured at the start of that block;
@@ -653,6 +653,8 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
  * @param {MessageDataObject} data
  */
 async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult, data: MessageDataObject) {
+  /** Shown after a failed action's refresh. Awaiting it first never resumed (This Year, 2026-12-12), so the refresh never started. */
+  let failureToast: ?{ msg: string, level: string } = null
   try {
     // check to see if the theme has changed and if so, update it
     let config: any = await getDashboardSettings()
@@ -677,19 +679,13 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
         await sendBannerMessage(WEBVIEW_WINDOW_ID, toastMsg, errorLevel)
         return
       }
-      // Show toast immediately (before a possibly slow SEARCH refresh), then refresh.
-      // The toast script must return a short string (see buildHTMLWindowPostMessageJS). Otherwise
-      // this await never resumes and the refresh below never starts.
+      // Refresh first. Awaiting the toast (even after the script returned 'ok') never resumed,
+      // so Last Week and This Year stayed stale after "I will refresh this section."
       logInfo(
         'processActionOnReturn',
-        `-> toast then refresh action(s) after failure: [${String(wanted)}] sectionCodes=${String(handlerResult.sectionCodes || [])}`,
+        `-> refresh then toast after failure: [${String(wanted)}] sectionCodes=${String(handlerResult.sectionCodes || [])}`,
       )
-      try {
-        await sendToastMessage(WEBVIEW_WINDOW_ID, toastMsg, errorLevel, FAILURE_REFRESH_TOAST_TIMEOUT_MS)
-      } catch (toastErr) {
-        logWarn('processActionOnReturn', `failure toast did not finish (${toastErr.message}); refreshing anyway`)
-      }
-      logInfo('processActionOnReturn', `failure toast finished; refreshing [${String(handlerResult.sectionCodes || [])}]`)
+      failureToast = { msg: toastMsg, level: errorLevel }
       handlerResult.actionsOnSuccess = wanted
     }
 
@@ -1090,9 +1086,10 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
       if (!handlerResult.sectionCodes) {
         logWarn('processActionOnReturn', `REFRESH_SECTION_IN_JSON: no sectionCodes provided from ${data.actionType} and ${filename}; falling back to ALL_SECTION_CODES. Will fallback to refreshing all sections.`)
       }
-      let wantedsectionCodes = handlerResult.sectionCodes ?? []
+      // [undefined] is truthy-length and stringifies as empty. Drop those so the dialog's sectionCodes (Y, DT) are used.
+      let wantedsectionCodes = (handlerResult.sectionCodes ?? []).filter((code) => Boolean(code))
       if (!wantedsectionCodes.length && data.sectionCodes && data.sectionCodes.length) {
-        wantedsectionCodes = data.sectionCodes
+        wantedsectionCodes = data.sectionCodes.filter((code) => Boolean(code))
       }
       if (!wantedsectionCodes.length && enabledSections && enabledSections.length) {
         wantedsectionCodes = enabledSections
@@ -1110,6 +1107,15 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
       const reactWindowData = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
       reactWindowData.pluginData.startDelayedRefreshTimer = true
       await sendToHTMLWindow(WEBVIEW_WINDOW_ID, 'UPDATE_DATA', reactWindowData, `Setting startDelayedRefreshTimer`)
+    }
+
+    if (failureToast) {
+      logInfo('processActionOnReturn', `refresh finished; showing failure toast`)
+      try {
+        await sendToastMessage(WEBVIEW_WINDOW_ID, failureToast.msg, failureToast.level, FAILURE_REFRESH_TOAST_TIMEOUT_MS)
+      } catch (toastErr) {
+        logWarn('processActionOnReturn', `failure toast did not finish (${toastErr.message})`)
+      }
     }
 
   } catch (error) {

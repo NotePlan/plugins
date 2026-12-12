@@ -58,7 +58,7 @@ The plugin `await`s `HTMLView.runJavaScript`. The script has to **return a short
 - **No return** (the script's value is `undefined`). `sendToHTMLWindow` used to `postMessage` and then end. A failed open-line click showed "I will refresh that section" (Last Week, note `2026-W50.md`) and stopped in the log on that toast. The WebView had already shown the toast. `processActionOnReturn` never reached `refreshSomeSections`.
 - **A large object** (the whole `globalSharedData`, or the value of an assignment that stores it). That is the full-window read described above.
 
-`buildHTMLWindowPostMessageJS` in `helpers/HTMLView.js` is the script `sendToHTMLWindow` runs (toasts, banners, `UPDATE_DATA`). It `postMessage`s, then `return 'ok'` (or `return 'err'`). If the toast call throws, the failure path still refreshes the section.
+`buildHTMLWindowPostMessageJS` in `helpers/HTMLView.js` is the script `sendToHTMLWindow` runs (toasts, banners, `UPDATE_DATA`). It `return 'ok'` (or `return 'err'`). Toasts and banners `postMessage` on a `setTimeout`, because running that handler inside `runJavaScript` still never resumed after `return 'ok'` (This Year move, 2026-12-12: log stopped on the toast, no "failure toast finished"). `UPDATE_DATA` posts immediately. On a failed click, `processActionOnReturn` refreshes the section before it shows the toast, so a stuck toast cannot skip the refresh. A failed calendar move refreshes the dialog's `sectionCodes`. `thisSectionCode` is not on that payload, and `[undefined]` used to look like "no section".
 
 Scripts that already return a short status, and should stay that way:
 
