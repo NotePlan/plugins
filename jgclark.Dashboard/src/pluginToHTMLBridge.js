@@ -678,11 +678,18 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
         return
       }
       // Show toast immediately (before a possibly slow SEARCH refresh), then refresh.
+      // The toast script must return a short string (see buildHTMLWindowPostMessageJS). Otherwise
+      // this await never resumes and the refresh below never starts.
       logInfo(
         'processActionOnReturn',
         `-> toast then refresh action(s) after failure: [${String(wanted)}] sectionCodes=${String(handlerResult.sectionCodes || [])}`,
       )
-      await sendToastMessage(WEBVIEW_WINDOW_ID, toastMsg, errorLevel, FAILURE_REFRESH_TOAST_TIMEOUT_MS)
+      try {
+        await sendToastMessage(WEBVIEW_WINDOW_ID, toastMsg, errorLevel, FAILURE_REFRESH_TOAST_TIMEOUT_MS)
+      } catch (toastErr) {
+        logWarn('processActionOnReturn', `failure toast did not finish (${toastErr.message}); refreshing anyway`)
+      }
+      logInfo('processActionOnReturn', `failure toast finished; refreshing [${String(handlerResult.sectionCodes || [])}]`)
       handlerResult.actionsOnSuccess = wanted
     }
 

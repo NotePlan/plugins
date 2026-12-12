@@ -4,7 +4,7 @@
 //-----------------------------------------------------------------------------
 // Project list display, rendering, and display-filter commands
 // Extracted from reviews.js
-// Last updated 2026-10-01 for v2.3.0 by @jgclark + @CursorAI
+// Last updated 2026-12-11 for v2.4.0.b2 by @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -249,6 +249,8 @@ function coercePluginBoolArg(value: boolean | string | void): boolean {
  * `sendBannerMessage` / `sendToHTMLWindow` queue a postMessage that will not be handled until this
  * plugin invocation yields; `generateAllProjectsList` then beachballs the JSContext so the banner
  * would only appear just before the list refresh.
+ * The snippet is wrapped so the script returns 'ok'. With no return, `HTMLView.runJavaScript`
+ * never resumes (same failure as a Dashboard toast that never reached its section refresh).
  * @param {string} jsCode
  * @returns {Promise<void>}
  */
@@ -257,7 +259,8 @@ async function runProjectListWindowJS(jsCode: string): Promise<void> {
     logWarn('runProjectListWindowJS', 'HTMLView.runJavaScript is not available; skipping')
     return
   }
-  await HTMLView.runJavaScript(jsCode, RICH_PROJECT_LIST_WIN_ID)
+  const code = `(function(){ ${jsCode}; return 'ok'; })();`
+  await HTMLView.runJavaScript(code, RICH_PROJECT_LIST_WIN_ID)
 }
 
 /**

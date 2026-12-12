@@ -51,6 +51,28 @@ NotePlan's plugin JSContext is **single-threaded**. A classic `getGlobalSharedDa
 
 Treat a UI stuck on **Generating** / spinning **Refresh**, with the log frozen after a bridge or `setPluginData` line, as a possible **bridge deadlock**, not only as slow section generation.
 
+#### What `HTMLView.runJavaScript` must return
+
+The plugin `await`s `HTMLView.runJavaScript`. The script has to **return a short string**. Two results do not resume, and the lines after that `await` never run:
+
+- **No return** (the script's value is `undefined`). `sendToHTMLWindow` used to `postMessage` and then end. A failed open-line click showed "I will refresh that section" (Last Week, note `2026-W50.md`) and stopped in the log on that toast. The WebView had already shown the toast. `processActionOnReturn` never reached `refreshSomeSections`.
+- **A large object** (the whole `globalSharedData`, or the value of an assignment that stores it). That is the full-window read described above.
+
+`buildHTMLWindowPostMessageJS` in `helpers/HTMLView.js` is the script `sendToHTMLWindow` runs (toasts, banners, `UPDATE_DATA`). It `postMessage`s, then `return 'ok'` (or `return 'err'`). If the toast call throws, the failure path still refreshes the section.
+
+Scripts that already return a short status, and should stay that way:
+
+- `patchPluginDataInWebView`, `mergeRefreshedSectionsInWebView`, `removeDisplayedItemsInWebView` (`'ok'`, `'ok:N'`, `'no-data'`, `'err:...'`).
+- `themeHasChanged` reads only `pluginData.themeName` as a string. Prefer `_dashContext.themeName` from the click and skip the read.
+
+`updateGlobalSharedData` used to run `let name = {}` (no value) and then `name = <json>` (the completion value is that object). Both scripts now assign and `return 'ok'`. Callers do not get the object back.
+
+`getGlobalSharedData` is the deliberate exception: `` `${varName};` `` returns the live object. Do not use it for the section list. A string read (theme name) is fine.
+
+Rich Project List (`jgclark.Reviews` `runProjectListWindowJS`) calls banner and refresh-spin functions with an IIFE that returned nothing. That wrapper now runs the snippet and `return 'ok'`.
+
+Other plugins call the same `helpers/HTMLView.js`. Their built `script.js` copies stay on the old no-return script until that plugin is rebuilt. Do not patch those bundles by hand.
+
 #### What `setPluginData` does now
 
 `setPluginData(changeObject)` in `dashboardHelpers.js` is a **partial update** helper. It merges via `patchPluginDataInWebView`:

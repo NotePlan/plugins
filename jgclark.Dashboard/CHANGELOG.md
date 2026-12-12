@@ -4,6 +4,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
 ## [2.7.0.b7] 2026-12-10
+- Fix: A missing line showed "I will refresh that section" and then left that section unchanged (Last Week). The toast was posted, and the plugin waited on that WebView call. The script returned nothing, so the wait never finished and the refresh never started. `HTMLView.runJavaScript` must return a short string (`'ok'` / `'err'`). `sendToHTMLWindow` now does. Section merge, row removal, and theme-name reads already did. `updateGlobalSharedData` no longer returns the object it wrote (or nothing, when creating the variable). Rich Project List banner and refresh-spin scripts now return `'ok'` as well. Reading the whole window back is still the other hang: return a string, not `globalSharedData`.
 - Change: Hard Refresh spins its icon the same way Refresh does, and Refresh is unavailable while that restart is in progress.
 - Fix: Hard Refresh no longer leaves its icon spinning. The restart starts a fresh Show Dashboard command. Calling that from inside the click handler had stalled during the dependency check, so the window never reloaded.
 

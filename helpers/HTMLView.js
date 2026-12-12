@@ -2,7 +2,7 @@
 // ---------------------------------------------------------
 // HTML helper functions for use with HTMLView API
 // by @jgclark, @dwertheimer
-// Last updated 2026-10-29 by @jgclark + @CursorAI
+// Last updated 2026-12-11 by @jgclark + @CursorAI
 // ---------------------------------------------------------
 import showdown from 'showdown' // for Markdown -> HTML from https://github.com/showdownjs/showdown
 import { getReminderMarkerColors, RE_REMIND_UUID_IN_CONTENT, type TReminderDisplayById } from '@helpers/NPReminders'
@@ -954,6 +954,35 @@ export function replaceMarkdownLinkWithHTMLLink(str: string): string {
  */
 
 /**
+ * JavaScript that posts one message into the WebView.
+ * The function must return a short string. With no return, `HTMLView.runJavaScript` never
+ * resumes, so the plugin stays on that await. A failure toast then never reaches the
+ * section refresh that the toast promised (Last Week stayed stale after a missing line).
+ * @param {string} actionType
+ * @param {string} doubleStringifiedPayload - JSON.stringify(JSON.stringify(payload))
+ * @returns {string}
+ */
+export function buildHTMLWindowPostMessageJS(actionType: string, doubleStringifiedPayload: string): string {
+  return `
+      (function() {
+        try {
+          const payloadDataString = ${doubleStringifiedPayload};
+          const payloadData = JSON.parse(payloadDataString);
+          const messageObj = {
+            type: '${actionType}',
+            payload: payloadData
+          };
+          window.postMessage(messageObj, '*');
+          return 'ok';
+        } catch (error) {
+          console.error('sendToHTMLWindow: Error in postMessage:', error);
+          return 'err';
+        }
+      })();
+    `
+}
+
+/**
  * Send some data to the HTML window (to be written to globalSharedData) using postMessage message passing
  * Note: we can (and do) write to globalSharedData directly, but we should try to use this function
  * to do so, because it will allow us to use message passing to update the state in the HTML window
@@ -962,7 +991,7 @@ export function replaceMarkdownLinkWithHTMLLink(str: string): string {
  * @param {string - see above} actionType - the reducer-type action to be dispatched (tells the app how to act on the data passed)
  * @param {any} data - the data to be passed to the app (and ultimately to be written to globalSharedData)
  * @param {string} updateInfo - the message to be sent to the app
- * @return {any} - the result of the runJavaScript call (should be unimportant in this case -- undefined is ok)
+ * @return {any} - 'ok' or 'err' from the WebView script (a missing return never resumes this await)
  * @author @dwertheimer
  */
 
@@ -995,21 +1024,7 @@ export async function sendToHTMLWindow(windowId: string, actionType: string, dat
     const stringifiedPayload = JSON.stringify(dataWithUpdated)
     const doubleStringified = JSON.stringify(stringifiedPayload)
 
-    const jsCodeToExecute = `
-      (function() {
-        try {
-          const payloadDataString = ${doubleStringified};
-          const payloadData = JSON.parse(payloadDataString);
-          const messageObj = {
-            type: '${actionType}',
-            payload: payloadData
-          };
-          window.postMessage(messageObj, '*');
-        } catch (error) {
-          console.error('sendToHTMLWindow: Error in postMessage:', error);
-        }
-      })();
-    `
+    const jsCodeToExecute = buildHTMLWindowPostMessageJS(actionType, doubleStringified)
     const result = await HTMLView.runJavaScript(jsCodeToExecute, windowIdToSend)
     return result
   } catch (error) {
@@ -1083,8 +1098,7 @@ export async function themeHasChanged(windowID: string, overrideThemeName?: stri
  * @param {any} data - the full object to be written to globalSharedData (SHARED DATA MUST BE OBJECTS)
  * @param {boolean} mergeData - if true (default), will merge the new data with the existing data, if false, will fully overwrite
  * @param {string} varName - the name of the global variable to be updated (by default "globalSharedData")
- * @returns {any} returns the result of the runJavaScript call, which in this case is typically identical to the data passed
- * ...and so can probably be ignored
+ * @returns {any} 'ok' from the WebView script. The script must not return `data`: a large object never resumes this await.
  */
 export async function updateGlobalSharedData(windowId: string, data: any, mergeData: boolean = true, varName: string = 'globalSharedData'): Promise<any> {
   if (typeof HTMLView === 'undefined' || typeof HTMLView.runJavaScript !== 'function') {
@@ -1098,7 +1112,8 @@ export async function updateGlobalSharedData(windowId: string, data: any, mergeD
     const currentData = await getGlobalSharedData(windowId, varName)
     if (currentData === undefined) {
       logDebug(`updateGlobalSharedData`, `Variable ${varName} was not defined (creating it now)...ignore the WebView error above ^^^`)
-      await HTMLView.runJavaScript(`let ${varName} = {};`, windowId) // create the global var if it doesn't exist
+      // `let name = {}` returns nothing, so runJavaScript would not resume. Assign and return 'ok'.
+      await HTMLView.runJavaScript(`(function(){ ${varName} = {}; return 'ok'; })();`, windowId)
       newData = { ...data }
     } else {
       newData = { ...currentData, ...data }
@@ -1109,7 +1124,8 @@ export async function updateGlobalSharedData(windowId: string, data: any, mergeD
   // logDebug(`updateGlobalSharedData`, `writing globalSharedData (merged=${String(mergeData)}) to ${JSON.stringify(newData)}`)
   // JSON.stringify output is valid JS literal syntax; do NOT use JSON.parse(${JSON.stringify(...)}) — that
   // inlines an object literal so JSON.parse receives an Object and throws ("[object Object]" is not valid JSON).
-  const code = `${varName} = ${JSON.stringify(newData)};`
+  // An assignment expression returns the object. Returning that object does not resume. Return 'ok' instead.
+  const code = `(function(){ ${varName} = ${JSON.stringify(newData)}; return 'ok'; })();`
   // Note: following turned off as can be very verbose
   // logDebug(pluginJson, `updateGlobalSharedData code=\n${code}\n`)
   // logDebug(pluginJson, `updateGlobalSharedData: ${varName} assigned via JSON literal (not JSON.parse(interpolation))`)
