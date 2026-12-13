@@ -2,7 +2,7 @@
 
 Please see the [Readme for this plugin](https://noteplan.co/plugins/jgclark.Filer) for more details, including the available settings.
 
-## [1.8.0] - 2026-12-???
+## [1.8.0] - 2026-12-13
 ### New
 New **/smart duplicate note** command (alias **/sdn**) designed to help me create new **Areas of responsibility** for the next year, rather than have one ever-growing note. When run there are some options presented before it creates a new note:
 - the new note's title (updated to the next period)
