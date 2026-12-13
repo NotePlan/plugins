@@ -1,0 +1,1 @@
+../../.cursor/rules/raw-markdown-output.mdc

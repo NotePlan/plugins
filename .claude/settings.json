@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.cursor/hooks/flow-session-start.sh --claude",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+../../.cursor/rules/html-react-rules.mdc

@@ -1,0 +1,1 @@
+../../.cursor/rules/nplog-plugin-logs.mdc

@@ -1,0 +1,1 @@
+../../.cursor/agents/dashboard-log-debugger.md

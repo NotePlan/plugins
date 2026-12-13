@@ -3,7 +3,8 @@
 # sessionStart: warm the Flow server so later `flow` / `npm run typecheck:fast`
 # calls reuse incremental state instead of paying for a cold `flow check`.
 #
-# Fire-and-forget from Cursor's point of view -- we return quickly and let
+# Used by Cursor (.cursor/hooks.json) and Claude Code (.claude/settings.json,
+# with --claude). Fire-and-forget from the agent's point of view -- we return quickly and let
 # `flow start` finish in the background when the server is not already up.
 
 set -u
@@ -38,5 +39,10 @@ fi
 # Escape for JSON string (minimal: backslash and double-quote).
 STATUS_JSON=$(printf '%s' "$STATUS" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')
 
-printf '{"additional_context":%s}\n' "$STATUS_JSON"
+# Cursor and Claude Code expect different JSON shapes for session context.
+if [[ "${1:-}" == "--claude" ]]; then
+  printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%s}}\n' "$STATUS_JSON"
+else
+  printf '{"additional_context":%s}\n' "$STATUS_JSON"
+fi
 exit 0

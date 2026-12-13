@@ -1,0 +1,1 @@
+../../.cursor/rules/np-programming-general.mdc

@@ -24,8 +24,10 @@ Root [`docs/`](docs/) is generated helper API HTML -- not agent instructions.
   hangs, infinite loops, JSContext stalls.
 
 Cursor also loads these from `.cursor/skills/` (`SKILL.md` file symlinks into
-`agents/skills/`). Claude Code: same under `.claude/skills/`. Specialized Dashboard
-debugging: [`.cursor/agents/dashboard-log-debugger.md`](.cursor/agents/dashboard-log-debugger.md).
+`agents/skills/`). Claude Code: same under `.claude/skills/`, and `.claude/rules/`,
+`.claude/commands/`, `.claude/agents/` symlink to their `.cursor/` originals.
+Specialized Dashboard debugging:
+[`.cursor/agents/dashboard-log-debugger.md`](.cursor/agents/dashboard-log-debugger.md).
 
 ## Docs (canonical conventions)
 
