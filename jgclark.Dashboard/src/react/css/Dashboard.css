@@ -1,5 +1,5 @@
 /* CSS specific to showDashboard() from jgclark.Dashboard plugin */
-/* Last updated 2026-12-09 for v2.7.0.b4 by @jgclark + @CursorAI */
+/* Last updated 2026-12-13 for v2.7.0.b8 by @jgclark + @CursorAI */
 
 /* ------------------------------------------------------------------ */
 /* Custom properties and section-title colors */
@@ -180,7 +180,8 @@ dialog::backdrop {
 }
 
 /* ------------------------------------------------------------------ */
-/* Compact Display Density: ~10% smaller FA fixed-width + SVG progress icons (padding/margins unchanged) */
+/* Compact Display Density: ~10% smaller FA fixed-width + SVG progress icons (padding/margins unchanged).
+   The class sits on the header container and the section list, not on the edit dialogs. */
 
 .density-compact {
 	.fa-fw {

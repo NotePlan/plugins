@@ -3,7 +3,7 @@
 // PerspectivesTable Component
 // Displays a table of settings for multiple perspectives.
 // Users can edit settings for each perspective.
-// Last updated 2026-08-15 for v2.4.0.b64 by @jgclark + @CursorAI
+// Last updated 2026-12-13 for v2.7.0.b7 by @jgclark + @CursorAI
 //------------------------------------------------------------------------------
 
 // TODO: Something really strange happens if you "Apply" a perspective that has been modified but then click "Cancel".
@@ -167,6 +167,7 @@ const PerspectivesTable = ({ perspectives, settingDefs, onSave, onCancel, labelP
       setChangesMade={setChangesMade} // Pass setChangesMade function
       style={style}
       submitButtonText="Save & Close"
+      className={dashboardSettings?.displayDensity === 'Compact' ? 'density-compact' : ''}
     >
       <div className="perspectives-table-container">
         <table className="perspectives-table">

@@ -3,6 +3,9 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.0.b8] 2026-12-13
+- Dev: Refactor CSS to "ompact display" density applies to the header and the section list. Now Edit dialogs are outside that class, so they no longer carry a second set of rules that undo it.
+
 ## [2.7.0.b7] 2026-12-10
 - Fix: Move to Note on a task (for example in This Week) opened no dialog. The note list was a Command Bar prompt, and that prompt does not appear while the Dashboard window is in front. The note and heading chooser now opens in the Dashboard window.
 - Fix: A failed calendar move showed a "Dashboard: Move Item" warning and the section still did not refresh. That warning was a dialog opened without waiting. It stayed up while the refresh started, and the refresh never finished. The dialog is gone. The section refresh and the toast are the message.

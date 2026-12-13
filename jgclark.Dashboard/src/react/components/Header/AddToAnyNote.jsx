@@ -1,10 +1,11 @@
 // @flow
 // --------------------------------------------------------------------------
 // AddToAnyNote Component - One dialog to add a task, checklist, or reminder
-// Last updated: 2026-12-05 by @jgclark & @CursorAI (anchored Add dialog opens at its natural height)
+// Last updated: 2026-12-13 by @jgclark & @CursorAI (Add dialog is portaled out of the compact header)
 // --------------------------------------------------------------------------
 
 import React, { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
+import ReactDOM from 'react-dom'
 import './AddToAnyNote.css' // Import CSS for dialog positioning
 import { useAppContext } from '../AppContext'
 import type { TSectionCode } from '../../../types'
@@ -101,6 +102,8 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
     const [loadingNotes, setLoadingNotes] = useState(false)
     const [errorMessage, setErrorMessage] = useState<?string>(null)
     const [dialogStyle, setDialogStyle] = useState<{ [key: string]: string }>({}) // CSS variables for dialog positioning
+    // Outside the header, so compact density on .header-container does not reach this dialog.
+    const [addDialogPortalTarget, setAddDialogPortalTarget] = useState<?Element>(null)
     const [fieldLoadingStates, setFieldLoadingStates] = useState<{ [fieldKey: string]: boolean }>({}) // Track loading state for note-chooser field
     const currentSpaceRef = useRef<?string>(null) // Track current space for note chooser lazy loading
     const buttonRef = useRef<?HTMLButtonElement>(null) // Ref to the button that opens the dialog
@@ -111,6 +114,10 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
     const onDoneRef = useRef<?(added: boolean) => void>(null)
     const anchorRef = useRef<?{ top: number, left: number }>(null) // set when opened in place of another dialog
     const slideInRef = useRef<boolean>(false) // play the slide-in once the dialog has mounted // caller to notify when this add session ends
+
+    useEffect(() => {
+      setAddDialogPortalTarget(document.querySelector('.dashboard-app'))
+    }, [])
 
     // ----------------------------------------------------------------------
     // Request/Response handling
@@ -938,8 +945,8 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
           <i className="fa-solid fa-circle-plus"></i>
         </button>
 
-        {/* Render the Add Task Dialog */}
-        {isDialogOpen && (
+        {/* Render the Add Task Dialog outside the compact header */}
+        {isDialogOpen && addDialogPortalTarget != null && ReactDOM.createPortal(
           <DynamicDialog
             key={dialogSession}
             isOpen={isDialogOpen}
@@ -966,7 +973,8 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
               controlledValue={itemKind}
               onChange={handleKindChange}
             />
-          </DynamicDialog>
+          </DynamicDialog>,
+          addDialogPortalTarget,
         )}
       </>
     )

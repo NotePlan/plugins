@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to aggregate data and layout for the dashboard
 // Called by WebView component.
-// Last updated for 2026-11-01 for v2.6.0.b, @jgclark + @CursorAI
+// Last updated 2026-12-13 for v2.7.0.b8, @jgclark + @CursorAI
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -456,7 +456,7 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
       style={dashboardContainerStyle}
       tabIndex={0}
       ref={containerRef}
-        className={`dashboard-app ${pluginData.platform ?? ''}${dashboardSettings?.displayDensity === 'Compact' ? ' density-compact' : ''}`.trim()}
+        className={`dashboard-app ${pluginData.platform ?? ''}`.trim()}
     >
       {/* Periodic refresh is useDashboardRefreshScheduler, not a child timer. */}
       {reactSettings?.perspectivesTableVisible && (
@@ -465,7 +465,7 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
       )}
       <div className="dashboard">
           <Header lastFullRefresh={lastFullRefresh} onDropdownMenuOpenChange={setDropdownMenuOpen} />
-          <main className="dashboard-sections">
+          <main className={`dashboard-sections${dashboardSettings?.displayDensity === 'Compact' ? ' density-compact' : ''}`}>
           {sections.map((section, index) => (
             <Section key={`${section.sectionCode}-${index}`} section={section} onButtonClick={handleSectionButtonClick} />
           ))}

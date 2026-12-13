@@ -2,7 +2,7 @@
 // --------------------------------------------------------------------------
 // Dashboard React component to show the Header at the top of the Dashboard window.
 // Called by Dashboard component.
-// Last updated 2026-05-23 for v2.4.0.b44 by @jgclark + @CursorAI
+// Last updated 2026-12-13 for v2.7.0.b8 by @jgclark + @CursorAI
 // --------------------------------------------------------------------------
 
 // --------------------------------------------------------------------------
@@ -342,7 +342,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
   const timeAgoText = isModal || isNarrowWidth ? timeAgo : timeAgo.replace(' mins', 'm').replace(' min', 'm').replace(' hours', 'h').replace(' hour', 'h')
   // logInfo('Header', `Rendering Header; isMobile:${String(isMobile)}, isNarrowWidth:${String(isNarrowWidth)}, showRefreshButton:${String(showRefreshButton)}, showHardRefreshButton:${String(showHardRefreshButton)}`)
   return (
-    <div className="header-container">
+    <div className={`header-container${dashboardSettings?.displayDensity === 'Compact' ? ' density-compact' : ''}`}>
       <header className="header">
         {/* Perspective selector */}
         {dashboardSettings.usePerspectives && (
