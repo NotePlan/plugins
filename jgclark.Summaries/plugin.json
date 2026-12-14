@@ -9,9 +9,9 @@
   "plugin.author": "Jonathan Clark",
   "plugin.url": "https://noteplan.co/plugins/jgclark.Summaries/",
   "plugin.changelog": "https://github.com/NotePlan/plugins/blob/main/jgclark.Summaries/CHANGELOG.md",
-  "plugin.version": "1.2.1",
+  "plugin.version": "1.2.2",
   "plugin.releaseStatus": "full",
-  "plugin.lastUpdateInfo": "1.2.1: Fix to labels on Summary Charts for users in time zones West of UTC.\n1.2.0: On NotePlan 3.21.3+, long note scans run on a background thread so the app stays responsive, with a progress dialog.\nNumbers are now displayed internationalized, and with at most 4 significant figures.\nHabit & Summary Charts reloads when its window is shown again after being hidden.\n1.1.0: significant new command '/chart progress summary'.\n1.0.3: worked around a new bug in the API affecting stats for hashtags and mentions.\n1.0.1: under-the-hood changes to progressUpdate.\n1.0.0: add support for 'all' time period in stats command. Allow override of settings for periodStats when called from x-callbacks. Other improvements and fixes.",
+  "plugin.lastUpdateInfo": "1.2.2: Fix to 'Non-zero Y-axis tags' setting being ignored in Habit & Summary Charts.\n1.2.1: Fix to labels on Summary Charts for users in time zones West of UTC.\n1.2.0: On NotePlan 3.21.3+, long note scans run on a background thread so the app stays responsive, with a progress dialog.\nNumbers are now displayed internationalized, and with at most 4 significant figures.\nHabit & Summary Charts reloads when its window is shown again after being hidden.\n1.1.0: significant new command '/chart progress summary'.",
   "plugin.dependencies": [],
   "plugin.script": "script.js",
   "plugin.requiredFiles": [
@@ -320,7 +320,7 @@
     {
       "key": "chartNonZeroTags",
       "title": "Non-zero Y-axis tags (JSON)",
-      "description": "JSON object mapping tag names to { min, max } for chart Y-axis (e.g. {\"@bedtime\":{\"min\":20,\"max\":24},\"@sleep\":{\"min\":5,\"max\":10}}). Leave empty {} to use defaults.",
+      "description": "JSON object mapping tag names to fixed { min, max } values for that chart's Y-axis (e.g. {\"@bedtime\":{\"min\":20,\"max\":24},\"@sleep\":{\"min\":5,\"max\":10}}). Leave empty {} to use defaults.",
       "type": "string",
       "default": "{\"@bedtime\":{\"min\":20,\"max\":24},\"@sleep\":{\"min\":5,\"max\":10},\"@sleep_deep\":{\"min\":0,\"max\":10}}",
       "required": false

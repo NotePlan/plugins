@@ -814,16 +814,40 @@ export function computeTagDisplayStats(tagData: Object, tags: Array<string>, con
  * @param {string} jsonStr - JSON string (e.g. from settings)
  * @returns {Object} Map of tag name to { min, max }
  */
-function parseChartNonZeroTags(jsonStr: string): { [string]: { min: number, max: number } } {
-  if (!jsonStr || typeof jsonStr !== 'string' || jsonStr.trim() === '') {
+function parseChartNonZeroTags(jsonStr: string | { [string]: mixed }): { [string]: { min?: number, max?: number } } {
+  let parsed: mixed = jsonStr
+  if (typeof jsonStr === 'string') {
+    if (jsonStr.trim() === '') return {}
+    // Tolerate smart quotes, which macOS can substitute when typing into the settings window
+    const cleaned = jsonStr.replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+    try {
+      parsed = JSON.parse(cleaned)
+    } catch (e) {
+      logWarn('parseChartNonZeroTags', `Ignoring invalid 'Non-zero Y-axis tags' JSON setting <${jsonStr}>: ${e.message}`)
+      return {}
+    }
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    logWarn('parseChartNonZeroTags', `Ignoring 'Non-zero Y-axis tags' setting: not a JSON object`)
     return {}
   }
-  try {
-    const parsed = JSON.parse(jsonStr)
-    return typeof parsed === 'object' && parsed !== null ? parsed : {}
-  } catch (_e) {
-    return {}
+  // Coerce min/max to numbers (e.g. "4.0" -> 4), dropping anything unusable
+  const result: { [string]: { min?: number, max?: number } } = {}
+  for (const [tag, range] of Object.entries(parsed)) {
+    if (typeof range !== 'object' || range === null) continue
+    // $FlowFixMe[prop-missing] range is untyped JSON
+    const min = Number(range.min)
+    // $FlowFixMe[prop-missing] range is untyped JSON
+    const max = Number(range.max)
+    if (Number.isFinite(min) || Number.isFinite(max)) {
+      const entry: { min?: number, max?: number } = {}
+      if (Number.isFinite(min)) entry.min = min
+      if (Number.isFinite(max)) entry.max = max
+      result[tag.trim()] = entry
+    }
   }
+  logDebug('parseChartNonZeroTags', `Using non-zero Y-axis ranges: ${JSON.stringify(result)}`)
+  return result
 }
 
 // ===================================================================

@@ -338,10 +338,15 @@
         : null
       const avgSegments = averageType === 'weekly' ? calculatePeriodAverageSegments(data, tagData.rawDates) : null
       const nonZeroConfig = config.nonZeroTags[tag]
+      // Use hard min/max (not suggestedMin/Max): days without a value are plotted as 0,
+      // and Chart.js only applies a suggested bound if no data point lies beyond it,
+      // so suggestedMin would always be overridden by those 0s.
+      const hasMin = nonZeroConfig && typeof nonZeroConfig.min === 'number'
+      const hasMax = nonZeroConfig && typeof nonZeroConfig.max === 'number'
       const yAxisConfig = {
-        beginAtZero: !nonZeroConfig,
-        suggestedMin: nonZeroConfig ? nonZeroConfig.min : undefined,
-        suggestedMax: nonZeroConfig ? nonZeroConfig.max : undefined
+        beginAtZero: !hasMin,
+        min: hasMin ? nonZeroConfig.min : undefined,
+        max: hasMax ? nonZeroConfig.max : undefined
       }
       const colorIndex = index % colors.length
       const color = colors[colorIndex]

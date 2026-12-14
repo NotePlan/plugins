@@ -95,7 +95,7 @@ These are under "'/chart progress summary' display settings:
 
 - Chart height: height for numeric-tag charts (in pixels)
 - Colors for Charts: comma-separated colours, specified as CSS names, Tailwind names such as `sky-500`, or hex/rgb/hsl
-- Non-zero Y-axis tags (JSON): optional per-tag `{ min, max }` for the Y-axis
+- Non-zero Y-axis tags (JSON): optional per-tag `{ min, max }` to fix that chart's Y-axis range, e.g. `{"@sleep":{"min":4,"max":9.5}}`. Days with no value for that tag then show no bar.
 - Number of Significant figures to use in stats
 - Chart average line: `none`, `moving` (7-day moving average), or `weekly` (average of each successive 7-day period)
 
