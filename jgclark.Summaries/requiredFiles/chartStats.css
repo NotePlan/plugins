@@ -457,12 +457,6 @@ h1 {
   height: var(--chart-height, 11rem);
 }
 
-/*
-.yesno-chart-container {
-  height: var(--yesno-chart-height, 8rem);
-}
-*/
-
 canvas {
   max-height: 100%;
 }

@@ -60,7 +60,6 @@ export type SummariesConfig = {
   chartSignificantFigures?: number,
   chartAverageType?: 'none' | 'moving' | 'period', // none | 7-day moving avg | 7-day period avg
   // chartYesNoHabits?: Array<string>,
-  // chartYesNoChartHeight?: number,
   // chart colors: single comma-separated string
   chartColors?: string,
   // hidden / debugging ...

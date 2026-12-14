@@ -39,10 +39,15 @@
    */
   let chartViewWasHidden = false
   window.addEventListener('onViewWillDisappear', function() {
+    console.log('Habit & Summary Charts: onViewWillDisappear')
     chartViewWasHidden = true
   })
   window.addEventListener('onViewDidAppear', function() {
-    if (!chartViewWasHidden) return
+    if (!chartViewWasHidden) {
+      console.log('Habit & Summary Charts: onViewDidAppear on first show, so not refreshing')
+      return
+    }
+    console.log('Habit & Summary Charts: onViewDidAppear after being hidden, so refreshing')
     chartViewWasHidden = false
     refreshChartsAfterReappear()
   })

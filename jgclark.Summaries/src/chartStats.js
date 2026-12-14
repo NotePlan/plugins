@@ -144,6 +144,7 @@ async function loadCustomColors(): Promise<Array<{ border: string, bg: string, n
  */
 export async function chartSummaryStats(periodOrDays?: any): Promise<void> {
   try {
+    logDebug('chartSummaryStats', `Starting with arg <${String(periodOrDays)}>`)
     const config = await getSummariesSettings()
     let rawDates: Array<string>
     let fromDateStr = ''
@@ -1037,8 +1038,6 @@ function generateYesNoCombinedContainer(): string {
  */
 function generateChartStyleVars(config: SummariesConfig): string {
   const chartHeight = config.chartHeight ?? 180
-  // const yesNoChartHeight = config.chartYesNoChartHeight ?? 120
-  // return `:root { --chart-height: ${chartHeight}px; --yesno-chart-height: ${yesNoChartHeight}px; }`
   return `:root { --chart-height: ${chartHeight}px; }`
 }
 

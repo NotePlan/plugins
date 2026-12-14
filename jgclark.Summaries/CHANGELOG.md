@@ -4,6 +4,9 @@
 ## [1.2.2] - 2026-12-14
 - fix: the 'Non-zero Y-axis tags' setting was ignored in Habit & Summary Charts when any day in the period had no value for that tag. The Y-axis now always uses the given `min` and `max`.
 - The 'Non-zero Y-axis tags' setting now tolerates smart quotes and numbers given as strings, and logs a warning if its JSON is invalid, rather than silently ignoring it.
+- Clarified that the 'Chart height' setting applies to each numeric-tag chart in the '/chart progress summary' window.
+- dev: removed the old disabled 'Yes/No chart height' setting and its commented-out code.
+- dev: more logging when the Habit & Summary Charts window is hidden and shown again, to show when it refreshes itself.
 
 ## [1.2.1] - 2026-10-07
 - fix: Habit & Summary Charts x-axis labels (and yes/no heatmap titles) were one day early in timezones west of UTC. (Thanks for tip-off @IAmTheTuna)

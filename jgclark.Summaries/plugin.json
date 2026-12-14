@@ -304,7 +304,7 @@
     {
       "key": "chartHeight",
       "title": "Chart height",
-      "description": "Height in pixels for numeric-tag charts (in pixels).",
+      "description": "Height (in pixels) of each numeric-tag chart in the '/chart progress summary' window. (It doesn't affect the Yes/No habit rows.)",
       "type": "number",
       "default": 180,
       "required": true
@@ -610,14 +610,6 @@
         "#readbook"
       ],
       "required": false
-    },
-    {
-      "key": "chartYesNoChartHeight",
-      "title": "Yes/No chart height (px)",
-      "description": "Height in pixels for yes/no habit charts.",
-      "type": "number",
-      "default": 120,
-      "required": true
     },
     {
       "key": "weeklyStatsItems",
