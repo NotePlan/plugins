@@ -94,7 +94,7 @@ function getChartAxisTextColor(): string {
  * Supports: #RGB, #RRGGBB, #RRGGBBAA, named CSS colors (e.g. red, blue), tailwind colors (amber-200, blue-500, etc.), hsl(), rgb(), rgba()
  * @returns {Array} Array of color objects with border, bg, and name properties
  */
-async function loadCustomColors(): Promise<Array<{ border: string, bg: string, name: string }>> {
+export async function loadCustomColors(): Promise<Array<{ border: string, bg: string, name: string }>> {
   const config = await getSummariesSettings()
 
   const defaultColors = [

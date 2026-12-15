@@ -9,9 +9,9 @@
   "plugin.author": "Jonathan Clark",
   "plugin.url": "https://noteplan.co/plugins/jgclark.Summaries/",
   "plugin.changelog": "https://github.com/NotePlan/plugins/blob/main/jgclark.Summaries/CHANGELOG.md",
-  "plugin.version": "1.2.2",
+  "plugin.version": "1.3.0",
   "plugin.releaseStatus": "full",
-  "plugin.lastUpdateInfo": "1.2.2: Fix to 'Non-zero Y-axis tags' setting being ignored in Habit & Summary Charts.\n1.2.1: Fix to labels on Summary Charts for users in time zones West of UTC.\n1.2.0: On NotePlan 3.21.3+, long note scans run on a background thread so the app stays responsive, with a progress dialog.\nNumbers are now displayed internationalized, and with at most 4 significant figures.\nHabit & Summary Charts reloads when its window is shown again after being hidden.\n1.1.0: significant new command '/chart progress summary'.",
+  "plugin.lastUpdateInfo": "1.3.0: '/progress update' can now write a PNG chart image in place of its text output, in your current theme or always in your dark or light theme.\n1.2.2: Fix to 'Non-zero Y-axis tags' setting being ignored in Habit & Summary Charts.\n1.2.1: Fix to labels on Summary Charts for users in time zones West of UTC.\n1.2.0: On NotePlan 3.21.3+, long note scans run on a background thread so the app stays responsive, with a progress dialog.\nNumbers are now displayed internationalized, and with at most 4 significant figures.\nHabit & Summary Charts reloads when its window is shown again after being hidden.\n1.1.0: significant new command '/chart progress summary'.",
   "plugin.dependencies": [],
   "plugin.script": "script.js",
   "plugin.requiredFiles": [
@@ -384,10 +384,31 @@
     },
     {
       "key": "showSparklines",
-      "title": "Include sparkline graphs?",
+      "title": "Include ASCII-art sparkline graphs?",
       "description": "Where appropriate, this adds basic ASCII-art sparklines for each item, reflecting each day's data in the period.\nNote: Sparklines won't be shown where the summarised time period is more than a month.",
       "type": "bool",
       "default": true,
+      "required": true
+    },
+    {
+      "key": "progressChartImage",
+      "title": "Render as chart image?",
+      "description": "Insert a PNG image into the note instead of the ASCII art? To make it, a small window briefly opens and closes.",
+      "type": "bool",
+      "default": true,
+      "required": true
+    },
+    {
+      "key": "progressChartTheme",
+      "title": "Chart image theme",
+      "description": "Which theme to draw the chart image in: your current theme ('current mode'), or always the dark or light theme you've chosen in NotePlan's Themes preferences. The image is drawn with that theme's background colour, so it suits notes viewed in that mode.",
+      "type": "string",
+      "choices": [
+        "current mode",
+        "dark mode",
+        "light mode"
+      ],
+      "default": "current mode",
       "required": true
     },
     {

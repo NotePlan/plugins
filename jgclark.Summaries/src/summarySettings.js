@@ -5,6 +5,7 @@
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
+import type { ChartThemeChoice } from './progressChartImage'
 import { logError } from '@helpers/dev'
 import { type headingLevelType } from '@helpers/general'
 import { type TPeriodCode } from '@helpers/NPdateTime'
@@ -22,6 +23,8 @@ export type SummariesConfig = {
   progressDestination: string,
   progressHeading: string,
   showSparklines: boolean,
+  progressChartImage: boolean,
+  progressChartTheme: ChartThemeChoice,
   progressYesNo: Array<string>,
   progressHashtags: Array<string>,
   progressHashtagsAverage: Array<string>,

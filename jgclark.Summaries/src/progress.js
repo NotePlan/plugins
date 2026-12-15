@@ -4,12 +4,13 @@
 //-----------------------------------------------------------------------------
 // Progress update on some key goals to include in notes
 // Jonathan Clark, @jgclark
-// Last updated 2026-09-25 for v1.2.0 by @jgclark
+// Last updated 2026-12-14 for v1.3.0 by @jgclark
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
 import type { SummariesConfig } from './summarySettings'
-import { gatherOccurrencesAsync, generateProgressUpdate, getSummariesSettings, type OccurrencesToLookFor } from './summaryHelpers'
+import { makeProgressChartImageLink } from './progressChartImage'
+import { gatherOccurrencesAsync, generateProgressUpdate, getSummariesSettings, type OccurrencesToLookFor, TMOccurrences } from './summaryHelpers'
 import { validateDateRangeAndConvertToISODateStrings } from '@helpers/dateTime'
 import { clo, logDebug, logError, logInfo, logWarn, timer, overrideSettingsWithEncodedTypedArgs } from '@helpers/dev'
 import { createPrettyRunPluginLink, formatWithFields, getTagParamsFromString } from '@helpers/general'
@@ -111,11 +112,11 @@ export async function makeProgressUpdate(paramsIn: any = '', source: string = 'c
       logDebug('makeProgressUpdate', `- overriding periodAndPartStr with '${periodAndPartStr}'`)
     }
 
-    const output = await createProgressOutput(settingsForGO, periodString, fromDateStr, toDateStr, config)
+    const { output, occObjs } = await createProgressOutput(settingsForGO, periodString, fromDateStr, toDateStr, config)
 
     const { thisHeading, headingAndXCBStr } = buildHeadingAndLink(config, period, periodString, periodAndPartStr, fromDateStr, toDateStr, paramsObj)
 
-    const routed = await routeOutput(source, config, output, thisHeading, headingAndXCBStr, periodString, periodAndPartStr)
+    const routed = await routeOutput(source, config, output, occObjs, thisHeading, headingAndXCBStr, periodString, periodAndPartStr)
     return routed
   } catch (error) {
     logError('makeProgressUpdate', `Failed to generate progress update: ${error.message}`)
@@ -235,12 +236,18 @@ async function computeDateRange(config: SummariesConfig, period: any): Promise<{
   return { fromDateStr, toDateStr, periodString, periodAndPartStr }
 }
 
-async function createProgressOutput(settingsForGO: OccurrencesToLookFor, periodString: string, fromDateStr: string, toDateStr: string, config: SummariesConfig): Promise<string> {
+async function createProgressOutput(
+  settingsForGO: OccurrencesToLookFor,
+  periodString: string,
+  fromDateStr: string,
+  toDateStr: string,
+  config: SummariesConfig,
+): Promise<{ output: string, occObjs: Array<TMOccurrences> }> {
   const startTime = new Date()
   const tmOccurrencesArray = await gatherOccurrencesAsync(periodString, fromDateStr, toDateStr, settingsForGO)
   const output = (await generateProgressUpdate(tmOccurrencesArray, periodString, fromDateStr, toDateStr, 'markdown', config.showSparklines, false)).join('\n')
   logDebug('createProgressOutput', `- created progress update in ${timer(startTime)}`)
-  return output
+  return { output, occObjs: tmOccurrencesArray }
 }
 
 function buildHeadingAndLink(
@@ -256,6 +263,8 @@ function buildHeadingAndLink(
   // V2
   // clo(paramsObjIn, 'buildHeadingAndLink: paramsObjIn:')
   const params: any = { ...paramsObjIn, period, periodString, fromDateStr, toDateStr }
+  // Don't save headingLevel in the Refresh link, so a refresh uses the 'Heading level' setting (unless a callback's own JSON gives one)
+  delete params.headingLevel
   // Remove duplicate keys in params
   const paramsUniqueByKey = Object.fromEntries(new Map(Object.entries(params)))
   // clo(paramsUniqueByKey, 'buildHeadingAndLink: paramsUniqueByKey:')
@@ -269,6 +278,22 @@ function buildHeadingAndLink(
 }
 
 /**
+ * If the 'progressChartImage' setting is on, make a PNG chart of the items, save it next to destNote, and use a link to it in place of the text output (statistics and ASCII sparklines).
+ * If the image can't be made, the text output is used instead.
+ * @param {string} output - text output
+ * @param {Array<TMOccurrences>} occObjs
+ * @param {CoreNoteFields} destNote
+ * @param {SummariesConfig} config
+ * @param {string} thisHeading - used to name the PNG
+ * @returns {Promise<string>} image link, or the text output if the setting is off or the image couldn't be made
+ */
+async function addChartImage(output: string, occObjs: Array<TMOccurrences>, destNote: CoreNoteFields, config: SummariesConfig, thisHeading: string): Promise<string> {
+  if (config.progressChartImage === false) return output // undefined (setting not yet saved) counts as on
+  const imageLink = await makeProgressChartImageLink(occObjs, destNote, thisHeading, config.progressChartTheme ?? 'current mode')
+  return imageLink !== '' ? `${imageLink}\n` : output
+}
+
+/**
  * Routes output to the appropriate destination based on source and config.
  * 
  * Handles routing for:
@@ -279,6 +304,7 @@ function buildHeadingAndLink(
  * @param {string} source - Source of call: 'template' | 'refresh' | 'command' | 'callback'
  * @param {SummariesConfig} config - Configuration object
  * @param {string} output - Formatted output string
+ * @param {Array<TMOccurrences>} occObjs - items in the output, used for the chart image
  * @param {string} thisHeading - Heading text (without refresh link)
  * @param {string} headingAndXCBStr - Heading with refresh link
  * @param {string} periodString - Human-readable period string
@@ -289,6 +315,7 @@ async function routeOutput(
   source: string,
   config: SummariesConfig,
   output: string,
+  occObjs: Array<TMOccurrences>,
   thisHeading: string,
   headingAndXCBStr: string,
   periodString: string,
@@ -313,7 +340,7 @@ async function routeOutput(
       const destNote = DataStore.calendarNoteByDate(new Date(), 'day')
       if (destNote) {
         logDebug('routeOutput', `- about to update section '${thisHeading}' in daily note '${destNote.filename}' for '${periodAndPartStr}'`)
-        replaceSection(destNote, thisHeading, headingAndXCBStr, config.headingLevel, output)
+        replaceSection(destNote, thisHeading, headingAndXCBStr, config.headingLevel, await addChartImage(output, occObjs, destNote, config, thisHeading))
         logInfo('routeOutput', `Updated section '${thisHeading}' in daily note '${destNote.filename}' for '${periodAndPartStr}'`)
       } else {
         logError('routeOutput', `Cannot find weekly note to write to`)
@@ -324,7 +351,7 @@ async function routeOutput(
       const destNote = DataStore.calendarNoteByDate(new Date(), 'week')
       if (destNote) {
         logDebug('routeOutput', `- about to update section '${thisHeading}' in weekly note '${destNote.filename}' for '${periodAndPartStr}'`)
-        replaceSection(destNote, thisHeading, headingAndXCBStr, config.headingLevel, output)
+        replaceSection(destNote, thisHeading, headingAndXCBStr, config.headingLevel, await addChartImage(output, occObjs, destNote, config, thisHeading))
         logInfo('routeOutput', `Updated section '${thisHeading}' in weekly note '${destNote.filename}' for '${periodAndPartStr}'`)
       } else {
         logError('routeOutput', `Cannot find weekly note to write to`)
@@ -338,7 +365,7 @@ async function routeOutput(
         logWarn('routeOutput', errorMsg)
         await showMessage(errorMsg)
       } else {
-        replaceSection(currentNote, thisHeading, headingAndXCBStr, config.headingLevel, output)
+        replaceSection(currentNote, thisHeading, headingAndXCBStr, config.headingLevel, await addChartImage(output, occObjs, currentNote, config, thisHeading))
         logInfo('routeOutput', `Appended progress update for '${periodString}' to current note`)
       }
       break

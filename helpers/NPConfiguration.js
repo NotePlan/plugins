@@ -724,7 +724,7 @@ export async function getPluginList(showInstalledOnly: boolean = false, installe
 export async function getSettingFromAnotherPlugin(pluginID: string, settingName: string, defaultValue: any): Promise<any> {
   try {
     const otherConfig: any = await DataStore.loadJSON(`../${pluginID}/settings.json`)
-    const thisSetting = otherConfig.settingName ?? defaultValue
+    const thisSetting = otherConfig?.[settingName] ?? defaultValue
     logDebug('getSettingFromAnotherPlugin', `${pluginID}.${settingName} -> type:${typeof thisSetting}: ${thisSetting}`)
     return thisSetting
   } catch (error) {
