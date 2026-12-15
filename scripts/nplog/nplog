@@ -1967,7 +1967,21 @@ function runHeadless(file) {
 function main() {
   const file = opts.file || findLatestLog()
   if (!file) {
-    console.error(`nplog: no co.noteplan.NotePlan3*.log found under ${LOG_DIR}`)
+    // macOS privacy protection (TCC) refuses reads of another app's container with EPERM,
+    // which looks exactly like an empty folder unless we check for it
+    let denied = false
+    try {
+      fs.readdirSync(LOG_DIR)
+    } catch (err) {
+      denied = err && (err.code === 'EPERM' || err.code === 'EACCES')
+    }
+    if (denied) {
+      console.error(`nplog: macOS denied access to ${LOG_DIR}`)
+      console.error(`nplog: give the app running this terminal (Terminal, iTerm, Claude, ...) Full Disk Access in`)
+      console.error(`nplog: System Settings > Privacy & Security > Full Disk Access, then restart that app.`)
+    } else {
+      console.error(`nplog: no co.noteplan.NotePlan3*.log found under ${LOG_DIR}`)
+    }
     process.exit(1)
   }
 
