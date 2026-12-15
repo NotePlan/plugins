@@ -35,7 +35,7 @@ import { dashboardSettingsDefaults } from '../support/settingsHelpers.js'
 import { clo, logDebug, logError } from '@helpers/dev'
 import {
   isCoalescedRefreshCommand,
-  isQueueableUserMutationCommand,
+  isLockFreeCommand,
   isQueueableWhilePluginBusy,
   isRecoveryCommand,
   pluginDataLooksBusy,
@@ -138,9 +138,9 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
   // FIFO queue: mutations must not overwrite each other while a refresh holds the lock.
   const pendingPluginCommandsRef = useRef<Array<{ command: string, dataToSend: any, additionalInfo: string, updateGlobalData: boolean }>>([])
   const pluginCommandWatchdogRef = useRef<?TimeoutID>(null)
-  // Mutations (complete/delete) never set refreshing; release the lock when sections change from REMOVE_LINE.
-  const mutationCommandInFlightRef = useRef(false)
-  const sectionsAtMutationSendRef = useRef<?Array<any>>(null)
+  // Id of the command holding the lock. The plugin echoes it in COMMAND_DONE when that command has finished (#805).
+  const inFlightCommandIdRef = useRef<?string>(null)
+  const commandCounterRef = useRef(0)
 
   useEffect(() => {
     const openGate = setTimeout(() => {
@@ -261,21 +261,23 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
       pendingPluginCommandsRef.current = []
       pluginCommandInFlightRef.current = false
       pluginCommandSawBusyRef.current = false
-      mutationCommandInFlightRef.current = false
-      sectionsAtMutationSendRef.current = null
+      inFlightCommandIdRef.current = null
       if (pluginCommandWatchdogRef.current) {
         clearTimeout(pluginCommandWatchdogRef.current)
         pluginCommandWatchdogRef.current = null
       }
       logDebug('WebView', `Recovery command "${command}": clearing gate and sending (${additionalInfo})`)
-    } else if (isPluginRequest && generationBusy) {
+    } else if (isPluginRequest && pluginBusy) {
+      // Hold lookups while a command is in flight too, not only during a generation. A REQUEST that
+      // reached the plugin while an item action was still awaiting deadlocked both (#805: IP sent
+      // getItemChildren for the next item straight after the previous item's reschedule).
       pendingPluginCommandsRef.current.push({ command, dataToSend: outbound, additionalInfo, updateGlobalData })
       logDebug(
         'WebView',
-        `Queued REQUEST "${command}" (${String(pendingPluginCommandsRef.current.length)} pending) until generation finishes (${additionalInfo})`,
+        `Queued REQUEST "${command}" (${String(pendingPluginCommandsRef.current.length)} pending) until the plugin is free (${additionalInfo})`,
       )
       return true
-    } else if (!isPluginRequest && pluginBusy) {
+    } else if (!isPluginRequest && !isLockFreeCommand(command) && pluginBusy) {
       if (isPerspectiveSwitchCommand(command) || isQueueableWhilePluginBusy(command)) {
         if (isCoalescedRefreshCommand(command)) {
           pendingPluginCommandsRef.current = pendingPluginCommandsRef.current.filter((pending) => pending.command !== command)
@@ -287,16 +289,18 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
       logDebug('WebView', `Not sending "${command}" while another plugin command is in flight (${additionalInfo})`)
       return false
     }
-    if (!isPluginRequest && !isRecoveryCommand(command)) {
+    if (!isPluginRequest && !isRecoveryCommand(command) && !isLockFreeCommand(command)) {
+      commandCounterRef.current += 1
+      const commandId = `${command}-${String(Date.now())}-${String(commandCounterRef.current)}`
+      outbound._commandId = commandId
+      inFlightCommandIdRef.current = commandId
       pluginCommandInFlightRef.current = true
       pluginCommandSawBusyRef.current = false
-      mutationCommandInFlightRef.current = isQueueableUserMutationCommand(command)
-      sectionsAtMutationSendRef.current = mutationCommandInFlightRef.current ? pluginData.sections : null
       const armPluginCommandWatchdog = () => {
         if (pluginCommandWatchdogRef.current) clearTimeout(pluginCommandWatchdogRef.current)
-        // Commands that never set refreshing/firstRun still need the lock released (30s watchdog).
+        // Last resort: the plugin normally sends COMMAND_DONE (#805). This covers a command that never finishes.
         // If pluginData is still busy, keep the lock so a queued open-note click is not fired
-        // into a search that has not finished. Mutations also release when sections change.
+        // into a search that has not finished.
         // Section generation is single-flight in generationLock.js, not this watchdog.
         pluginCommandWatchdogRef.current = setTimeout(() => {
           if (!pluginCommandInFlightRef.current) return
@@ -326,15 +330,17 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
       logDebug('WebView', `Releasing in-flight lock (${reason})`)
       pluginCommandInFlightRef.current = false
       pluginCommandSawBusyRef.current = false
-      mutationCommandInFlightRef.current = false
-      sectionsAtMutationSendRef.current = null
+      inFlightCommandIdRef.current = null
       if (pluginCommandWatchdogRef.current) {
         clearTimeout(pluginCommandWatchdogRef.current)
         pluginCommandWatchdogRef.current = null
       }
     }
-    const pending = pendingPluginCommandsRef.current.shift()
-    if (pending) {
+    // A queued REQUEST does not take the lock, so keep going until a command takes it, the queue is
+    // empty, or a generation is running (a send then re-queues its item, so stop to avoid looping).
+    while (pendingPluginCommandsRef.current.length > 0 && !pluginCommandInFlightRef.current && !pluginDataLooksBusy(pluginDataRef.current)) {
+      const pending = pendingPluginCommandsRef.current.shift()
+      if (!pending) break
       logDebug(
         'WebView',
         `Flushing queued "${pending.command}" after ${reason} (${String(pendingPluginCommandsRef.current.length)} still pending)`,
@@ -361,13 +367,24 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
     }
   }, [pluginData.firstRun, pluginData.perspectiveChanging, pluginData.refreshing])
 
-  // completeTask / completeReminder only splice sections (no refreshing). Passthrough UPDATE_DATA keeps
-  // the same sections ref; REMOVE_LINE sends a new sections array -- use that to release + flush queue.
+  // The plugin sends COMMAND_DONE when it has finished handling a command (routeRequestsFromReact.js).
+  // Release then, unless a generation it started is still running: the idle effect above releases after that.
+  // An id we are not waiting for (the lock was already released another way) is ignored.
   useEffect(() => {
-    if (!mutationCommandInFlightRef.current || !pluginCommandInFlightRef.current) return
-    if (pluginData.sections === sectionsAtMutationSendRef.current) return
-    releasePluginCommandLockAndFlush('mutation sections updated')
-  }, [pluginData.sections])
+    const onCommandDone = (event: MessageEvent) => {
+      const message: any = event?.data
+      if (!message || message.type !== 'COMMAND_DONE') return
+      const commandId = message.payload?.commandId
+      if (!commandId || commandId !== inFlightCommandIdRef.current) return
+      if (pluginDataLooksBusy(pluginDataRef.current)) {
+        pluginCommandSawBusyRef.current = true
+        return
+      }
+      releasePluginCommandLockAndFlush(`plugin finished ${String(message.payload?.actionType ?? '')}`)
+    }
+    window.addEventListener('message', onCommandDone)
+    return () => window.removeEventListener('message', onCommandDone)
+  })
 
   /**
    * Send data back to the plugin to update the data in the plugin

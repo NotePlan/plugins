@@ -310,3 +310,10 @@ export function findLatestLineContent(sections: ?Array<any>, dialogPara: ?{ +fil
   }
   return null
 }
+
+/** Shown when the WebView refused to send a dialog action because the plugin is still busy (#805). */
+export const DASHBOARD_BUSY_TOAST = {
+  type: 'WARN',
+  msg: 'Dashboard is still busy with the last action. Please try again.',
+  timeout: 4000,
+}

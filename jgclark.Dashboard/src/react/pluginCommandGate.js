@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Which Dashboard WebView commands may be queued while the plugin is busy.
 // Open-note clicks used to be dropped, so a task click during a long search did nothing.
-// Last updated 2026-12-11 for v2.7.0.b7 by @CursorAI
+// Last updated 2026-12-15 for v2.7.0.b8 (#805)
 //--------------------------------------------------------------------------
 
 /**
@@ -31,6 +31,25 @@ const MUTATION_COMMANDS = [
   'moveAllThisWeekNextWeek',
   'moveAllTodayToTomorrow',
   'moveAllYesterdayToToday',
+  // Other task-dialog row actions. Interactive Processing moves to the next item as soon as one is
+  // sent, so a second one while the first still runs must wait, not be dropped (#805).
+  'unscheduleItem',
+  'cyclePriorityStateUp',
+  'cyclePriorityStateDown',
+  'changeParagraphType',
+  'updateItemContent',
+  'updateReminderContent',
+  'rescheduleReminder',
+  'addTextNote',
+  // Project dialog actions: Interactive Processing on a Projects section has the same problem.
+  'setNextReviewDate',
+  'setNewReviewInterval',
+  'reviewFinished',
+  'startReview',
+  'cancelProject',
+  'completeProject',
+  'togglePauseProject',
+  'addProgress',
 ]
 
 /**
@@ -84,6 +103,17 @@ export function isOpenNoteCommand(command: string): boolean {
  */
 export function isCoalescedRefreshCommand(command: string): boolean {
   return REFRESH_COMMANDS.includes(command)
+}
+
+/**
+ * Commands the plugin handles synchronously without calling back into the WebView, so they need no
+ * in-flight lock. `windowResized` used to take the lock and never release it (the plugin sends no
+ * COMMAND_DONE for it), so resizing the window dropped the next click for 30s.
+ * @param {string} command
+ * @returns {boolean}
+ */
+export function isLockFreeCommand(command: string): boolean {
+  return command === 'windowResized'
 }
 
 export function isQueueableWhilePluginBusy(command: string): boolean {

@@ -17,7 +17,7 @@ import DialogMenuButton from './DialogMenuButton.jsx'
 import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
 import ItemNoteLink from './ItemNoteLink.jsx'
 import { buildReactSettingsAfterIPAdvance, ipItemsHaveBeenSkipped, withUpdatedItemContent } from './interactiveProcessingHelpers.js'
-import { findLatestLineContent, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, itemHasWeekDate, mapRenderedOffsetToRaw, releaseNarrowDialogPosition } from './taskDialogHelpers.js'
+import { DASHBOARD_BUSY_TOAST, findLatestLineContent, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, itemHasWeekDate, mapRenderedOffsetToRaw, releaseNarrowDialogPosition } from './taskDialogHelpers.js'
 import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
 import { playDialogEnterAnimation as playIPEnterAnimation, playDialogExitAnimation as playIPExitAnimation } from './dialogTransitions.js'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
@@ -151,7 +151,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const [contentHasChanged, setContentHasChanged] = useState(false) // used to track if the content has changed
   const [editorFocused, setEditorFocused] = useState(false)
   const [editorKey, setEditorKey] = useState(0) // bumped to remount the editor (Revert)
-  const { sendActionToPlugin, reactSettings, setReactSettings, dashboardSettings, pluginData } = useAppContext()
+  const { sendActionToPlugin, dispatch, reactSettings, setReactSettings, dashboardSettings, pluginData } = useAppContext()
 
   // The item text shows formatted (as on Dashboard rows) until you choose to edit it, which swaps in the raw text editor
   const [showRawText, setShowRawText] = useState(false)
@@ -564,7 +564,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   function handleSaveTextAndStay() {
     const pendingText = getPendingTextEdit()
     if (pendingText) {
-      sendActionToPlugin(
+      const sent = sendActionToPlugin(
         'updateItemContent',
         {
           ...getMessageWithCurrentContent(),
@@ -576,6 +576,10 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
         `Dialog requesting call to updateItemContent (staying open)`,
         true,
       )
+      if (!sent) {
+        dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+        return
+      }
       setSavedContent(pendingText)
       // Keep React's copies of this item (the open dialog's, and the IP list's) in step, so coming back to it shows the new text
       setReactSettings((prev) => withUpdatedItemContent(prev, ID, pendingText))
@@ -755,7 +759,10 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
           updatedContent: inputValue,
           sectionCodes: sectionCodesToSend,
         }
-        sendActionToPlugin('updateItemContent', dataToSend, `Dialog requesting call to updateItemContent`, true)
+        if (!sendActionToPlugin('updateItemContent', dataToSend, `Dialog requesting call to updateItemContent`, true)) {
+          dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+          return
+        }
         setSavedContent(inputValue)
       } else {
         logDebug('DialogForTaskItems/handleButtonClick', ` - skipping no-op updateItemContent (content unchanged)`)
@@ -775,7 +782,12 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       if (contentActuallyChanged) {
         logDebug(`DialogForTaskItems/handleButtonClick`, ` - also sending content update with ${handlingFunction}: {${currentContent}} -> {${inputValue}}`)
       }
-      sendActionToPlugin(handlingFunction, dataToSend, `Dialog requesting call to ${handlingFunction}`, true)
+      // A refused send must not close the dialog or move Interactive Processing on: that action never ran (#805)
+      if (!sendActionToPlugin(handlingFunction, dataToSend, `Dialog requesting call to ${handlingFunction}`, true)) {
+        logDebug('DialogForTaskItems/handleButtonClick', `- "${handlingFunction}" not sent (plugin busy); staying on this item`)
+        dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+        return
+      }
       setContentHasChanged(false)
     }
 
@@ -954,7 +966,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     // turn into 8601 format
     // const isoDateStr = date.toISOString().split('T')[0]
     const isoDateStr = hyphenatedDateString(date) // to avoid TZ issues
-    sendActionToPlugin(
+    const sent = sendActionToPlugin(
       dateChangeFunctionToUse,
       // Pass any unsaved text edit too, so it isn't lost (bridgeClickDashboardItem applies it first)
       { ...getMessageWithCurrentContent(), actionType: dateChangeFunctionToUse, controlStr: isoDateStr, updatedContent: getPendingTextEdit() },
@@ -964,6 +976,11 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     // reset the calendar picker after some time or in the next render cycle so it forgets the last selected date
     setResetCalendar(true)
     setTimeout(() => setResetCalendar(false), 0)
+    // A refused send must not close the dialog or move Interactive Processing on: the reschedule never ran (#805)
+    if (!sent) {
+      dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+      return
+    }
     closeDialog()
   }
 
@@ -1245,6 +1262,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
               onRequestOpen={handleChildrenOpenRequest}
               onRequestClose={handleChildrenClose}
               open={childrenOpen}
+              hasChild={Boolean(para?.hasChild)}
             />
           </div>
         </div>

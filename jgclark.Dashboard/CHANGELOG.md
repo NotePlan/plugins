@@ -3,7 +3,14 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
-## [2.7.0.b8] 2026-12-13
+## [2.7.0.b8] 2026-12-15
+- Fix: In Interactive Processing, rescheduling or moving several items in a row lost some of them. Some were never written to the note, and some were written but stayed in the section. (Thanks for #805, @dwertheimer.) dev:
+  - The task dialog no longer reads an item's indented lines until you open that row. Reading them at every step reached the plugin while the previous item's action was still running, and that action then never finished.
+  - Lookups wait while an action is running, not only during a refresh.
+  - The plugin now tells the Dashboard when it has finished an action, so the next one is sent straight away instead of up to 30s later.
+  - Every action in the task, reminder and project dialogs now waits its turn instead of being dropped.
+  - If an action still can't be sent, the dialog stays on that item and shows "Dashboard is still busy". It no longer moves on as if the action had worked.
+  - Resizing the Dashboard window no longer stops the next click from working for 30s.
 - Dev: Refactor CSS to "compact display" density: it applies to the header and the section list. Now Edit dialogs are outside that class, so they no longer carry a second set of rules that undo it.
 - Dev: Dashboard stylesheets no longer use !important. The same sizes and positions are kept by more specific selectors, or by not writing an inline position on a phone-width edit dialog.
 
