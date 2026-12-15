@@ -175,6 +175,26 @@ export function getDueStatus(
   return { text: `Scheduled ${shortDate}`, isUrgent: false }
 }
 
+/** Matches the phone dialog frame in DashboardDialog.css (`width <= 500px`). */
+export const NARROW_DIALOG_MAX_WIDTH = 500
+
+/**
+ * On a phone-width viewport the stylesheet owns left, top, and width.
+ * Clear any inline position so those rules apply, and report that the caller should stop.
+ * @param {?HTMLElement} dialog
+ * @returns {boolean} true when the viewport is narrow and the caller should not set a position
+ */
+export function releaseNarrowDialogPosition(dialog: ?HTMLElement): boolean {
+  const viewportWidth = window.visualViewport?.width ?? window.innerWidth
+  if (viewportWidth > NARROW_DIALOG_MAX_WIDTH) return false
+  if (dialog) {
+    dialog.style.left = ''
+    dialog.style.top = ''
+    dialog.style.width = ''
+  }
+  return true
+}
+
 /**
  * Where to put the dialog's top after it grows in place (e.g. the calendar opening).
  * The top stays exactly where it is; the dialog only moves up if its new bottom would run off the viewport,

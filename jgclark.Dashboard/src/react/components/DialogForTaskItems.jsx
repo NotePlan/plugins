@@ -17,7 +17,7 @@ import DialogMenuButton from './DialogMenuButton.jsx'
 import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
 import ItemNoteLink from './ItemNoteLink.jsx'
 import { buildReactSettingsAfterIPAdvance, ipItemsHaveBeenSkipped, withUpdatedItemContent } from './interactiveProcessingHelpers.js'
-import { findLatestLineContent, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, itemHasWeekDate, mapRenderedOffsetToRaw } from './taskDialogHelpers.js'
+import { findLatestLineContent, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, itemHasWeekDate, mapRenderedOffsetToRaw, releaseNarrowDialogPosition } from './taskDialogHelpers.js'
 import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
 import { playDialogEnterAnimation as playIPEnterAnimation, playDialogExitAnimation as playIPExitAnimation } from './dialogTransitions.js'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
@@ -112,6 +112,7 @@ function useOnScreenKeyboardVisible(enabled: boolean): boolean {
  */
 function liftDialogToFit(dialog: ?HTMLElement, why: string): void {
   if (!dialog) return
+  if (releaseNarrowDialogPosition(dialog)) return
   const rect = dialog.getBoundingClientRect()
   const headerHeight = parseInt(getComputedStyle((document.documentElement: any)).getPropertyValue('--noteplan-header-height') || '0', 10)
   const newTop = getTopAfterDialogGrows(rect.top, rect.height, window.visualViewport?.height ?? window.innerHeight, 40 + headerHeight, 12)

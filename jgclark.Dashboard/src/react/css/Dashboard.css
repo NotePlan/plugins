@@ -155,10 +155,10 @@ dialog::backdrop {
 	width: 1.0rem;
 }
 
-/* Override the theme definition of a completed task a little */
-.checked {
-	/* padding-top: 1px !important; */
-	margin-bottom: 0px !important; /* over-ride margin-bottom: 0.25rem that is set somwhere else */
+/* Override the theme definition of a completed task a little.
+   .dashboard-app beats the generated `.checked { margin-bottom }` from NPThemeToCSS. */
+.dashboard-app .checked {
+	margin-bottom: 0px; /* over-ride margin-bottom: 0.25rem that is set somwhere else */
 	font-size: 98%
 }
 
@@ -208,7 +208,7 @@ dialog::backdrop {
 
 	.iOS .BorderlessButton,
 	.iPadOS .BorderlessButton {
-		font-size: calc(0.9rem * 1.1) !important;
+		font-size: calc(0.9rem * 1.1);
 	}
 
 	/* Compact: tighter line-height for DropdownSelect menus (Perspective, Settings, etc.) */
@@ -333,13 +333,14 @@ dialog::backdrop {
 	line-height: 1.2rem;
 }
 
-/* Widen gaps between section borderless buttons on touchscreen; leave room for close button */
+/* Widen gaps between section borderless buttons on touchscreen; leave room for close button.
+   Unlayered, and this file loads after Header.css, so these beat .header .BorderlessButton and the @layer A gap. */
 .iOS .BorderlessButtons, .iPadOS .BorderlessButtons {
-	gap: 0.9rem !important; /* haven't tested whether !important is needed here */
+	gap: 0.9rem;
 }
 
 .iOS .BorderlessButton, .iPadOS .BorderlessButton {
-	font-size: calc(1rem * 1.1) !important;
+	font-size: calc(1rem * 1.1);
 }
 
 /* Show click pointer over buttons and equivalent */
@@ -405,8 +406,8 @@ button,
 
 /* ------------------------------------------------------------------ */
 /* Spacing and text utilities.
-   Padding utilities use !important so they beat component padding.
-   rem and em values are intentional and not interchangeable. */
+   The pad-* utilities live in @layer Default, beside .reminderContext, so that
+   badge can set its own padding-left. rem and em values are intentional and not interchangeable. */
 
 .teamspace-color {
 	color: var(--teamspace-color);
@@ -424,13 +425,6 @@ button,
 
 .margin-left { margin-left: 0.3rem; }
 .margin-right { margin-right: 0.3rem; }
-.pad-left { padding-left: 0.3rem !important; }
-.pad-left-small { padding-left: 0.15rem !important; }
-.pad-left-larger { padding-left: 0.5rem !important; }
-.margin-right-larger { margin-right: 0.5em !important; }
-.pad-right { padding-right: 0.3em !important; }
-.pad-right-small { padding-right: 0.15em !important; }
-.pad-right-larger { padding-right: 0.5em !important; }
 
 /* ------------------------------------------------------------------ */
 /* Default colouring/cursors/decorations for note titles, note links, folders, teamspaces, info */
@@ -486,9 +480,18 @@ button,
 		line-height: 1.4;
 	}
 
-	/* Horizontal gap before listname: padding would fill with background, so use margin instead */
+	/* Horizontal gap before listname: padding would fill with background, so use margin instead.
+	   Same layer as .pad-left-larger, and more specific, so the 3px padding wins. */
+	.pad-left { padding-left: 0.3rem; }
+	.pad-left-small { padding-left: 0.15rem; }
+	.pad-left-larger { padding-left: 0.5rem; }
+	.margin-right-larger { margin-right: 0.5em; }
+	.pad-right { padding-right: 0.3em; }
+	.pad-right-small { padding-right: 0.15em; }
+	.pad-right-larger { padding-right: 0.5em; }
+
 	.reminderContext.pad-left-larger {
-		padding-left: 3px !important;
+		padding-left: 3px;
 		margin-left: 0.5rem;
 	}
 

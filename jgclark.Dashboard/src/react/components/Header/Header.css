@@ -231,11 +231,6 @@
 	}
 }
 
-/* Widen button gaps on touchscreen interfaces */
-.iOS .headerActionButtons, .iPadOS .headerActionButtons {
-	gap: 1.1rem !important;
-}
-
 /* Spacer for the NP-generated close button on modal windows on mobile */
 .modalCloseButtonSpacer {
 	width: var(--modalCloseButtonSpacerWidth);

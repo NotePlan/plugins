@@ -11,6 +11,7 @@ import DialogForReminderItems from './DialogForReminderItems.jsx'
 import DialogForTaskItems from './DialogForTaskItems.jsx'
 import { useAppContext } from './AppContext.jsx'
 import Modal from './Modal'
+import { releaseNarrowDialogPosition } from './taskDialogHelpers.js'
 import { clo, JSP, logDebug } from '@helpers/dev'
 import '../css/DashboardDialog.css'
 
@@ -168,6 +169,7 @@ const Dialog = ({ isOpen, onClose, isTask, details }: Props): React.Node => {
  * @param {TClickPosition} event - The event containing click position
  */
 function setPositionForDialog(thisOS: string, dialogWidth: number, dialogHeight: number, dialog: HTMLElement, event: TClickPosition) {
+  if (releaseNarrowDialogPosition(dialog)) return
   logDebug('setPositionForDialog', `starting: thisOS=${thisOS} dialogWidth=${dialogWidth} dialogHeight=${dialogHeight} event=${JSON.stringify(event)}`)
   const fudgeFactor = 12 // small border (in pixels) to take account of scrollbars etc. round Left, Right, Bottom sides
   // Get possible NP Editor header height from CSS variable, with fallback to 0

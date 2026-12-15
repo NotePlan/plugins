@@ -12,7 +12,7 @@ import { useAppContext } from './AppContext.jsx'
 import CalendarPicker from './CalendarPicker.jsx'
 import ItemNoteLink from './ItemNoteLink.jsx'
 import { buildReactSettingsAfterIPAdvance, buildReactSettingsForIPBackNavigate, canNavigateBackInIP } from './interactiveProcessingHelpers.js'
-import { getTopAfterDialogGrows } from './taskDialogHelpers.js'
+import { getTopAfterDialogGrows, releaseNarrowDialogPosition } from './taskDialogHelpers.js'
 import SmallCircularProgressIndicator from './SmallCircularProgressIndicator.jsx'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
 import { hyphenatedDateString, relativeDateFromNumber } from '@helpers/dateTime'
@@ -153,6 +153,7 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
   const repositionCalendarForPicker = useCallback(() => {
     const dialog = dialogRef.current
     if (!dialog) return
+    if (releaseNarrowDialogPosition(dialog)) return
     const rect = dialog.getBoundingClientRect()
     const headerHeight = parseInt(getComputedStyle((document.documentElement: any)).getPropertyValue('--noteplan-header-height') || '0', 10)
     const newTop = getTopAfterDialogGrows(rect.top, rect.height, window.visualViewport?.height ?? window.innerHeight, 40 + headerHeight, 12)

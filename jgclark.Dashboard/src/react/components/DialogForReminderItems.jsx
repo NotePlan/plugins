@@ -13,7 +13,7 @@ import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
 import { playDialogEnterAnimation, playDialogExitAnimation } from './dialogTransitions.js'
 import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
 import { buildReactSettingsAfterIPAdvance, buildReactSettingsForIPBackNavigate, canNavigateBackInIP } from './interactiveProcessingHelpers.js'
-import { daysFromToday, getDueStatus, getTopAfterDialogGrows } from './taskDialogHelpers.js'
+import { daysFromToday, getDueStatus, getTopAfterDialogGrows, releaseNarrowDialogPosition } from './taskDialogHelpers.js'
 import { getAppleRemindersOpenURL } from '@helpers/NPReminders'
 import { getDateObjFromDateString, getTodaysDateHyphenated, hyphenatedDateString } from '@helpers/dateTime'
 import { logDebug, logWarn } from '@helpers/dev'
@@ -405,6 +405,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
   const repositionCalendarForPicker = (): void => {
     const dialog = dialogRef.current
     if (!dialog) return
+    if (releaseNarrowDialogPosition(dialog)) return
     const rect = dialog.getBoundingClientRect()
     const headerHeight = parseInt(getComputedStyle((document.documentElement: any)).getPropertyValue('--noteplan-header-height') || '0', 10)
     const newTop = getTopAfterDialogGrows(rect.top, rect.height, window.visualViewport?.height ?? window.innerHeight, 40 + headerHeight, 12)

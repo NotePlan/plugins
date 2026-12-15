@@ -424,7 +424,7 @@ dialog:modal {
   }
 
   .rdp-month {
-    margin: 0 !important;
+    margin: 0;
   }
 
   .rdp-caption {
@@ -440,10 +440,11 @@ dialog:modal {
     order: -1;
   }
 
-  .rdp-nav {
+  /* .dashboard prefix beats CalendarPicker.css `.dashboard .rdp-nav { position: absolute }`. */
+  .dashboard & .rdp-nav {
     display: inline-flex;
     gap: 0.25rem;
-    position: static !important;
+    position: static;
     scale: 1;
   }
 
@@ -776,15 +777,15 @@ dialog:modal {
 }
 
 /* Project-only. The note title and review interval share one flex item (the tooltip wrapper).
-   Its inline style is display:inline, which would baseline-align the name under the circle. */
+   A plain inline wrapper would baseline-align the name under the circle. */
 .projectControlDialog {
   /* The project dialog does not set a fixed icon width, so padding is the gap. */
   .dialogTitle .noteTitle > i {
-    padding-inline-end: 0.35rem !important;
+    padding-inline-end: 0.35rem;
   }
 
-  .dialogTitle > span {
-    display: inline-flex !important;
+  .dialogTitle > .tooltipMeasure {
+    display: inline-flex;
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
@@ -926,9 +927,9 @@ dialog:modal {
     --td-pad: 0.65rem;
     --td-radius: 9px;
     --td-font: 0.9rem;
-    left: 6px !important;
-    top: 6px !important;
-    width: calc(100vw - 12px) !important;
+    left: 6px;
+    top: 6px;
+    width: calc(100vw - 12px);
     max-width: none;
     max-height: calc(100dvh - 12px);
     overflow-y: auto;

@@ -10,30 +10,32 @@
     margin-top: 0.7rem;
   }
 
-  .rdp-nav {
+  /* Not the task/project dialog calendar: that nav is position:static in DashboardDialog.css.
+     :not(... *) keeps these rules off descendants of those dialogs. */
+  .rdp-nav:not(:is(.taskControlDialog, .projectControlDialog) *) {
     scale: 80%;
     position: absolute;
-    top: unset !important; /* TODO: I can't work out where an override of '50%' is coming from */
+    top: unset; /* day-picker sets top: 50% */
     left: unset;
     right: unset;
     bottom: 0%;
     z-index: 10;
-    transform: unset !important; /* TODO: I can't work out where an override of 'translateY(-50%)' is coming from */
+    transform: unset; /* day-picker sets translateY(-50%) */
     margin-bottom: unset;
     padding-bottom: unset;
   }
 
-  /* Set the first child of rdp-months to be at left */
-  .rdp-caption_start.rdp-nav {
-    left: 0 !important;
-    right: unset !important;
+  /* '<' before the first month's name. Descendant: the nav sits inside the caption. */
+  .rdp-caption_start .rdp-nav:not(:is(.taskControlDialog, .projectControlDialog) *) {
+    left: 0;
+    right: unset;
   }
 
-  /* Set the last child of rdp-months to be at right */
+  /* '>' after the last month's name */
   /* needed on rdp-multiple_months .rdp-caption_end .rdp-nav  */
-  .rdp-caption_end.rdp-nav {
-    left: unset !important;
-    right: 0 !important;
+  .rdp-caption_end .rdp-nav:not(:is(.taskControlDialog, .projectControlDialog) *) {
+    left: unset;
+    right: 0;
   }
 
   .dayPicker-container {
@@ -52,7 +54,7 @@
   /* Rounded squares (task-edit dialog gets this from .dialogBody button; default rdp is border-radius: 100%) */
   .rdp-button,
   .rdp-day {
-    border-radius: 4px !important;
+    border-radius: 4px;
   }
 
   /* change the style of today's button */

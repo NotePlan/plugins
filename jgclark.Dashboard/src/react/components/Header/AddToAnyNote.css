@@ -18,12 +18,12 @@
 }
 /* CSS variables are set via inline styles from AddToAnyNote component */
 .add-to-any-note-dialog.dynamic-dialog {
-	position: fixed !important;
-	left: var(--add-dialog-left, auto) !important; /* Override default left: 50% from base .dynamic-dialog class; set when opened in place of the task dialog */
+	position: fixed;
+	left: var(--add-dialog-left, auto); /* Override default left: 50% from base .dynamic-dialog class; set when opened in place of the task dialog */
 	top: var(--add-dialog-top, auto);
 	right: var(--add-dialog-right, auto);
-	transform: none !important; /* Override default centering transform */
-	margin: 0 !important; /* Override default centering margin */
+	transform: none; /* Override default centering transform */
+	margin: 0; /* Override default centering margin */
 	/* Stay in the visible window. Inline maxHeight/height from AddToAnyNote override this when the form is measured. */
 	max-width: min(700px, calc(100vw - 20px)); /* Max width with 10px padding on each side */
 	min-height: 0; /* A flex parent (the modal backdrop) must not force this taller than max-height */

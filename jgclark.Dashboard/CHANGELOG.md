@@ -4,7 +4,8 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
 ## [2.7.0.b8] 2026-12-13
-- Dev: Refactor CSS to "ompact display" density applies to the header and the section list. Now Edit dialogs are outside that class, so they no longer carry a second set of rules that undo it.
+- Dev: Refactor CSS to "compact display" density: it applies to the header and the section list. Now Edit dialogs are outside that class, so they no longer carry a second set of rules that undo it.
+- Dev: Dashboard stylesheets no longer use !important. The same sizes and positions are kept by more specific selectors, or by not writing an inline position on a phone-width edit dialog.
 
 ## [2.7.0.b7] 2026-12-10
 - Fix: Move to Note on a task (for example in This Week) opened no dialog. The note list was a Command Bar prompt, and that prompt does not appear while the Dashboard window is in front. The note and heading chooser now opens in the Dashboard window.
