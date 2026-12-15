@@ -383,11 +383,17 @@
       "required": true
     },
     {
-      "key": "progressChartImage",
-      "title": "Render charts as an image?",
-      "description": "Insert a PNG image into the note, rather than use text-based output. Default is true. Note: to make it, a small window briefly opens and closes.",
-      "type": "bool",
-      "default": true,
+      "key": "progressRenderMode",
+      "title": "How to render summaries?",
+      "description": "Insert a PNG image into the note, with small 'sparkline' graphs or bar charts for each item, or use text-based output, with or without ASCII-art bar charts.\nNotes: to make an image, a small window briefly opens and closes. The text bar charts aren't shown where the summarised time period is more than a month.",
+      "type": "string",
+      "choices": [
+        "Image (with 'sparkline' graphs)",
+        "Image (with bar charts)",
+        "Text with bar charts",
+        "Text with no charts"
+      ],
+      "default": "Image (with 'sparkline' graphs)",
       "required": true
     },
     {
@@ -409,14 +415,6 @@
       "description": "Width (in pixels) the chart image aims for. The labels and statistics keep their natural size, and the charts take the rest of the width, up to 1rem per day and 20rem (320px) in all. So the image can be narrower than this, especially for short periods.",
       "type": "number",
       "default": 600,
-      "required": true
-    },
-    {
-      "key": "showSparklines",
-      "title": "Include ASCII-art sparkline graphs?",
-      "description": "Where appropriate, this adds basic ASCII-art sparklines for each item, reflecting each day's data in the period.\nNote: Sparklines won't be shown where the summarised time period is more than a month.",
-      "type": "bool",
-      "default": true,
       "required": true
     },
     {

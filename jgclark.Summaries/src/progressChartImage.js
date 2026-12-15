@@ -6,7 +6,7 @@
 // plus its label and summary text onto a single canvas, reads it back as a PNG,
 // saves it in the note's `_attachments` folder, and returns an image link.
 // Jonathan Clark, @jgclark
-// Last updated 2026-12-14 for v1.3.0 by @jgclark
+// Last updated 2026-12-15 for v1.3.0 by @Claude & @jgclark
 //-----------------------------------------------------------------------------
 
 import type { TMOccurrences } from './TMOccurrences'
@@ -20,8 +20,6 @@ import { closeWindowFromCustomId } from '@helpers/NPWindows'
 //-----------------------------------------------------------------------------
 // Style switches
 
-/** Draw numeric items as line sparklines (with a small dot on each day that has a value, slightly larger for the latest) rather than bar charts */
-const useSparklineStyle = false
 /** Fill numeric items with a vertical gradient (faint at zero, full colour at the period's maximum): the bars, or the area under the sparkline line */
 const useGradientBars = true
 
@@ -98,6 +96,7 @@ type ChartRow = {
  * @param {string} nameStem - used to name the PNG (e.g. the section heading)
  * @param {ChartThemeChoice} themeChoice - draw in the current theme, or always the user's dark or light theme (default: 'current mode')
  * @param {number} imageWidthPx - width (px) the whole image aims for: the 'Chart image width' setting (default: DEFAULT_IMAGE_WIDTH_PX)
+ * @param {boolean} useSparklineStyle - draw numeric items as line sparklines (true, the default), or as bar charts (false)
  * @returns {Promise<string>} markdown image link, or '' if the image couldn't be made
  */
 export async function makeProgressChartImageLink(
@@ -106,11 +105,12 @@ export async function makeProgressChartImageLink(
   nameStem: string,
   themeChoice: ChartThemeChoice = 'current mode',
   imageWidthPx: number = DEFAULT_IMAGE_WIDTH_PX,
+  useSparklineStyle: boolean = true,
 ): Promise<string> {
   const startTime = new Date()
   try {
     if (occObjs.length === 0) return ''
-    const pngBase64 = await renderProgressChartPNG(occObjs, getChartTheme(themeChoice), getTargetImageWidth(imageWidthPx))
+    const pngBase64 = await renderProgressChartPNG(occObjs, getChartTheme(themeChoice), getTargetImageWidth(imageWidthPx), useSparklineStyle)
     if (!pngBase64) return ''
 
     const fileName = `${slugify(nameStem) || 'progress'}.png`
@@ -146,9 +146,10 @@ function getTargetImageWidth(widthSetting: mixed): number {
  * @param {Array<TMOccurrences>} occObjs
  * @param {ChartTheme} theme - colours and font to draw in
  * @param {number} targetImageWidth - width (px) the whole image aims for
+ * @param {boolean} useSparklineStyle - numeric items as line sparklines, rather than bar charts
  * @returns {Promise<?string>}
  */
-async function renderProgressChartPNG(occObjs: Array<TMOccurrences>, theme: ChartTheme, targetImageWidth: number): Promise<?string> {
+async function renderProgressChartPNG(occObjs: Array<TMOccurrences>, theme: ChartTheme, targetImageWidth: number, useSparklineStyle: boolean): Promise<?string> {
   const colors = await loadCustomColors()
   const rows: Array<ChartRow> = occObjs.map((occ, i) => ({
     term: occ.getTerm(),
@@ -465,7 +466,7 @@ function makeRenderHTML(rows: Array<ChartRow>, layout: Object): string {
       var max = Math.max.apply(null, nums.concat([0]));
       var labels = row.values.map(function(_v, i) { return i; });
       // Gradient across the whole chart area (so taller bars reach stronger colour), or plain colour
-      var fill = L.useGradientBars ? verticalGradient(row.color, L.useSparklineStyle ? 0.05 : 0.25, L.useSparklineStyle ? 0.45 : 1) : row.color;
+      var fill = L.useGradientBars ? verticalGradient(row.color, L.useSparklineStyle ? 0.10 : 0.25, L.useSparklineStyle ? 0.55 : 1) : row.color;
       if (L.useSparklineStyle) {
         var lastIndex = -1;
         row.values.forEach(function(v, i) { if (v != null) lastIndex = i; });
@@ -489,8 +490,8 @@ function makeRenderHTML(rows: Array<ChartRow>, layout: Object): string {
             }],
           },
           yMax: max > 0 ? max : 1,
-          // Room for the line's thickness and the end dot at the top and right edges
-          padding: { top: 3, right: 3, bottom: 0, left: 0 },
+          // Room for the line's thickness and the dots at the top, left and right edges. (None at the bottom, so the fill meets the axis line.)
+          padding: { top: 3, right: 3, bottom: 0, left: 2 },
         };
       } else {
         config = {
@@ -509,7 +510,8 @@ function makeRenderHTML(rows: Array<ChartRow>, layout: Object): string {
         animation: false,
         devicePixelRatio: L.pixelRatio,
         events: [],
-        layout: { padding: config.padding || 0 },
+        // autoPadding off: else Chart.js adds room round a line chart for its points' (hover) radius, leaving a gap under the fill
+        layout: { padding: config.padding || 0, autoPadding: false },
         plugins: { legend: { display: false }, tooltip: { enabled: false } },
         scales: {
           x: { display: false },

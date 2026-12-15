@@ -1,17 +1,15 @@
 # What's Changed in ⏱ Habits and Summaries plugin?
 (And see the full [README](https://github.com/NotePlan/plugins/tree/main/jgclark.Summaries).)
 
-## [1.3.0] - 2026-12-14
-- new: **/progress update** can now write a PNG chart image instead of its text output, with a small sparkline chart for each item, plus its counts/totals/averages. It's saved in the note's attachments folder, and refreshing the section updates it. To make it, a small window briefly opens and closes. It's on by default: turn it off with the new 'Render as chart image?' setting to get the text statistics and ASCII sparklines instead. (If the image can't be made, the text output is used.)
-  - Numeric items are drawn as smoothed line sparklines with a small dot on each day that has a value (slightly larger for the latest), and a gradient fill underneath. (Developers can switch to bar charts, and turn off the gradient, with constants at the top of `progressChartImage.js`.)
+## [1.3.0] - 2026-12-15
+- new: **/progress update** can now write a chart image instead of its text output, with a small sparkline chart or bar graph for each item, plus its counts/totals/averages. (To make it, a small window briefly opens and closes. If the image can't be made, the text output is used.)
+  - New 'How to render summaries?' setting to select the type of output: "Image (with 'sparkline' graphs)" (the default), "Image (with bar charts)", "Text with bar charts" (the previous output) or "Text with no charts". In templates and callbacks, the `progressRenderMode` param sets it; the older `showSparklines: false` still gives text with no charts.
+  - In the image, numeric items are drawn as smoothed line sparklines with a small dot on each day that has a value, or as bar charts, with a gradient fill.
   - Yes/No items are shown as a row of day cells (as in the Yes/No Habits section of Habit & Summary Charts), with the % of days done.
   - New 'Chart image theme' setting: draw the image in your 'current mode' theme (the default), or always in the 'dark mode' or 'light mode' theme you've chosen in NotePlan's Themes preferences. The image has that theme's background colour, and uses its tint colour for Yes/No cells and its body font.
-  - Labels are right-aligned, and labels and statistics sit on the baseline of each chart.
   - New 'Chart image width' setting (default 600px): the width the image aims for. Text keeps its natural size, and the charts take the rest of the width, up to 1rem per day and 20rem in all.
-  - Text uses your theme's body font. As the chart is drawn in a web view that can't use fonts you've installed yourself, the font is fetched from the fontsource CDN (which has the Google Fonts families) where available.
-  - If that font can't be fetched (e.g. when offline), the text uses SF Compact Text if you've installed Apple's SF fonts, otherwise Avenir Next Condensed, which comes with macOS and iOS.
 - fix: **/progress update** ignored the 'Heading level' setting when a section was refreshed, because the level passed in when the section was first made was saved in its Refresh link. Refresh links no longer include it, so the heading level comes from the callback's JSON if it gives `headingLevel`, otherwise from the setting. (An existing Refresh link still has the old level the first time it's used; after that it follows the setting.)
-- fix: a mention with an empty or invalid value, e.g. `@distance()`, was counted as a value of 1 (e.g. in **/chart progress summary**). It's now treated as no data for that day.
+- fix: a mention with an empty or invalid value, e.g. `@distance()`, was counted as a value of 1 in graphs and statistics. It's now treated as no data for that day.
 
 ## [1.2.2] - 2026-12-14
 - fix: the 'Non-zero Y-axis tags' setting was ignored in Habit & Summary Charts when any day in the period had no value for that tag. The Y-axis now always uses the given `min` and `max`.

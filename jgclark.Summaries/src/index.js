@@ -32,6 +32,7 @@ export { getSummariesSettings } from './summarySettings'
 
 // allow changes in plugin.json to trigger recompilation
 import pluginJson from '../plugin.json'
+import { RENDER_TEXT_NO_CHARTS } from './summarySettings'
 import { renameKeys } from '@helpers/dataManipulation'
 import { clo, compareObjects, JSP, logDebug, logError, logInfo } from '@helpers/dev'
 import { backupSettings, pluginUpdated, saveSettings } from '@helpers/NPConfiguration'
@@ -78,6 +79,12 @@ export async function onUpdateOrInstall(): Promise<void> {
       excludeMentions: 'PSMentionsToExclude',
     }
     const migratedSettings = renameKeys(initialSettings, keysToChange)
+    // v1.3.0: 'Include sparkline graphs?' (showSparklines) is replaced by 'How to render summaries?' (progressRenderMode).
+    // Someone who had turned off the text sparklines keeps plain text output; otherwise the new default (an image) applies.
+    if (migratedSettings.progressRenderMode == null && 'showSparklines' in migratedSettings) {
+      if (migratedSettings.showSparklines === false) migratedSettings.progressRenderMode = RENDER_TEXT_NO_CHARTS
+      delete migratedSettings.showSparklines
+    }
     // Also add hidden setting useDemoData
     migratedSettings.useDemoData = false
     // Write the settings back to the DataStore (if any changes were made)

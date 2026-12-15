@@ -4,12 +4,20 @@
 //-----------------------------------------------------------------------------
 // Progress update on some key goals to include in notes
 // Jonathan Clark, @jgclark
-// Last updated 2026-12-14 for v1.3.0 by @jgclark
+// Last updated 2026-12-15 for v1.3.0 by @Claude & @jgclark
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
-import type { SummariesConfig } from './summarySettings'
 import { makeProgressChartImageLink } from './progressChartImage'
+import {
+  DEFAULT_RENDER_MODE,
+  RENDER_IMAGE_SPARKLINES,
+  RENDER_MODES,
+  RENDER_TEXT_BARS,
+  RENDER_TEXT_NO_CHARTS,
+  type RenderMode,
+  type SummariesConfig,
+} from './summarySettings'
 import { gatherOccurrencesAsync, generateProgressUpdate, getSummariesSettings, type OccurrencesToLookFor, TMOccurrences } from './summaryHelpers'
 import { validateDateRangeAndConvertToISODateStrings } from '@helpers/dateTime'
 import { clo, logDebug, logError, logInfo, logWarn, timer, overrideSettingsWithEncodedTypedArgs } from '@helpers/dev'
@@ -91,6 +99,7 @@ export async function makeProgressUpdate(paramsIn: any = '', source: string = 'c
     logDebug('makeProgressUpdate', `- paramsStr (${typeof paramsStr === 'string' ? 'string' : 'object'}) unquoted: ${paramsStr}`)
     const paramsObj = paramsStr.length >= 2 ? JSON.parse(paramsStr) : {}
     config = await applyParamOverrides(config, paramsStr)
+    config.progressRenderMode = resolveRenderMode(config, paramsObj)
 
     const period = await resolvePeriod(config, paramsStr)
     logDebug('makeProgressUpdate', `Starting for period '${period}' with title '${config.progressHeading}' / paramsStr '${paramsStr}' / source '${source}'`)
@@ -245,7 +254,9 @@ async function createProgressOutput(
 ): Promise<{ output: string, occObjs: Array<TMOccurrences> }> {
   const startTime = new Date()
   const tmOccurrencesArray = await gatherOccurrencesAsync(periodString, fromDateStr, toDateStr, settingsForGO)
-  const output = (await generateProgressUpdate(tmOccurrencesArray, periodString, fromDateStr, toDateStr, 'markdown', config.showSparklines, false)).join('\n')
+  // Text output has ASCII-art bar charts unless 'Text with no charts' is chosen. (Image modes only use the text if the image can't be made.)
+  const showTextCharts = config.progressRenderMode !== RENDER_TEXT_NO_CHARTS
+  const output = (await generateProgressUpdate(tmOccurrencesArray, periodString, fromDateStr, toDateStr, 'markdown', showTextCharts, false)).join('\n')
   logDebug('createProgressOutput', `- created progress update in ${timer(startTime)}`)
   return { output, occObjs: tmOccurrencesArray }
 }
@@ -278,7 +289,30 @@ function buildHeadingAndLink(
 }
 
 /**
- * If the 'progressChartImage' setting is on, make a PNG chart of the items, save it next to destNote, and use a link to it in place of the text output (statistics and ASCII sparklines).
+ * Work out how to render the summary: the 'How to render summaries?' setting (or a 'progressRenderMode' param), unless
+ * an older template or callback asks for text with the pre-v1.3 params 'showSparklines: false' or 'progressChartImage: false'.
+ * @param {SummariesConfig} config - settings, already overridden by any params
+ * @param {Object} paramsObj - params passed in
+ * @returns {RenderMode}
+ */
+function resolveRenderMode(config: SummariesConfig, paramsObj: Object): RenderMode {
+  const isFalse = (v: mixed): boolean => v === false || v === 'false'
+  let mode: RenderMode = DEFAULT_RENDER_MODE
+  if (paramsObj.progressRenderMode == null && isFalse(paramsObj.progressChartImage)) {
+    mode = isFalse(paramsObj.showSparklines) ? RENDER_TEXT_NO_CHARTS : RENDER_TEXT_BARS
+  } else if (paramsObj.progressRenderMode == null && isFalse(paramsObj.showSparklines)) {
+    mode = RENDER_TEXT_NO_CHARTS
+  } else if (RENDER_MODES.includes(config.progressRenderMode)) {
+    mode = config.progressRenderMode
+  } else if (config.progressRenderMode != null) {
+    logWarn('resolveRenderMode', `Unknown render mode '${String(config.progressRenderMode)}', so will use '${DEFAULT_RENDER_MODE}'`)
+  }
+  logDebug('resolveRenderMode', `-> '${mode}'`)
+  return mode
+}
+
+/**
+ * If the 'How to render summaries?' setting is one of the Image options, make a PNG chart of the items, save it next to destNote, and use a link to it in place of the text output (statistics and ASCII sparklines).
  * If the image can't be made, the text output is used instead.
  * @param {string} output - text output
  * @param {Array<TMOccurrences>} occObjs
@@ -288,8 +322,9 @@ function buildHeadingAndLink(
  * @returns {Promise<string>} image link, or the text output if the setting is off or the image couldn't be made
  */
 async function addChartImage(output: string, occObjs: Array<TMOccurrences>, destNote: CoreNoteFields, config: SummariesConfig, thisHeading: string): Promise<string> {
-  if (config.progressChartImage === false) return output // undefined (setting not yet saved) counts as on
-  const imageLink = await makeProgressChartImageLink(occObjs, destNote, thisHeading, config.progressChartTheme ?? 'current mode', config.progressChartWidth)
+  if (config.progressRenderMode === RENDER_TEXT_BARS || config.progressRenderMode === RENDER_TEXT_NO_CHARTS) return output
+  const useSparklineStyle = config.progressRenderMode === RENDER_IMAGE_SPARKLINES
+  const imageLink = await makeProgressChartImageLink(occObjs, destNote, thisHeading, config.progressChartTheme ?? 'current mode', config.progressChartWidth, useSparklineStyle)
   return imageLink !== '' ? `${imageLink}\n` : output
 }
 

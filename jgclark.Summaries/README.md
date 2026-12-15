@@ -106,7 +106,11 @@ This older command generates stats for the configured #hashtags or @mentions ove
 
 For example, it produces for me:
 
-  <img width="500px" alt="Progress charts as an image" src="chart-image-example-v1.3.0.png" border="1px solid grey"/>
+  <img width="500px" alt="Progress charts as an image" src="chart-image-sparkline-v1.3.0.png" border="1px solid grey"/>
+
+or (if the 'bar chart' option is turned on):
+
+  <img width="500px" alt="Progress charts as an image with bar chart option" src="chart-image-bar-chart-v1.3.0.png" border="1px solid grey"/>
 
 Note:
 - The statistics shown vary whether you have selected count, average or total for that tag in the settings
@@ -123,10 +127,13 @@ There's also:
 - Where to write the progress update? The destination note is either the 'current'ly open note, or the current 'daily' or 'weekly' note.
 - Progress heading: this is the heading to go before the output, to which is added the period that's covered. If it contains the string '{{PERIOD}}, then the covered period will be inserted in place of this string wherever you want in the heading.
 - Heading Level: to use when inserting heading above the progress summary section.
-- Render charts as an image? (default: on) From v1.3, insert a [chart image](#chart-as-images) into the note, rather than as text.
+- How to render summaries? One of:
+  - "Image (with 'sparkline' graphs)" (the default): from v1.3, insert a [chart image](#chart-as-images) into the note, with a small line graph for each numeric item
+  - "Image (with bar charts)": the same, but with a small bar chart for each numeric item
+  - "Text with bar charts": [text output](#charts-as-text), with ASCII-art bar charts
+  - "Text with no charts": just the text statistics.
 - Chart image width: the width (in pixels) the chart image aims for. Default: 600.
 - Chart image theme: which theme to draw the chart image in: 'current mode' (your current theme, the default), or always the 'dark mode' or 'light mode' theme you've chosen in NotePlan's Themes preferences. Pick one of the last two if you switch between light and dark mode, and want the image to always look the same.
-- Include ASCII-art sparkline graphs? (default: on) When using text-based output.
 - Yes/No characters: sets the pair of characters to use as Yes and No in output of "Yes/No items" if using text output. The first is for Yes, the second for No (without a comma to separate them). Here are some you might like to use for Yes: ✓✔■⧫▉ and for No: ·◦✕✖◌□. (You can use emojis, such as ✅🟢❌👎🔴, but they are likely to mess up the horizontal spacing.)
 
 #### Chart as images
@@ -138,7 +145,7 @@ Notes:
 - The image aims for the width in the 'Chart image width' setting. The labels and statistics keep their natural size, and the charts take the rest of the width, up to 1rem per day and 20rem in all, so the image can be narrower than this.
 - If the image can't be made, the text output is used instead.
 
-Turn off the 'Render as chart image?' setting to get the text output (described next) instead.
+Choose one of the 'Text' options in the 'How to render summaries?' setting to get the text output (described next) instead.
 
 #### Charts as text
 The command output can include little charts using "ASCII-art" characters, as a simple in-line visualisation of the recorded activity for each item you're tracking, where the time period is a month or less. For example:
@@ -178,20 +185,19 @@ Then completion is shown using the '/progress update' command, for example:
 ### Calling from a Template
 This command can be used in any Template, but is particularly designed to be used from a "Daily Note Template" by including a '**progressUpdate(...)**' command tag in a template such as:
 ```
-<%- progressUpdate({period: 'wtd', progressHeading: 'Habits', showSparklines: true}) %>
+<%- progressUpdate({period: 'wtd', progressHeading: 'Habits', progressRenderMode: 'Text with bar charts'}) %>
 ```
 or
 ```
-<%- progressUpdate({period: '2022-02-15', excludeToday: true, progressHeading: 'Post-Birthday Habits', showSparklines: true}) %>
+<%- progressUpdate({period: '2022-02-15', excludeToday: true, progressHeading: 'Post-Birthday Habits'}) %>
 ```
 You can add many parameters, _which if present override all the main settings described above_. The simple settings are:
 1. `period` (alias `interval`): time period to run report for, e.g. `wtd` or `userwtd` (week to date), `mtd` (month to date), `qtd` (quarter to date), `last7d`, `last2w`, `last4w`, `last3m`, or give a specific ISO8601 date to report since (e.g. `2022-10-25`)
 2. `progressHeading: "string"` to use before the results.
-3. `showSparklines`: `true` (default) or `false`.
-4. `progressChartImage`: `true` (default) or `false`, to use the [chart image](#the-chart-image) instead of the text output.
-5. `progressChartTheme`: `"current mode"` (default), `"dark mode"` or `"light mode"`.
-6. `progressChartWidth`: width in pixels (default `600`).
-7. `excludeToday`: `false` (default) or `true` (applies when you set a date for period and you don't want to include today in the visualization -- e.g. if you use this template as part of your /dayStart routine and you haven't had time to do the habit yet!)
+3. `progressRenderMode`: one of the 'How to render summaries?' options: `"Image (with 'sparkline' graphs)"` (default), `"Image (with bar charts)"`, `"Text with bar charts"` or `"Text with no charts"`. (The older `showSparklines: false` still gives text with no charts.)
+4. `progressChartTheme`: `"current mode"` (default), `"dark mode"` or `"light mode"`.
+5. `progressChartWidth`: width in pixels (default `600`).
+6. `excludeToday`: `false` (default) or `true` (applies when you set a date for period and you don't want to include today in the visualization -- e.g. if you use this template as part of your /dayStart routine and you haven't had time to do the habit yet!)
 
 The more complex ones are the settings that take **lists** of hashtags or mentions: E.g. `{... progressYesNo:"#read,#pray,#exercise", ...}`. If any are of these are set, then only this list will be used. Each must be a `key:"value"` pair, with string values enclosed in double quotes, with following pairs separated by commas, and all enclosed in curly brackets (i.e. in [JSON5 format](https://json5.org)). The possible 'key' names are:
 - "progressYesNo": Yes/No items    
@@ -207,7 +213,7 @@ This is similar to the Template above: create a JSON5 version of `"key":"value"`
 
 For example:
 ```
-noteplan://x-callback-url/runPlugin?pluginID=jgclark.Summaries&command=progressUpdate&arg0={"period": "2022-02-15", "excludeToday": true, "progressHeading": "Post-Birthday Habits", "showSparklines": true}
+noteplan://x-callback-url/runPlugin?pluginID=jgclark.Summaries&command=progressUpdate&arg0={"period": "2022-02-15", "excludeToday": true, "progressHeading": "Post-Birthday Habits", "progressRenderMode": "Text with bar charts"}
 ```
 
 Notes: 

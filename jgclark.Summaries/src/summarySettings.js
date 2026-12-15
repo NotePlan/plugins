@@ -12,6 +12,21 @@ import { type TPeriodCode } from '@helpers/NPdateTime'
 
 const pluginID = 'jgclark.Summaries'
 
+//-----------------------------------------------------------------------------
+// How to render summaries: the 'How to render summaries?' setting
+
+/** Image, with numeric items as line sparklines (with a small dot on each day that has a value, slightly larger for the latest) */
+export const RENDER_IMAGE_SPARKLINES = "Image (with 'sparkline' graphs)"
+/** Image, with numeric items as bar charts */
+export const RENDER_IMAGE_BARS = 'Image (with bar charts)'
+/** Text statistics, with ASCII-art bar charts */
+export const RENDER_TEXT_BARS = 'Text with bar charts'
+/** Text statistics only */
+export const RENDER_TEXT_NO_CHARTS = 'Text with no charts'
+export type RenderMode = typeof RENDER_IMAGE_SPARKLINES | typeof RENDER_IMAGE_BARS | typeof RENDER_TEXT_BARS | typeof RENDER_TEXT_NO_CHARTS
+export const RENDER_MODES: Array<RenderMode> = [RENDER_IMAGE_SPARKLINES, RENDER_IMAGE_BARS, RENDER_TEXT_BARS, RENDER_TEXT_NO_CHARTS]
+export const DEFAULT_RENDER_MODE: RenderMode = RENDER_IMAGE_SPARKLINES
+
 export type SummariesConfig = {
   // Common settings ...
   foldersToExclude: Array<string>,
@@ -22,8 +37,7 @@ export type SummariesConfig = {
   progressPeriod: TPeriodCode,
   progressDestination: string,
   progressHeading: string,
-  showSparklines: boolean,
-  progressChartImage: boolean,
+  progressRenderMode: RenderMode,
   progressChartTheme: ChartThemeChoice,
   progressChartWidth: number,
   progressYesNo: Array<string>,
