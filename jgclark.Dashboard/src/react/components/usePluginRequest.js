@@ -17,6 +17,11 @@ type Pending = { resolve: (value: any) => void, reject: (error: Error) => void, 
 export function usePluginRequest(): (command: string, data?: any, timeoutMs?: number) => Promise<PluginRequestEnvelope<any, any>> {
   const { sendActionToPlugin } = useAppContext()
   const pendingRef = useRef<Map<string, Pending>>(new Map())
+  // WebView rebuilds sendActionToPlugin on every render. Read it through a ref so the function returned
+  // here keeps one identity: callers that list it as an effect dependency (e.g. MoveToNoteDialog's
+  // loadNotes) then do not re-send their request on every Dashboard re-render (the Move to note loop).
+  const sendActionToPluginRef = useRef(sendActionToPlugin)
+  sendActionToPluginRef.current = sendActionToPlugin
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -49,8 +54,8 @@ export function usePluginRequest(): (command: string, data?: any, timeoutMs?: nu
         }, timeoutMs)
         pendingRef.current.set(correlationId, { resolve, reject, timeoutId })
         // REQUESTs must not update the Dashboard's global data before the response returns
-        sendActionToPlugin(command, { ...data, __correlationId: correlationId, __requestType: 'REQUEST' }, `usePluginRequest: ${command}`, false)
+        sendActionToPluginRef.current(command, { ...data, __correlationId: correlationId, __requestType: 'REQUEST' }, `usePluginRequest: ${command}`, false)
       }),
-    [sendActionToPlugin],
+    [],
   )
 }

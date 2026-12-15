@@ -6,7 +6,7 @@
 // Last updated 2026-12-12 for v2.7.0.b7 by @jgclark + @CursorAI
 //--------------------------------------------------------------------------
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import DynamicDialog from '@helpers/react/DynamicDialog/DynamicDialog'
 import type { TSettingItem } from '@helpers/react/DynamicDialog/DynamicDialog'
 import type { NoteOption } from '@helpers/react/DynamicDialog/NoteChooser'
@@ -14,6 +14,9 @@ import { unwrapPluginRequestData } from '@helpers/react/pluginRequestEnvelope'
 import { findScheduledDates } from '@helpers/dateTime'
 import { logDebug, logError } from '@helpers/dev'
 import { usePluginRequest } from './usePluginRequest.js'
+
+// Drawing a row for every note (thousands) froze the WebView. Typing narrows the list.
+const MOVE_CHOOSER_MAX_RESULTS = 100
 
 type MoveFields = {
   destFilename: string,
@@ -34,9 +37,12 @@ function MoveToNoteDialog({ content, onMove, onCancel }: Props): React.Node {
   const [notes, setNotes] = useState<Array<NoteOption>>([])
   const [loadingNotes, setLoadingNotes] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const loadInFlightRef = useRef(false)
   const scheduledDates = useMemo(() => findScheduledDates(content), [content])
 
   const loadNotes = useCallback(async () => {
+    if (loadInFlightRef.current) return // one lookup at a time: WARNING: each one reads every note in NotePlan
+    loadInFlightRef.current = true
     setLoadingNotes(true)
     try {
       const envelope = await requestFromPlugin('getNotes', {
@@ -58,14 +64,17 @@ function MoveToNoteDialog({ content, onMove, onCancel }: Props): React.Node {
       logError('MoveToNoteDialog', `getNotes failed: ${error.message}`)
       setErrorMessage('Could not load notes. Close this and try again.')
     } finally {
+      loadInFlightRef.current = false
       setLoadingNotes(false)
     }
   }, [requestFromPlugin])
 
+  // Load the note list once, when the dialog opens (only onNotesChanged reloads it after that)
   useEffect(() => {
     logDebug('MoveToNoteDialog', 'opened')
     loadNotes()
-  }, [loadNotes])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const items: Array<TSettingItem> = useMemo(() => {
     const fields: Array<TSettingItem> = [
@@ -81,6 +90,7 @@ function MoveToNoteDialog({ content, onMove, onCancel }: Props): React.Node {
         includeTemplatesAndForms: false,
         noteOutputFormat: 'filename',
         compactDisplay: false,
+        maxResults: MOVE_CHOOSER_MAX_RESULTS,
       },
       {
         type: 'input',

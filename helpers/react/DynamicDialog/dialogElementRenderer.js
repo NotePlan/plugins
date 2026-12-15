@@ -883,6 +883,7 @@ export function renderItem({
               isLoading={isLoading}
               allowMultiSelect={Boolean((item: any).allowMultiSelect)}
               noteOutputFormat={(item: any).noteOutputFormat}
+              maxResults={(item: any).maxResults}
               noteSeparator={(item: any).noteSeparator || 'space'}
               singleSelectOutputFormat={(item: any).singleSelectOutputFormat}
               startFolder={(item: any).startFolder}

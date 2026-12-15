@@ -171,6 +171,7 @@ export type TSettingItem = {
   allowMultiSelect?: boolean, // for note-chooser, enable multi-select mode (default: false)
   noteOutputFormat?: 'raw-url' | 'wikilink' | 'pretty-link' | 'title' | 'filename', // for note-chooser, output format for both single and multi-select (default: 'wikilink' for multi-select, 'title' for single-select). For single-select, only 'title' and 'filename' are valid (wikilink/pretty-link/raw-url are treated as 'title').
   noteSeparator?: 'space' | 'comma' | 'newline', // for note-chooser multi-select, separator between notes (default: 'space')
+  maxResults?: number, // for note-chooser, most notes to show in the dropdown (default: all)
   singleSelectOutputFormat?: 'title' | 'filename', // DEPRECATED: Use noteOutputFormat instead. Kept for backwards compatibility only.
   startFolder?: ?string, // for note-chooser, start folder to filter notes (e.g., '@Templates/Forms')
   includeRegex?: ?string, // for note-chooser, regex pattern to include notes (applied to filename or title)

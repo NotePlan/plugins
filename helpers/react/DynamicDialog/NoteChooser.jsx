@@ -109,6 +109,7 @@ export type NoteChooserProps = {
   singleSelectOutputFormat?: 'title' | 'filename', // DEPRECATED: Use noteOutputFormat instead. Kept for backwards compatibility only.
   includeRegex?: ?string, // Regex pattern to include notes (applied to filename or title)
   excludeRegex?: ?string, // Regex pattern to exclude notes (applied to filename or title)
+  maxResults?: number, // Most notes to show in the dropdown (default: all). Typing narrows the list. Set it when the list can be thousands of notes.
 }
 
 /**
@@ -162,6 +163,7 @@ export function NoteChooser({
   singleSelectOutputFormat, // DEPRECATED: kept for backwards compatibility
   includeRegex,
   excludeRegex,
+  maxResults,
 }: NoteChooserProps): React.Node {
   // Determine effective output format with backwards compatibility
   // For backwards compatibility: check singleSelectOutputFormat first, then noteOutputFormat
@@ -837,7 +839,7 @@ export function NoteChooser({
     iconClass: 'fa-file-lines',
     fieldType: 'note-chooser',
     debugLogging: false,
-    maxResults: 999999, // Show all items - use very large number instead of undefined to avoid default parameter issue
+    maxResults: maxResults != null && maxResults > 0 ? maxResults : 9999, // default: show all items (a very large number, as undefined would fall back to SearchableChooser's default of 25)
     inputMaxLength: 100, // Large value - CSS handles most truncation based on actual width
     dropdownMaxLength: 80, // Large value for dropdown - only truncate very long items
     getOptionIcon: (note: NoteOption) => {
