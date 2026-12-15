@@ -13,7 +13,7 @@ import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
 import { playDialogEnterAnimation, playDialogExitAnimation } from './dialogTransitions.js'
 import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
 import { buildReactSettingsAfterIPAdvance, buildReactSettingsForIPBackNavigate, canNavigateBackInIP } from './interactiveProcessingHelpers.js'
-import { daysFromToday, getDueStatus, getTopAfterDialogGrows } from './taskDialogHelpers.js'
+import { DASHBOARD_BUSY_TOAST, daysFromToday, getDueStatus, getTopAfterDialogGrows, releaseNarrowDialogPosition } from './taskDialogHelpers.js'
 import { getAppleRemindersOpenURL } from '@helpers/NPReminders'
 import { getDateObjFromDateString, getTodaysDateHyphenated, hyphenatedDateString } from '@helpers/dateTime'
 import { logDebug, logWarn } from '@helpers/dev'
@@ -69,7 +69,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
   // What Update last saved, so the dialog shows and compares against it (the item in dialogData still has the old values)
   const [savedFields, setSavedFields] = useState<?TReminderFields>(null)
 
-  const { sendActionToPlugin, reactSettings, setReactSettings, dashboardSettings, pluginData } = useAppContext()
+  const { sendActionToPlugin, dispatch, reactSettings, setReactSettings, dashboardSettings, pluginData } = useAppContext()
   const { interactiveProcessing } = reactSettings ?? {}
   const { currentIPIndex, totalTasks } = interactiveProcessing || {}
   const { enableInteractiveProcessing, enableInteractiveProcessingTransitions } = dashboardSettings || {}
@@ -274,7 +274,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
       return
     }
 
-    sendActionToPlugin(
+    const sent = sendActionToPlugin(
       handlingFunction,
       {
         ...detailsMessageObject,
@@ -287,6 +287,11 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
       `Dialog requesting ${handlingFunction}`,
       true,
     )
+    // A refused send must not close the dialog or move Interactive Processing on: that action never ran (#805)
+    if (!sent) {
+      dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+      return
+    }
     clearChangeFlags()
 
     if (!reactSettings?.interactiveProcessing) {
@@ -306,7 +311,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
     if (!item || !reminder) return
     const pendingEdits = getPendingEdits()
     const edited = getEditedFields()
-    sendActionToPlugin(
+    const sent = sendActionToPlugin(
       'updateReminderContent',
       {
         ...detailsMessageObject,
@@ -319,6 +324,10 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
       'Dialog saving reminder edits (staying open)',
       true,
     )
+    if (!sent) {
+      dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+      return
+    }
     setSavedFields(edited)
     clearChangeFlags()
     // Dismiss the on-screen keyboard, so the rest of the dialog is visible again
@@ -405,6 +414,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
   const repositionCalendarForPicker = (): void => {
     const dialog = dialogRef.current
     if (!dialog) return
+    if (releaseNarrowDialogPosition(dialog)) return
     const rect = dialog.getBoundingClientRect()
     const headerHeight = parseInt(getComputedStyle((document.documentElement: any)).getPropertyValue('--noteplan-header-height') || '0', 10)
     const newTop = getTopAfterDialogGrows(rect.top, rect.height, window.visualViewport?.height ?? window.innerHeight, 40 + headerHeight, 12)

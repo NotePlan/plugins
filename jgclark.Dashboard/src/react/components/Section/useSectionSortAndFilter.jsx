@@ -220,8 +220,8 @@ const useSectionSortAndFilter = (
       setNumFilteredOutThisSection(Math.max(0, memoizedItems.length - remItems.length))
       setFilteredItems(remItems)
     }
-    // Handle INFO section differently: no filtering
-    else if (section.sectionCode === 'INFO') {
+    // Handle INFO / WHATSNEW differently: no filtering (rich Markdown bodies)
+    else if (section.sectionCode === 'INFO' || section.sectionCode === 'WHATSNEW') {
       setItemsToShow(memoizedItems)
       setAllSortedItems(memoizedItems)
       setLimitApplied(false)

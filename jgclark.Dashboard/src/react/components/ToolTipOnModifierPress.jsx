@@ -193,7 +193,7 @@ const TooltipOnKeyPress = ({
         </div>,
         portalElement
       )}
-      <span ref={measureElement} style={{ display: 'inline' }}>
+      <span ref={measureElement} className="tooltipMeasure">
         {children}
       </span>
     </>

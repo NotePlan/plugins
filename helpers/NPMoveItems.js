@@ -12,13 +12,38 @@ import { coreAddRawContentToNoteHeading } from '@helpers/NPAddItems'
 import { displayTitleWithRelDate } from '@helpers/NPdateTime'
 import { chooseNoteV2, getNoteFromFilename } from '@helpers/NPnote'
 import { getParaAndAllChildren } from '@helpers/parentsAndChildren'
-import { addParagraphsToNote, findEndOfActivePartOfNote, findHeading, findHeadingStartsWith, findStartOfActivePartOfNote, parasToText, smartAppendPara, smartCreateSectionsAndPara, smartPrependPara } from '@helpers/paragraph'
+import { addParagraphsToNote, asValidHeadingLevel, findEndOfActivePartOfNote, findHeading, findHeadingStartsWith, findStartOfActivePartOfNote, parasToText, smartAppendPara, smartCreateSectionsAndPara, smartPrependPara } from '@helpers/paragraph'
 import { findParaFromRawContentAndFilename, insertParagraph, noteHasRawContent } from '@helpers/NPParagraph'
 import { removeDateTagsAndToday } from '@helpers/stringTransforms'
 import { parseTeamspaceFilename } from '@helpers/teamspace'
-import { chooseHeadingV2, showMessage, showMessageYesNo } from '@helpers/userInput'
+import { chooseHeadingV2, showMessageYesNo } from '@helpers/userInput'
 
 // -----------------------------------------------------------------
+
+/**
+ * Destination already chosen in the Dashboard window.
+ * CommandBar choosers do not appear while that window is in front, so the dialog lives in the WebView.
+ */
+export type TMoveToNoteDestination = {
+  filename: string,
+  heading: string,
+  newNoteTitle: string,
+  newHeading: string,
+  removeScheduledDate: boolean,
+}
+
+/**
+ * Turn a heading label from the note chooser into the token coreAddRawContentToNoteHeading expects.
+ * Empty and "bottom of note" both append. "top of note" prepends. Markdown hashes are stripped.
+ * @param {string} headingLabel
+ * @returns {string}
+ */
+export function headingLabelToMoveTarget(headingLabel: string): string {
+  const trimmed = String(headingLabel || '').trim()
+  if (!trimmed || trimmed.includes('(bottom of note)')) return '<<bottom of note>>'
+  if (trimmed.includes('(top of note)')) return '<<top of note>>'
+  return trimmed.replace(/^#{1,5}\s*/, '').trimLeft()
+}
 
 /**
  * Move an item (given by its content and filename) and move to a note specified by the user.
@@ -30,6 +55,7 @@ import { chooseHeadingV2, showMessage, showMessageYesNo } from '@helpers/userInp
  * @param {ParagraphType} type of item
  * @param {number?} newHeadingLevel for new Headings (default: 2)
  * @param {boolean?} addCalendarDate if the sending note is a calendar note, whether to add the >date to the line (default: false)
+ * @param {?TMoveToNoteDestination} destination when the Dashboard dialog already chose the note and heading. Omit it to ask with CommandBar.
  * @returns {TParagraph} returns new paragraph the line was moved to
  */
 export async function moveItemToRegularNote(
@@ -38,6 +64,7 @@ export async function moveItemToRegularNote(
   itemType: ParagraphType,
   newHeadingLevel: number = 2,
   addCalendarDate: boolean = false,
+  destination: ?TMoveToNoteDestination = null,
 ): Promise<?TParagraph> {
   try {
     logDebug('moveItemToRegularNote', `Starting with {${paraRawContentIn}} in ${origFilename}, itemType: ${itemType}`)
@@ -48,23 +75,53 @@ export async function moveItemToRegularNote(
     // find para in the given origFilename
     const possiblePara: TParagraph | boolean = findParaFromRawContentAndFilename(origFilename, paraRawContentIn)
     if (typeof possiblePara === 'boolean') {
+      // No CommandBar dialog here. It was not awaited, so it stayed open while Dashboard started
+      // the section refresh, and that refresh never finished (Yesterday/Today, 2026-12-12).
       logWarn('moveItemToRegularNote', `Cannot find paragraph {${paraRawContentIn}} in note '${origFilename}'. Likely cause: updated note since last Dashboard refresh.`)
-      showMessage(`Cannot find paragraph {${paraRawContentIn}} in note '${origFilename}'. Have you updated this line in the note since the last Dashboard refresh?`, 'OK', 'Dashboard: Move Item', false)
       return null
     }
     // Store reference to original paragraph to avoid race condition
     const origPara: TParagraph = possiblePara
 
-    // Ask user for destination regular note
-    const typeToDisplayToUser = itemType === 'checklist' ? 'Checklist' : 'Task'
-    const destNote = await chooseNoteV2(`Choose Note to Move ${typeToDisplayToUser} to`, allRegularNotesSortedByChanged(), false, false, false, true)
-    if (!destNote) {
-      throw new Error(`- Can't get destination note from user. Stopping.`)
+    // Ask user for destination regular note, unless the Dashboard dialog already chose one.
+    // CommandBar.showOptions does not appear while the Dashboard window is in front.
+    let destNote: ?TNote = null
+    let headingToFind = ''
+    if (destination) {
+      const newTitle = String(destination.newNoteTitle || '').trim()
+      if (newTitle) {
+        const createdFilename = await DataStore.newNote(newTitle, '/')
+        if (!createdFilename) {
+          throw new Error(`Could not create note '${newTitle}'`)
+        }
+        destNote = getNoteByFilename(createdFilename)
+      } else {
+        destNote = getNoteByFilename(destination.filename)
+      }
+      if (!destNote) {
+        throw new Error(`Can't get destination note '${newTitle || destination.filename}'`)
+      }
+      const newHeading = String(destination.newHeading || '').trim()
+      if (newHeading) {
+        const startPos = destNote.type === 'Calendar' ? 0 : findStartOfActivePartOfNote(destNote)
+        destNote.insertHeading(newHeading, startPos, asValidHeadingLevel(newHeadingLevel))
+        headingToFind = newHeading
+      } else {
+        headingToFind = headingLabelToMoveTarget(destination.heading || '')
+      }
+      logDebug('moveItemToRegularNote', `- Dashboard chose note '${displayTitle(destNote)}' under '${headingToFind}'`)
+    } else {
+      const typeToDisplayToUser = itemType === 'checklist' ? 'Checklist' : 'Task'
+      destNote = await chooseNoteV2(`Choose Note to Move ${typeToDisplayToUser} to`, allRegularNotesSortedByChanged(), false, false, false, true)
+      if (!destNote) {
+        throw new Error(`- Can't get destination note from user. Stopping.`)
+      }
+      logDebug('moveItemToRegularNote', `- Moving to note '${displayTitle(destNote)}'`)
+      headingToFind = await chooseHeadingV2(destNote, true, true, false)
     }
-    logDebug('moveItemToRegularNote', `- Moving to note '${displayTitle(destNote)}'`)
-
-    // Ask to which heading to add the selectedParas
-    const headingToFind = await chooseHeadingV2(destNote, true, true, false)
+    if (!destNote) {
+      throw new Error(`Can't get destination note`)
+    }
     const origNote = getNoteByFilename(origFilename)
     if (!origNote) {
       logError('moveItemToRegularNote', `- Can't get original note for ${origFilename}`)
@@ -76,12 +133,18 @@ export async function moveItemToRegularNote(
     let paraRawContentToUse = paraRawContentIn
     const schedDates = findScheduledDates(paraRawContentIn)
     if (schedDates.length) {
-      const message = (schedDates.length === 1)
-        ? `Remove the scheduled date '${schedDates[0]}'?`
-        : `Remove the scheduled dates [${schedDates.join(',')}]?`
-      const removeDate = await showMessageYesNo(message, ['Yes', 'No'], `Move ${itemType}`, false)
-      if (removeDate === 'Yes') {
-        paraRawContentToUse = removeDateTagsAndToday(paraRawContentIn, true)
+      if (destination) {
+        if (destination.removeScheduledDate) {
+          paraRawContentToUse = removeDateTagsAndToday(paraRawContentIn, true)
+        }
+      } else {
+        const message = (schedDates.length === 1)
+          ? `Remove the scheduled date '${schedDates[0]}'?`
+          : `Remove the scheduled dates [${schedDates.join(',')}]?`
+        const removeDate = await showMessageYesNo(message, ['Yes', 'No'], `Move ${itemType}`, false)
+        if (removeDate === 'Yes') {
+          paraRawContentToUse = removeDateTagsAndToday(paraRawContentIn, true)
+        }
       }
     }
 
@@ -192,8 +255,9 @@ export function moveItemBetweenCalendarNotes(
     // find para in the originNote
     const matchedPara: TParagraph | boolean = findParaFromRawContentAndFilename(fromFilename, paraRawContentIn)
     if (typeof matchedPara === 'boolean') {
+      // No CommandBar dialog here. It was not awaited, so it stayed open while Dashboard started
+      // the section refresh, and that refresh never finished (Yesterday/Today, 2026-12-12).
       logWarn('moveItemBetweenCalendarNotes', `Cannot find paragraph {${paraRawContentIn}} in note '${NPFromDateStr}'. Likely cause: updated note since last Dashboard refresh. Stopping this operation.`)
-      showMessage(`Cannot find paragraph {${paraRawContentIn}} in calendar note '${NPFromDateStr}'. Have you updated this line in the note since the last Dashboard refresh?`, 'OK', 'Dashboard: Move Item', false)
       return false
     }
 

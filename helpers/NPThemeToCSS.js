@@ -2,7 +2,7 @@
 // ---------------------------------------------------------
 // HTML helper functions to create CSS from NP Themes
 // by @jgclark
-// Last updated 2026-10-15 by @jgclark and @CursorAI
+// Last updated 2026-12-11 by @jgclark and @CursorAI
 // ---------------------------------------------------------
 
 import { clo, logDebug, logError, logInfo, logWarn, JSP } from '@helpers/dev'
@@ -269,7 +269,7 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
     if (styleObj) {
       tempSel.push(`color: ${RGBColourConvert(styleObj.color ?? '#CC6666')}`)
       tempSel = tempSel.concat(convertStyleObjectBlock(styleObj))
-      output.push(makeCSSSelector('p b', tempSel))
+      output.push(makeCSSSelector('b, strong', tempSel))
     }
 
     // Can't easily set bold-italic in CSS ...
@@ -364,7 +364,7 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
       tempSel.push('border-radius: 5px')
       tempSel.push('padding-inline: 3px')
       tempSel = tempSel.concat(convertStyleObjectBlock(styleObj))
-      output.push(makeCSSSelector('.code', tempSel))
+      output.push(makeCSSSelector('code, .code', tempSel))
     }
 
     // Set class for ==highlights== ('highlighted') if present

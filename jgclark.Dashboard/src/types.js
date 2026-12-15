@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Types for Dashboard code
-// Last updated 2026-12-06 for v2.7.1 by @dwertheimer & Claude (openChildren; task-marker preferences)
+// Last updated 2026-12-11 for v2.7.0.b7 by @jgclark & @CursorAI
 //-----------------------------------------------------------------------------
 
 // Types for Settings
@@ -171,6 +171,7 @@ export const ALLOWED_ROOT_KEYS: Set<string> = new Set([
   '_logLevel',
   '_logFunctionRE',
   '_logTimer',
+  'lastDismissedWhatsNewVersion', // top-level: What's New dismiss persists across perspectives
 ])
 
 //-----------------------------------------------------------------------------
@@ -197,15 +198,18 @@ export type TDashboardPluginSettings = {
   pluginID: string,
   dashboardSettings: Partial<TDashboardSettings>,
   perspectiveSettings: TPerspectiveSettings,
+  /** Set when the user dismisses What's New; section stays hidden until a later version with plugin.showWhatsNew. */
+  lastDismissedWhatsNewVersion?: string,
 }
 
 //-----------------------------------------------------------------------------
 // Other types
 
-export type TSectionCode = 'DT' | 'DY' | 'DO' | 'W' | 'LW' | 'M' | 'Q' | 'Y' | 'WINS' | 'TAG' | 'PRIORITY' | 'OVERDUE' | 'PROJACT' | 'PROJREVIEW' | 'TB' | 'SEARCH' | 'SAVEDSEARCH' | 'INFO' | 'REM'
+export type TSectionCode = 'DT' | 'DY' | 'DO' | 'W' | 'LW' | 'M' | 'Q' | 'Y' | 'WINS' | 'TAG' | 'PRIORITY' | 'OVERDUE' | 'PROJACT' | 'PROJREVIEW' | 'TB' | 'SEARCH' | 'SAVEDSEARCH' | 'INFO' | 'REM' | 'WHATSNEW'
 // Note: INFO is a new section code for v2.3.0 for testing.
 // Note: WINS added v2.4.0 (TEST:) as a synthetic section built from priority-4 items in current calendar sections.
 // Note: REM added v2.5.0 from Apple Reminders
+// Note: WHATSNEW added v2.7.0.b6 -- auto-shown release notes until dismissed
 // Note: When adding a new section code, make sure to update the constants in constants.js and dashboardSettings.js files, and getSomeSectionsData in dataGeneration.js
 
 /**
@@ -239,8 +243,9 @@ export type TSection = {
   searchTerms?: string, // SEARCH only: original query string so getSomeSectionsData can re-run this ad-hoc search on refresh.
 }
 
-export type TItemType = 'open' | 'checklist' | 'itemCongrats' | 'winsCongrats' | 'project' | 'projectCongrats' | 'filterIndicator' | 'offerToFilter' | 'timeblock' | 'noSearchResults' | 'info' | 'preLimitOverdues' | 'error' | 'reminder'
+export type TItemType = 'open' | 'checklist' | 'itemCongrats' | 'winsCongrats' | 'project' | 'projectCongrats' | 'filterIndicator' | 'offerToFilter' | 'timeblock' | 'noSearchResults' | 'info' | 'richMarkdown' | 'preLimitOverdues' | 'error' | 'reminder'
 // Note: If you add a new item type, make sure to update the ItemRow.jsx and StatusIcon.jsx components to display it properly
+// Note: richMarkdown (v2.7.0.b6) holds pre-rendered HTML for INFO / WHATSNEW
 
 // an item within a section, with optional TParagraphForDashboard
 export type TSectionItem = {
@@ -251,6 +256,8 @@ export type TSectionItem = {
   project?: TProjectForDashboard,
   reminder?: TReminderForDashboard,
   message?: string, // for items that don't have a para or project or reminder
+  html?: string, // pre-rendered HTML for richMarkdown items (INFO / WHATSNEW)
+  includesMermaid?: boolean, // when true, React should run Mermaid after paint
   updated?: boolean, // used to keep deletes from confusing the dialog which is waiting for updates to the same line
   // updated will be set by the copyUpdatedSectionItemData function when content is modified
   parentID?: string, // dashboard ID of the immediate parent task when that task is also in this section's items. Display indent uses this only if that ID is in the rows actually shown.
@@ -357,6 +364,7 @@ export type TActionType =
   | 'completeChecklist'
   | 'cancelChecklist'
   | 'closeSearchSection'
+  | 'dismissWhatsNew'
   | 'cyclePriorityStateUp'
   | 'cyclePriorityStateDown'
   | 'dashboardSettingsChanged'
@@ -420,6 +428,7 @@ export type TControlString =
   | '+0w'
   | '+1w'
   | '+2w'
+  | '+3w'
   | '+0m'
   | '+0q'
   | 'canceltask'
@@ -460,6 +469,11 @@ export type MessageDataObject = {
   settings?: TDashboardSettings | TPerspectiveSettings,
   perspectiveSettings?: TPerspectiveSettings,
   filename?: string /* only used when actionType = 'showNoteInEditorFromFilename', otherwise filename comes from the item */,
+  destFilename?: string /* moveToNote: note chosen in the Dashboard dialog */,
+  destHeading?: string /* moveToNote: heading label from that dialog */,
+  newNoteTitle?: string /* moveToNote: create this note instead of using destFilename */,
+  newHeading?: string /* moveToNote: create this heading in the destination */,
+  removeScheduledDate?: boolean /* moveToNote: strip >date from the line */,
   url?: string /* for openURL - http/https/mailto/noteplan; also x-apple-reminderkit when appleAppCallbacksAvailable */,
   logMessage?: string,
   userInputObj?: TAnyObject,
@@ -478,6 +492,17 @@ export type MessageDataObject = {
    * DataStore paragraphs can lag a line just written into the open note.
    */
   useEditorWherePossible?: boolean,
+  /**
+   * Small snapshot the WebView attaches to every command: live settings, demo mode,
+   * the open search query, and theme name. Section refresh uses this instead of
+   * reading the whole window back into the plugin.
+   */
+  _dashContext?: {
+    demoMode?: boolean,
+    dashboardSettings?: TDashboardSettings,
+    searchTerms?: string,
+    themeName?: string,
+  },
 }
 
 /**
@@ -488,6 +513,7 @@ export type TActionOnReturn =
   | 'APPLY_THEME'
   | 'CLOSE_UNNEEDED_SECTIONS'
   | 'CLOSE_SEARCH_SECTION'
+  | 'CLOSE_WHATSNEW_SECTION'
   | 'INCREMENT_DONE_COUNT'
   | 'PERSPECTIVE_CHANGED'
   | 'REMOVE_SECTION_IF_EMPTY'

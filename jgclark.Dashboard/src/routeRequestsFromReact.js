@@ -72,6 +72,22 @@ async function routeRequest(actionType: string, data: any): Promise<RequestRespo
 }
 
 /**
+ * Tell the WebView that this command has finished, so it can release its one-command-at-a-time lock
+ * at once instead of waiting for its 30s watchdog (#805). The WebView ignores an id it is not waiting for.
+ * Sent last, after any section updates, so a queued command is not sent while this one still runs.
+ * @param {?string} commandId - the `_commandId` the WebView put on the command
+ * @param {string} actionType - for the log
+ */
+async function sendCommandDone(commandId: ?string, actionType: string): Promise<void> {
+  if (!commandId) return
+  try {
+    await sendToHTMLWindow(WEBVIEW_WINDOW_ID, 'COMMAND_DONE', { commandId, actionType })
+  } catch (error) {
+    logError(pluginJson, `[Dashboard/routeRequestsFromReact] sendCommandDone ERROR for "${actionType}": ${error.message}`)
+  }
+}
+
+/**
  * Handle non-REQUEST actions (using sendActionToPlugin)
  * @param {string} actionType - The action type
  * @param {any} data - Action data
@@ -92,19 +108,23 @@ async function handleNonRequestAction(actionType: string, data: any): Promise<an
       return {}
     }
 
-    switch (actionType) {
-      case 'SHOW_BANNER': {
-        await sendToHTMLWindow(WEBVIEW_WINDOW_ID, 'SHOW_BANNER', dataToSend)
-        break
+    try {
+      switch (actionType) {
+        case 'SHOW_BANNER': {
+          await sendToHTMLWindow(WEBVIEW_WINDOW_ID, 'SHOW_BANNER', dataToSend)
+          break
+        }
+        // Note: SO THAT JGCLARK DOESN'T HAVE TO RE-INVENT THE WHEEL HERE, WE WILL JUST CALL THE PRE-EXISTING FUNCTION bridgeDashboardItem
+        // every time.
+        // Do not await getGlobalSharedData here first. That round trip from a WebView-invoked command often never
+        // resumes on NotePlan Beta, and the previous passThroughVars merge was never written back anyway.
+        default: {
+          await bridgeClickDashboardItem(dataToSend)
+          break
+        }
       }
-      // Note: SO THAT JGCLARK DOESN'T HAVE TO RE-INVENT THE WHEEL HERE, WE WILL JUST CALL THE PRE-EXISTING FUNCTION bridgeDashboardItem
-      // every time.
-      // Do not await getGlobalSharedData here first. That round trip from a WebView-invoked command often never
-      // resumes on NotePlan Beta, and the previous passThroughVars merge was never written back anyway.
-      default: {
-        await bridgeClickDashboardItem(dataToSend)
-        break
-      }
+    } finally {
+      await sendCommandDone(dataToSend._commandId, actionType)
     }
 
     return {} // this return value is ignored but needs to exist or we get an error

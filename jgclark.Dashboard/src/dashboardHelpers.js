@@ -4,7 +4,7 @@
 // Last updated 2026-12-06 for v2.7.1 by @dwertheimer & Claude (task-marker preferences for the window)
 //-----------------------------------------------------------------------------
 
-// import pluginJson from '../plugin.json'
+import pluginJson from '../plugin.json'
 import { WEBVIEW_WINDOW_ID } from './constants'
 import { normaliseDashboardNumberSettings } from './dashboardSettings'
 import { getDashboardSettingsDefaults } from './dashboardSettingsDefaults'
@@ -1037,6 +1037,8 @@ export function getListOfEnabledSections(config: TDashboardSettings): Array<TSec
   // Work out which sections to show
   // TODO(later): ideally somehow make this automatically work for all new sections added in the future
   const sectionsToShow: Array<TSectionCode> = []
+  // WHATSNEW is auto-managed (plugin.showWhatsNew + dismiss version); generation may still omit it when dismissed
+  if (pluginJson['plugin.showWhatsNew'] === true) sectionsToShow.push('WHATSNEW')
   // TB when Time Block and/or Current Reminders enabled (timed reminders live in TB)
   if (isTBSectionEnabled(config)) sectionsToShow.push('TB')
   // Default ON when missing so upgrades without the key still show undated Reminders
@@ -1733,6 +1735,193 @@ export async function patchPluginDataInWebView(changeObject: TAnyObject, changeM
   const result: mixed = await HTMLView.runJavaScript(jsCode, WEBVIEW_WINDOW_ID)
   const resultStr = result == null ? '' : String(result)
   logDebug('patchPluginDataInWebView', `result=${resultStr} changeMessage="${changeMessage}"`)
+  return resultStr
+}
+
+export type TSectionRefreshMergeOptions = {
+  dropReferenced: boolean,
+  enabledTagNames: Array<string>,
+  syntheticSectionCodes: Array<any>,
+}
+
+/**
+ * Merge refreshed sections into the list already on screen.
+ * Self-contained so it can be sent into the WebView with Function.toString().
+ * The plugin must not read `globalSharedData` back: that round trip never resumes.
+ * @param {Array<any>} existingSections
+ * @param {Array<any>} newSections
+ * @param {TSectionRefreshMergeOptions} options
+ * @returns {Array<any>}
+ */
+export function mergeSectionsForRefresh(existingSections: Array<any>, newSections: Array<any>, options: TSectionRefreshMergeOptions): Array<any> {
+  const syntheticCodes = options.syntheticSectionCodes || []
+  const enabledTagNames = options.enabledTagNames || []
+  let sections = Array.isArray(existingSections)
+    ? existingSections.filter((section) => section && syntheticCodes.indexOf(section.sectionCode) < 0)
+    : []
+  if (options.dropReferenced) {
+    sections = sections.filter((section) => !section.isReferenced)
+  }
+  sections = sections.filter((section) => section.sectionCode !== 'TAG' || enabledTagNames.indexOf(section.name) >= 0)
+  const seenNames = []
+  const reversed = []
+  for (let i = sections.length - 1; i >= 0; i--) {
+    const section = sections[i]
+    if (section.sectionCode === 'TAG') {
+      if (seenNames.indexOf(section.name) >= 0) continue
+      seenNames.push(section.name)
+    }
+    reversed.push(section)
+  }
+  sections = reversed.reverse()
+    ; (newSections || []).forEach((newSection) => {
+      let index = sections.findIndex((section) => section.ID === newSection.ID)
+      if (index < 0 && newSection.sectionCode === 'TAG') {
+        index = sections.findIndex((section) => section.sectionCode === 'TAG' && section.name === newSection.name)
+      }
+      if (index > -1) sections[index] = newSection
+      else sections.push(newSection)
+    })
+  return sections
+}
+
+/**
+ * Merge `newSections` into the open Dashboard and post UPDATE_DATA.
+ * Returns a short status string. Does not return the section list.
+ * @param {Array<any>} newSections
+ * @param {TAnyObject} extraPatch - pluginData fields applied after the merge (refreshing, lastFullRefresh, ...)
+ * @param {TSectionRefreshMergeOptions} options
+ * @param {?TAnyObject} reminderDisplayById
+ * @param {string} changeMessage
+ * @returns {Promise<string>}
+ */
+export async function mergeRefreshedSectionsInWebView(
+  newSections: Array<any>,
+  extraPatch: TAnyObject,
+  options: TSectionRefreshMergeOptions,
+  reminderDisplayById: ?TAnyObject,
+  changeMessage: string,
+): Promise<string> {
+  if (typeof HTMLView === 'undefined' || typeof HTMLView.runJavaScript !== 'function') {
+    logWarn('mergeRefreshedSectionsInWebView', 'HTMLView API is not available; cannot merge sections')
+    return 'no-api'
+  }
+  if (!isHTMLWindowOpen(WEBVIEW_WINDOW_ID)) {
+    logWarn('mergeRefreshedSectionsInWebView', `Window ${WEBVIEW_WINDOW_ID} is not open; skipping merge`)
+    return 'no-window'
+  }
+  const incomingLiteral = JSON.stringify(JSON.stringify(newSections || []))
+  const extraLiteral = JSON.stringify(JSON.stringify(extraPatch || {}))
+  const optionsLiteral = JSON.stringify(JSON.stringify(options))
+  const reminderLiteral = JSON.stringify(JSON.stringify(reminderDisplayById || null))
+  const messageLiteral = JSON.stringify(changeMessage)
+  const jsCode = `
+    (function() {
+      try {
+        if (typeof globalSharedData === 'undefined' || !globalSharedData || !globalSharedData.pluginData) {
+          return 'no-data';
+        }
+        ${mergeSectionsForRefresh.toString()}
+        const incoming = JSON.parse(${incomingLiteral});
+        const extra = JSON.parse(${extraLiteral});
+        const opts = JSON.parse(${optionsLiteral});
+        const reminderPatch = JSON.parse(${reminderLiteral});
+        const pd = globalSharedData.pluginData;
+        pd.sections = mergeSectionsForRefresh(pd.sections, incoming, opts);
+        if (reminderPatch && typeof reminderPatch === 'object') {
+          pd.reminderDisplayById = Object.assign({}, pd.reminderDisplayById || {}, reminderPatch);
+        }
+        Object.assign(pd, extra);
+        const payload = Object.assign({}, globalSharedData, {
+          lastUpdated: { msg: 'UPDATE_DATA ' + ${messageLiteral}, date: new Date().toLocaleString() },
+        });
+        window.postMessage({ type: 'UPDATE_DATA', payload: payload }, '*');
+        return 'ok';
+      } catch (e) {
+        return 'err:' + (e && e.message ? e.message : String(e));
+      }
+    })();
+  `
+  const result: mixed = await HTMLView.runJavaScript(jsCode, WEBVIEW_WINDOW_ID)
+  const resultStr = result == null ? '' : String(result)
+  logInfo('mergeRefreshedSectionsInWebView', `result=${resultStr} changeMessage="${changeMessage}" sections=${String((newSections || []).length)}`)
+  return resultStr
+}
+
+/**
+ * Remove matching rows inside the open Dashboard and post UPDATE_DATA.
+ * Used after a task move so Last Week drops the line without reading the window back.
+ * @param {TAnyObject} spec
+ * @param {string} changeMessage
+ * @returns {Promise<string>} 'ok:N' or an error status
+ */
+export async function removeDisplayedItemsInWebView(spec: TAnyObject, changeMessage: string): Promise<string> {
+  if (typeof HTMLView === 'undefined' || typeof HTMLView.runJavaScript !== 'function') {
+    logWarn('removeDisplayedItemsInWebView', 'HTMLView API is not available; cannot remove items')
+    return 'no-api'
+  }
+  if (!isHTMLWindowOpen(WEBVIEW_WINDOW_ID)) {
+    logWarn('removeDisplayedItemsInWebView', `Window ${WEBVIEW_WINDOW_ID} is not open; skipping remove`)
+    return 'no-window'
+  }
+  const specLiteral = JSON.stringify(JSON.stringify(spec || {}))
+  const messageLiteral = JSON.stringify(changeMessage)
+  const jsCode = `
+    (function() {
+      try {
+        if (typeof globalSharedData === 'undefined' || !globalSharedData || !globalSharedData.pluginData) {
+          return 'no-data';
+        }
+        const spec = JSON.parse(${specLiteral});
+        const sections = globalSharedData.pluginData.sections || [];
+        let removed = 0;
+        const matches = (item) => {
+          if (!item) return false;
+          if (spec.kind === 'project') {
+            return item.itemType === 'project' && item.project && item.project.filename === spec.projectFilename;
+          }
+          if (spec.kind === 'reminder') {
+            if (spec.reminderId && item.itemType === 'reminder' && item.reminder && item.reminder.id === spec.reminderId) return true;
+            return spec.rowId && item.ID === spec.rowId;
+          }
+          if (spec.kind === 'task') {
+            const typeOk = item.itemType === 'open' || item.itemType === 'checklist';
+            if (typeOk && item.para && item.para.filename === spec.filename && item.para.content === spec.content) return true;
+            return spec.rowId && item.ID === spec.rowId;
+          }
+          return false;
+        };
+        sections.forEach((section) => {
+          if (!section || !Array.isArray(section.sectionItems)) return;
+          for (let i = section.sectionItems.length - 1; i >= 0; i--) {
+            if (!matches(section.sectionItems[i])) continue;
+            section.sectionItems.splice(i, 1);
+            if (typeof section.totalCount === 'number' && section.totalCount > 0) section.totalCount -= 1;
+            removed += 1;
+          }
+        });
+        if (spec.removeEmptySearch && Array.isArray(spec.emptySectionCodes)) {
+          for (let i = sections.length - 1; i >= 0; i--) {
+            const section = sections[i];
+            if (!section || spec.emptySectionCodes.indexOf(section.sectionCode) < 0) continue;
+            const len = section.sectionItems ? section.sectionItems.length : 0;
+            if (len === 0) sections.splice(i, 1);
+          }
+        }
+        globalSharedData.pluginData.sections = sections;
+        const payload = Object.assign({}, globalSharedData, {
+          lastUpdated: { msg: 'UPDATE_DATA ' + ${messageLiteral}, date: new Date().toLocaleString() },
+        });
+        window.postMessage({ type: 'UPDATE_DATA', payload: payload }, '*');
+        return 'ok:' + String(removed);
+      } catch (e) {
+        return 'err:' + (e && e.message ? e.message : String(e));
+      }
+    })();
+  `
+  const result: mixed = await HTMLView.runJavaScript(jsCode, WEBVIEW_WINDOW_ID)
+  const resultStr = result == null ? '' : String(result)
+  logInfo('removeDisplayedItemsInWebView', `result=${resultStr} changeMessage="${changeMessage}"`)
   return resultStr
 }
 

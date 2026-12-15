@@ -1,0 +1,231 @@
+// @flow
+//--------------------------------------------------------------
+// Shared Markdown -> HTML helpers for Preview, Dashboard, and others.
+// Mermaid fence prep + boot scripts lifted from np.Preview; conversion via showdown
+// (same options as getNoteContentAsHTML) or full note path when a TNote is available.
+// Last updated 2026-12-11 for Dashboard What's New / shared Preview path
+//--------------------------------------------------------------
+
+import showdown from 'showdown'
+import { getNoteContentAsHTML } from '@helpers/HTMLView'
+import { logWarn } from '@helpers/dev'
+
+export const MERMAID_OFFLINE_FILENAME = 'mermaid@11.16.1.min.js'
+
+export const SHOWDOWN_CONVERTER_OPTIONS = {
+  emoji: true,
+  footnotes: true,
+  ghCodeBlocks: true,
+  strikethrough: true,
+  tables: true,
+  tasklists: true,
+  metadata: false,
+  requireSpaceBeforeHeadingText: true,
+  simpleLineBreaks: true,
+}
+
+export type TPrepareMermaidFencesResult = {
+  markdown: string,
+  includesMermaid: boolean,
+}
+
+export type TRenderMarkdownContentOptions = {
+  /** When false, skip Mermaid fence rewrite. Default true. */
+  mermaid?: boolean,
+  /** Plugin id for rewriting relative image src (e.g. jgclark.Dashboard). */
+  pluginId?: string,
+  /** Extra Markdown appended after content (e.g. README footer). */
+  appendFooterMarkdown?: string,
+  /** When true, prepend showdown img max-size style (default true for string path). */
+  includeImgStyle?: boolean,
+}
+
+export type TRenderMarkdownContentResult = {
+  html: string,
+  includesMermaid: boolean,
+}
+
+/**
+ * Rewrite ``` mermaid fenced blocks to <pre class='mermaid'> ... </pre>
+ * so showdown leaves them alone and the WebView can run mermaid.run().
+ * @param {string} content
+ * @returns {TPrepareMermaidFencesResult}
+ */
+export function prepareMermaidFences(content: string): TPrepareMermaidFencesResult {
+  const lines = content.split('\n')
+  let includesMermaid = false
+  let inMermaidCodeblock = false
+  for (let i = 0; i < lines.length; i++) {
+    if (inMermaidCodeblock && lines[i].trim() === '```') {
+      lines[i] = '</pre>'
+      inMermaidCodeblock = false
+    }
+    if (!inMermaidCodeblock && lines[i].trim().match(/```\s*mermaid/)) {
+      lines[i] = "<pre class='mermaid'>"
+      inMermaidCodeblock = true
+      includesMermaid = true
+    }
+  }
+  return { markdown: lines.join('\n'), includesMermaid }
+}
+
+/**
+ * Build Mermaid boot script for an HTML window or WebView.
+ * Tries CDN Mermaid 11.x first; falls back to a local UMD path.
+ * @param {string} theme - Mermaid theme name (e.g. 'default' | 'dark')
+ * @param {string} localUmdSrc - script src for offline UMD (relative to the HTML document)
+ * @returns {string} HTML module script tag
+ */
+export function getMermaidBootScript(theme: string = 'default', localUmdSrc: string = `./${MERMAID_OFFLINE_FILENAME}`): string {
+  return `
+<script type="module">
+const theme = ${JSON.stringify(theme)};
+const CDN = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+const LOCAL = ${JSON.stringify(localUmdSrc)};
+
+async function loadLocalUmd() {
+  await new Promise((resolve, reject) => {
+    const s = document.createElement('script')
+    s.src = LOCAL
+    s.onload = resolve
+    s.onerror = reject
+    document.head.appendChild(s)
+  })
+  return window.mermaid
+}
+
+async function getMermaid() {
+  try {
+    return (await import(CDN)).default
+  } catch (_e) {
+    return await loadLocalUmd()
+  }
+}
+
+const mermaid = await getMermaid()
+mermaid.initialize({ startOnLoad: false, theme })
+await mermaid.run()
+</script>
+`
+}
+
+/**
+ * MathJax script tag used by np.Preview (relative to saved preview HTML).
+ * @param {string} src - path to tex-chtml.js
+ * @returns {string}
+ */
+export function getMathJaxScriptTag(src: string = 'tex-chtml.js'): string {
+  return `
+<script type="text/javascript" id="MathJax-script" async
+  src="${src}">
+</script>
+`
+}
+
+/**
+ * Add `.externalLink` so Markdown links use the same Dashboard.css rule as task rows.
+ * `<code>` and `<strong>` stay as showdown emits them; theme CSS styles `code, .code` and `b, strong`.
+ * @param {string} html
+ * @returns {string}
+ */
+export function applyThemeClassesToMarkdownHtml(html: string): string {
+  return html.replace(/<a\b([^>]*?)>/gi, (open, attrs) => addClassToOpenTag(open, attrs, 'externalLink'))
+}
+
+/**
+ * Add a class to an opening tag when it is not already there.
+ * @param {string} openTag
+ * @param {string} attrs
+ * @param {string} className
+ * @returns {string}
+ */
+function addClassToOpenTag(openTag: string, attrs: string, className: string): string {
+  const classMatch = attrs.match(/\bclass=(["'])([^"']*)\1/)
+  if (classMatch) {
+    const classes = classMatch[2].split(/\s+/)
+    if (classes.includes(className)) return openTag
+    return openTag.replace(classMatch[0], `class=${classMatch[1]}${className} ${classMatch[2]}${classMatch[1]}`)
+  }
+  const tagName = openTag.match(/^<([a-zA-Z0-9]+)/)
+  const name = tagName ? tagName[1] : 'span'
+  return `<${name} class="${className}"${attrs}>`
+}
+
+export function markdownStringToHtml(markdown: string, includeImgStyle: boolean = true): string {
+  const converter = new showdown.Converter(SHOWDOWN_CONVERTER_OPTIONS)
+  let body = applyThemeClassesToMarkdownHtml(converter.makeHtml(markdown))
+  if (includeImgStyle) {
+    body = `<style>img { background: white; max-width: 100%; max-height: 100%; }</style>${body}`
+  }
+  return body
+}
+
+/**
+ * Rewrite relative / bare image src to WebView-relative plugin paths.
+ * Leaves http(s), data:, and absolute paths alone.
+ * @param {string} html
+ * @param {string} pluginId
+ * @returns {string}
+ */
+export function rewritePluginRelativeImageSrcs(html: string, pluginId: string): string {
+  if (!pluginId) return html
+  return html.replace(/<img\b([^>]*?)\bsrc=["']([^"']+)["']([^>]*)>/gi, (full, before, src, after) => {
+    const trimmed = String(src).trim()
+    if (
+      trimmed.startsWith('http://') ||
+      trimmed.startsWith('https://') ||
+      trimmed.startsWith('data:') ||
+      trimmed.startsWith('../') ||
+      trimmed.startsWith('/')
+    ) {
+      return full
+    }
+    const rewritten = `../${pluginId}/${trimmed}`
+    return `<img${before}src="${rewritten}"${after}>`
+  })
+}
+
+/**
+ * Render Markdown content to HTML for Preview / Dashboard / others.
+ * When note is set, uses full getNoteContentAsHTML (vault images, NP polish).
+ * When note is null, uses showdown string path + optional plugin-relative image rewrite.
+ * @param {string} content
+ * @param {?TNote} note
+ * @param {TRenderMarkdownContentOptions} options
+ * @returns {Promise<TRenderMarkdownContentResult>}
+ */
+export async function renderMarkdownContentToHTML(
+  content: string,
+  note: ?TNote,
+  options: TRenderMarkdownContentOptions = {},
+): Promise<TRenderMarkdownContentResult> {
+  const useMermaid = options.mermaid !== false
+  let working = content
+  const footerMarkdown = options.appendFooterMarkdown
+  if (footerMarkdown) {
+    working = `${working.trimEnd()}\n\n${footerMarkdown.trim()}\n`
+  }
+
+  let includesMermaid = false
+  if (useMermaid) {
+    const prepared = prepareMermaidFences(working)
+    working = prepared.markdown
+    includesMermaid = prepared.includesMermaid
+  }
+
+  let html: string
+  if (note) {
+    html = applyThemeClassesToMarkdownHtml((await getNoteContentAsHTML(working, note)) ?? '')
+  } else {
+    html = markdownStringToHtml(working, options.includeImgStyle !== false)
+    if (options.pluginId) {
+      html = rewritePluginRelativeImageSrcs(html, options.pluginId)
+    }
+  }
+
+  if (!html) {
+    logWarn('markdownContentToHTML', 'renderMarkdownContentToHTML produced empty HTML')
+  }
+
+  return { html, includesMermaid }
+}

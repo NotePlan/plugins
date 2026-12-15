@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for tasks
 // Called by TaskItem component
-// Last updated 2026-12-08 for v2.7.1 by @jgclark & Cursor (Close sits at the bottom left of the open child lines)
+// Last updated 2026-12-11 for v2.7.0.b7 by @jgclark & @CursorAI
 //--------------------------------------------------------------------------
 // Notes:
 // - onClose & detailsMessageObject are passed down from Dashboard.jsx::handleDialogClose
@@ -17,10 +17,11 @@ import DialogMenuButton from './DialogMenuButton.jsx'
 import { resolveSectionCodesToRefresh } from './dialogRefreshHelpers.js'
 import ItemNoteLink from './ItemNoteLink.jsx'
 import { buildReactSettingsAfterIPAdvance, ipItemsHaveBeenSkipped, withUpdatedItemContent } from './interactiveProcessingHelpers.js'
-import { findLatestLineContent, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, mapRenderedOffsetToRaw } from './taskDialogHelpers.js'
+import { DASHBOARD_BUSY_TOAST, findLatestLineContent, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, itemHasWeekDate, mapRenderedOffsetToRaw, releaseNarrowDialogPosition } from './taskDialogHelpers.js'
 import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
 import { playDialogEnterAnimation as playIPEnterAnimation, playDialogExitAnimation as playIPExitAnimation } from './dialogTransitions.js'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
+import MoveToNoteDialog from './MoveToNoteDialog.jsx'
 import TaskChildrenEditor from './TaskChildrenEditor.jsx'
 import { getTextOffsetAtPoint } from './textOffsetAtPoint.js'
 import { getTodaysDateHyphenated, hyphenatedDateString } from '@helpers/dateTime'
@@ -46,8 +47,8 @@ type DialogButtonProps = {
   description?: string,
   icons?: Array<{ className: string, position: 'left' | 'right' }>,
   sectionCodesToRefresh?: Array<TSectionCodeOrLogical>,
-  /** Reschedule buttons: 'day' ones are always shown; 'later' (week/month/quarter) ones go in the 'Later' menu */
-  group?: 'day' | 'later',
+  /** 'day' and 'week' are segmented groups. 'today' is a lone button beside the week group. 'later' is the menu. */
+  group?: 'day' | 'week' | 'today' | 'later',
 }
 
 type EditableInputHandle = { getValue: () => string }
@@ -111,6 +112,7 @@ function useOnScreenKeyboardVisible(enabled: boolean): boolean {
  */
 function liftDialogToFit(dialog: ?HTMLElement, why: string): void {
   if (!dialog) return
+  if (releaseNarrowDialogPosition(dialog)) return
   const rect = dialog.getBoundingClientRect()
   const headerHeight = parseInt(getComputedStyle((document.documentElement: any)).getPropertyValue('--noteplan-header-height') || '0', 10)
   const newTop = getTopAfterDialogGrows(rect.top, rect.height, window.visualViewport?.height ?? window.innerHeight, 40 + headerHeight, 12)
@@ -149,7 +151,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const [contentHasChanged, setContentHasChanged] = useState(false) // used to track if the content has changed
   const [editorFocused, setEditorFocused] = useState(false)
   const [editorKey, setEditorKey] = useState(0) // bumped to remount the editor (Revert)
-  const { sendActionToPlugin, reactSettings, setReactSettings, dashboardSettings, pluginData } = useAppContext()
+  const { sendActionToPlugin, dispatch, reactSettings, setReactSettings, dashboardSettings, pluginData } = useAppContext()
 
   // The item text shows formatted (as on Dashboard rows) until you choose to edit it, which swaps in the raw text editor
   const [showRawText, setShowRawText] = useState(false)
@@ -162,6 +164,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const [savedChildCount, setSavedChildCount] = useState<?number>(null)
   // Bumped by 'Add text note': the lines-underneath box opens (if needed) in raw mode with the caret on a new last line
   const [childrenEditRequest, setChildrenEditRequest] = useState(0)
+  // Move to Note: chooser stays in this window. CommandBar does not appear over the Dashboard.
+  const [moveChooserOpen, setMoveChooserOpen] = useState(false)
 
   // While the lines underneath are shown, the dialog grows as they load and as you type: keep it on screen
   useEffect(() => {
@@ -340,7 +344,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
 
   // Set standard list of buttons to render.
   // ITEM_ORIG_SECTION resolves at click time to the open item's sectionCode (source section to refresh).
-  const buttons: Array<DialogButtonProps> = [
+  let buttons: Array<DialogButtonProps> = [
     { label: 'today', group: 'day', controlStr: 't', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT'], description: 'Re-schedule to today' },
     { label: '+1d', group: 'day', controlStr: '+1d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], description: 'Re-schedule to tomorrow' },
     { label: '+1b', group: 'day', controlStr: '+1b', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], description: 'Re-schedule to next business day' },
@@ -370,8 +374,31 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     }
   }
 
-  // Day buttons are always visible; the rarer week/month/quarter ones live in the 'Later' menu
-  const dayButtons = buttons.filter((b) => b.group !== 'later')
+  // A week date (weekly note, or scheduled >YYYY-Www) uses week steps. Day steps would turn it into a day date.
+  // today sits beside the week group. next week and +2w leave Later; Last Week also promotes this week into the group.
+  if (itemHasWeekDate(String(para?.content ?? content ?? ''), filename)) {
+    const inLastWeek = Boolean(sectionCodes?.includes('LW'))
+    const promoted = inLastWeek ? ['+0w', '+1w', '+2w'] : ['+1w', '+2w']
+    const laterForWeek = buttons.filter((b) => b.group === 'later' && !promoted.includes(b.controlStr))
+    const weekGroup: Array<DialogButtonProps> = [
+      { label: 'next week', group: 'week', controlStr: '+1w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next week' },
+      { label: '+2w', group: 'week', controlStr: '+2w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 2 weeks later' },
+      { label: '+3w', group: 'week', controlStr: '+3w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 3 weeks later' },
+    ]
+    if (inLastWeek) {
+      weekGroup.unshift({ label: 'this week', group: 'week', controlStr: '+0w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'W'], description: 'Re-schedule to this week' })
+    }
+    buttons = [
+      { label: 'today', group: 'today', controlStr: 't', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DT'], description: 'Re-schedule to today' },
+      ...weekGroup,
+      ...laterForWeek,
+    ]
+  }
+
+  // Day steps share one segment. A week date puts today on its own and the week steps in a second segment.
+  const visibleDateButtons = buttons.filter((b) => b.group !== 'later')
+  const standaloneToday = visibleDateButtons.find((b) => b.group === 'today')
+  const groupedDateButtons = visibleDateButtons.filter((b) => b.group !== 'today')
   const laterButtons = buttons.filter((b) => b.group === 'later')
 
   // 'Complete then' completes on para.dueDate, so name that date on the button. Also show a due/overdue status line.
@@ -471,7 +498,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
 
   // Now filter out some that cannot be shown:
   // - on iOS/iPadOS those requiring the CommandBar; this is not available while the window is open
-  // - it used to be ['Move to', 'New Task'], but now I'm doing these without the CommandBar, so it's now [].
+  // Move to Note uses MoveToNoteDialog in this window. CommandBar does not appear over the Dashboard.
   const buttonsToHideOnMobile: Array<string> = []
   let otherControlButtons: Array<DialogButtonProps> = initialOtherControlButtons.filter((button): boolean => (isDesktop ? true : !buttonsToHideOnMobile.includes(button.label)))
   // And 'unsched' button makes no sense on a calendar note
@@ -537,7 +564,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   function handleSaveTextAndStay() {
     const pendingText = getPendingTextEdit()
     if (pendingText) {
-      sendActionToPlugin(
+      const sent = sendActionToPlugin(
         'updateItemContent',
         {
           ...getMessageWithCurrentContent(),
@@ -549,6 +576,10 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
         `Dialog requesting call to updateItemContent (staying open)`,
         true,
       )
+      if (!sent) {
+        dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+        return
+      }
       setSavedContent(pendingText)
       // Keep React's copies of this item (the open dialog's, and the IP list's) in step, so coming back to it shows the new text
       setReactSettings((prev) => withUpdatedItemContent(prev, ID, pendingText))
@@ -687,6 +718,11 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   }
 
   function handleButtonClick(event: MouseEvent | KeyboardEvent, controlStr: string, handlingFunction: string, sectionCodesToRefresh: Array<TSectionCodeOrLogical>) {
+    if (controlStr === 'movetonote') {
+      logDebug('DialogForTaskItems', 'Move to note: opening the note chooser in the Dashboard window')
+      setMoveChooserOpen(true)
+      return
+    }
     if (controlStr === 'qath' && openAddDialogForNewTask()) return
     // Add text note asks for the text first. The text arrives on the second call, after the prompt is submitted.
     // Add text note: type it in the lines-underneath box, which saves it with the rest of those lines
@@ -723,7 +759,10 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
           updatedContent: inputValue,
           sectionCodes: sectionCodesToSend,
         }
-        sendActionToPlugin('updateItemContent', dataToSend, `Dialog requesting call to updateItemContent`, true)
+        if (!sendActionToPlugin('updateItemContent', dataToSend, `Dialog requesting call to updateItemContent`, true)) {
+          dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+          return
+        }
         setSavedContent(inputValue)
       } else {
         logDebug('DialogForTaskItems/handleButtonClick', ` - skipping no-op updateItemContent (content unchanged)`)
@@ -743,7 +782,12 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       if (contentActuallyChanged) {
         logDebug(`DialogForTaskItems/handleButtonClick`, ` - also sending content update with ${handlingFunction}: {${currentContent}} -> {${inputValue}}`)
       }
-      sendActionToPlugin(handlingFunction, dataToSend, `Dialog requesting call to ${handlingFunction}`, true)
+      // A refused send must not close the dialog or move Interactive Processing on: that action never ran (#805)
+      if (!sendActionToPlugin(handlingFunction, dataToSend, `Dialog requesting call to ${handlingFunction}`, true)) {
+        logDebug('DialogForTaskItems/handleButtonClick', `- "${handlingFunction}" not sent (plugin busy); staying on this item`)
+        dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+        return
+      }
       setContentHasChanged(false)
     }
 
@@ -922,7 +966,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     // turn into 8601 format
     // const isoDateStr = date.toISOString().split('T')[0]
     const isoDateStr = hyphenatedDateString(date) // to avoid TZ issues
-    sendActionToPlugin(
+    const sent = sendActionToPlugin(
       dateChangeFunctionToUse,
       // Pass any unsaved text edit too, so it isn't lost (bridgeClickDashboardItem applies it first)
       { ...getMessageWithCurrentContent(), actionType: dateChangeFunctionToUse, controlStr: isoDateStr, updatedContent: getPendingTextEdit() },
@@ -932,6 +976,11 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     // reset the calendar picker after some time or in the next render cycle so it forgets the last selected date
     setResetCalendar(true)
     setTimeout(() => setResetCalendar(false), 0)
+    // A refused send must not close the dialog or move Interactive Processing on: the reschedule never ran (#805)
+    if (!sent) {
+      dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+      return
+    }
     closeDialog()
   }
 
@@ -985,7 +1034,11 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const outcomeControlStrs = ['completetask', 'commpletethen', 'canceltask', 'movetonote']
   const outcomeButtons = otherControlButtons.filter((b) => outcomeControlStrs.includes(b.controlStr))
   const priorityButtons = otherControlButtons.filter((b) => b.controlStr === 'priup' || b.controlStr === 'pridown')
-  const otherEditButtons = otherControlButtons.filter((b) => !outcomeControlStrs.includes(b.controlStr) && !b.controlStr.startsWith('pri') && b.controlStr !== 'qath' && b.controlStr !== 'addtextnote')
+  const otherEditButtons = otherControlButtons.filter(
+    (b) => !outcomeControlStrs.includes(b.controlStr) && !b.controlStr.startsWith('pri') && b.controlStr !== 'qath' && b.controlStr !== 'addtextnote' && b.controlStr !== 'unsched',
+  )
+  // Unschedule lives on the Move row (hidden on calendar notes, where the date is the note itself)
+  const unscheduleButton = otherControlButtons.find((b) => b.controlStr === 'unsched')
   // Add item. Add text note stays in the filter so uncommenting its button puts it after Add item.
   const addButtons = otherControlButtons.filter((b) => b.controlStr === 'qath' || b.controlStr === 'addtextnote')
   const completeButton = outcomeButtons.find((b) => b.controlStr === 'completetask')
@@ -1120,7 +1173,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
           {isTouchDevice ? (
             <div className="taskQuickStrip">
               {completeButton ? renderActionButton(completeButton, 'quickComplete') : null}
-              {dayButtons.slice(0, 2).map(renderDateButton)}
+              {visibleDateButtons.slice(0, 2).map(renderDateButton)}
               <button className="PCButton keyboardButton" title="Hide the keyboard and show all actions" aria-label="Hide keyboard and show all actions" onClick={dismissKeyboard}>
                 <i className="fa-regular fa-keyboard-down"></i>
               </button>
@@ -1131,7 +1184,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
           <div className="taskDialogSection">
             <div className="taskDialogLabel">{resched ? 'Reschedule' : 'Move to'}</div>
             <div id="itemControlDialogMoveControls" className="taskDialogControls taskRescheduleControls">
-              <div className="buttonSegment daySegment">{dayButtons.map(renderDateButton)}</div>
+              {standaloneToday ? renderDateButton(standaloneToday) : null}
+              {groupedDateButtons.length > 0 ? <div className="buttonSegment daySegment">{groupedDateButtons.map(renderDateButton)}</div> : null}
               {laterButtons.length > 0 ? (
                 <DialogMenuButton
                   className="laterMenu"
@@ -1157,6 +1211,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                 iconClassName="fa-regular fa-calendar-plus"
                 buttonText="Pick date"
               />
+              {unscheduleButton ? renderActionButton(unscheduleButton) : null}
             </div>
           </div>
 
@@ -1207,10 +1262,38 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
               onRequestOpen={handleChildrenOpenRequest}
               onRequestClose={handleChildrenClose}
               open={childrenOpen}
+              hasChild={Boolean(para?.hasChild)}
             />
           </div>
         </div>
       </dialog>
+      {moveChooserOpen ? (
+        <MoveToNoteDialog
+          content={itemContent}
+          onCancel={() => setMoveChooserOpen(false)}
+          onMove={(fields) => {
+            const pendingText = getPendingTextEdit()
+            const sent = sendActionToPlugin(
+              'moveToNote',
+              {
+                ...getMessageWithCurrentContent(),
+                actionType: 'moveToNote',
+                controlStr: 'movetonote',
+                updatedContent: pendingText,
+                sectionCodes: thisSectionCode ? [thisSectionCode] : [],
+                ...fields,
+              },
+              'Move to note',
+              true,
+            )
+            if (sent) {
+              setMoveChooserOpen(false)
+              closeDialog(false)
+            }
+            return sent
+          }}
+        />
+      ) : null}
     </>
   )
 }

@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Pure helpers for the task actions / Interactive Processing dialog (DialogForTaskItems).
 // Kept free of NotePlan API calls so they run in the WebView and in jest.
-// Last updated 2026-12-02 for v2.7.0 by @dwertheimer & @Claude (click-to-caret mapping)
+// Last updated 2026-12-11 for v2.7.0.b7 by @jgclark & @CursorAI
 //--------------------------------------------------------------------------
 
 import { RE_FIRST_SCHEDULED_DATE_CAPTURE } from '@helpers/regex'
@@ -101,6 +101,21 @@ function getNonDayScheduledPeriod(content: string, filename: ?string): ?string {
   return null
 }
 
+const RE_WEEK_PERIOD = /^\d{4}-W\d{2}$/
+
+/**
+ * True when the item is dated to a week: scheduled `>YYYY-Www`, or it lives in a weekly note
+ * and has no day schedule of its own. Month, quarter, and year periods are not week dates.
+ * Required to accurately determine week dated tasks in Priority, Search, Tags Sections.
+ * @param {string} content
+ * @param {?string} filename
+ * @returns {boolean}
+ */
+export function itemHasWeekDate(content: string, filename: ?string): boolean {
+  const period = getNonDayScheduledPeriod(content ?? '', filename)
+  return period != null && RE_WEEK_PERIOD.test(period)
+}
+
 /**
  * ISO date that is `days` after todayISO (negative for earlier).
  * @param {string} todayISO
@@ -158,6 +173,26 @@ export function getDueStatus(
   if (diff < 0) return { text: `${pluralDays(-diff)} overdue · scheduled ${shortDate}`, isUrgent: true }
   if (diff === 0) return { text: 'Scheduled for today', isUrgent: false }
   return { text: `Scheduled ${shortDate}`, isUrgent: false }
+}
+
+/** Matches the phone dialog frame in DashboardDialog.css (`width <= 500px`). */
+export const NARROW_DIALOG_MAX_WIDTH = 500
+
+/**
+ * On a phone-width viewport the stylesheet owns left, top, and width.
+ * Clear any inline position so those rules apply, and report that the caller should stop.
+ * @param {?HTMLElement} dialog
+ * @returns {boolean} true when the viewport is narrow and the caller should not set a position
+ */
+export function releaseNarrowDialogPosition(dialog: ?HTMLElement): boolean {
+  const viewportWidth = window.visualViewport?.width ?? window.innerWidth
+  if (viewportWidth > NARROW_DIALOG_MAX_WIDTH) return false
+  if (dialog) {
+    dialog.style.left = ''
+    dialog.style.top = ''
+    dialog.style.width = ''
+  }
+  return true
 }
 
 /**
@@ -274,4 +309,11 @@ export function findLatestLineContent(sections: ?Array<any>, dialogPara: ?{ +fil
     }
   }
   return null
+}
+
+/** Shown when the WebView refused to send a dialog action because the plugin is still busy (#805). */
+export const DASHBOARD_BUSY_TOAST = {
+  type: 'WARN',
+  msg: 'Dashboard is still busy with the last action. Please try again.',
+  timeout: 4000,
 }

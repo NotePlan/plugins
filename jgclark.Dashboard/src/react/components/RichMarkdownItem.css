@@ -1,0 +1,59 @@
+/* Layout for a Markdown body (What's New and Info share this; neither has its own stylesheet).
+   Colour comes from the theme CSS already used by other sections:
+   h1–h4, code/.code, b/strong, and .externalLink in Dashboard.css.
+   Those rules do not set document spacing, image size, or a fenced-code box
+   (NotePlan draws that box itself; theme .code is only the inline chip). */
+
+.richMarkdownItemRow {
+  align-items: flex-start; /* a multi-line body; other rows stay baseline */
+}
+
+.richMarkdownContent {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 0.25rem 0.15rem 0.5rem;
+}
+
+.richMarkdownContent h1,
+.richMarkdownContent h2,
+.richMarkdownContent h3,
+.richMarkdownContent h4 {
+  margin: 0.6rem 0 0.35rem;
+}
+
+.richMarkdownContent p {
+  margin: 0.35rem 0;
+}
+
+.richMarkdownContent ul,
+.richMarkdownContent ol {
+  margin: 0.35rem 0;
+  padding-inline-start: 1.4rem;
+}
+
+.richMarkdownContent li {
+  margin: 0.15rem 0;
+}
+
+/* Release-note screenshots are wide and often sit on a white canvas. Theme CSS has no img rule. */
+.richMarkdownContent img {
+  background: white;
+  border: 1px solid rgb(from var(--divider-color) r g b / 0.6);
+  border-radius: 4px;
+  display: block;
+  margin: 0.5rem 0;
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.richMarkdownContent pre {
+  margin: 0.5rem 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.richMarkdownContent pre.mermaid {
+  background: var(--bg-alt-color);
+  border-radius: 4px;
+  padding: 0.5rem;
+}

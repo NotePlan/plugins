@@ -30,6 +30,8 @@ type Props = {
   onSaved: (lineCount: number) => void,
   /** When false, the text area is hidden and lineCountLabel is shown in its place */
   open: boolean,
+  /** From the Dashboard's item data. Chooses the closed-row label without asking the plugin (#805). */
+  hasChild?: boolean,
   /** Closed-row button: true asks to open ready to add lines, false just shows them */
   onRequestOpen: (addLines: boolean) => void,
   /** Hide the text area */
@@ -62,7 +64,7 @@ function scrollCaretIntoView(ta: HTMLTextAreaElement, caret: number): void {
   ta.scrollIntoView({ block: 'nearest' })
 }
 
-function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editRequest, onSaved, open, onRequestOpen, onRequestClose }: Props): React.Node {
+function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editRequest, onSaved, open, hasChild, onRequestOpen, onRequestClose }: Props): React.Node {
   const requestFromPlugin = usePluginRequest()
   const { dashboardSettings, pluginData } = useAppContext()
   const textareaRef = useRef<?HTMLTextAreaElement>(null)
@@ -72,7 +74,9 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
   const keepCaretRef = useRef<?{ start: number, end: number }>(null)
   const handledEditRequestRef = useRef(0)
 
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
+  // True once the lines have been read for this item. Until then the closed row uses hasChild.
+  const [loaded, setLoaded] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<?string>(null)
   const [originalLines, setOriginalLines] = useState<Array<string>>([])
@@ -102,6 +106,7 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
     setOriginalLines(lines)
     setOriginalText(text)
     setDraft(text)
+    setLoaded(true)
   }
 
   const load = async () => {
@@ -121,21 +126,26 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
     }
   }
 
-  // Fetch fresh from the note each time (the Dashboard's data only says whether there are children)
+  // Fetch fresh from the note, but only once the row is opened. Fetching on mount sent a REQUEST at
+  // every Interactive Processing step, straight into the previous item's still-running action,
+  // which deadlocked the plugin (#805). The closed row's label comes from hasChild instead.
   useEffect(() => {
-    load()
+    setLoaded(false)
   }, [filename, lineIndex])
+  useEffect(() => {
+    if (open && !loaded && !loading) load()
+  }, [open, loaded, filename, lineIndex])
 
   // 'Add text note': once loaded, go raw with the caret on a new last line
   useEffect(() => {
-    if (loading || editRequest === 0 || editRequest === handledEditRequestRef.current) return
+    if (loading || !loaded || editRequest === 0 || editRequest === handledEditRequestRef.current) return
     handledEditRequestRef.current = editRequest
     const base = draft.replace(/\n+$/, '')
     const next = base === '' ? '' : `${base}\n`
     pendingSelectionRef.current = { start: next.length, end: next.length }
     setDraft(next)
     setShowRaw(true)
-  }, [editRequest, loading])
+  }, [editRequest, loading, loaded])
 
   // Put the caret where we want it after the textarea appears or we changed its text (Tab, Return, click-to-edit).
   // Also put it back when a re-render blurs the field: the first character makes the note dirty, which used to
@@ -244,7 +254,7 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
   // Closed: one action button, same style as the dialog's other buttons. No lines yet offers to add them;
   // otherwise it opens the lines to add or edit.
   if (!open) {
-    const noChildLines = lineCountLabel(draft) === 'None'
+    const noChildLines = loaded ? lineCountLabel(draft) === 'None' : !hasChild
     let closedBody = null
     if (loading) {
       closedBody = (

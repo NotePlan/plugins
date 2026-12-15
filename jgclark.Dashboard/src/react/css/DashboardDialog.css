@@ -1,9 +1,9 @@
 /**
   CSS for the items Actions Dialog
-  Last updated 2026-12-04 for v2.7.0 by @dwertheimer & @Claude, tweaked by @jgclark & CursorAI
+  Last updated 2026-12-13 for v2.7.0.b8 by @jgclark + @CursorAI
 
   Shared chrome, then task + project (the reminder dialog also has .taskControlDialog),
-  then reminder-only overrides, then the compact-density reset.
+  then reminder-only overrides. Compact density is not applied to these dialogs.
   */
 
 /* ------------------------------------------------------------------ */
@@ -246,7 +246,7 @@ dialog:modal {
 /* ------------------------------------------------------------------ */
 
 :is(.taskControlDialog, .projectControlDialog) {
-  --td-h: 1.75rem;          /* control height */
+  --td-h: 1.65rem;          /* control height */
   --td-gap: 0.4rem;         /* gap between controls */
   --td-section-gap: 0.65rem;/* gap between sections */
   --td-pad: 0.75rem;        /* dialog body padding */
@@ -424,7 +424,7 @@ dialog:modal {
   }
 
   .rdp-month {
-    margin: 0 !important;
+    margin: 0;
   }
 
   .rdp-caption {
@@ -440,10 +440,11 @@ dialog:modal {
     order: -1;
   }
 
-  .rdp-nav {
+  /* .dashboard prefix beats CalendarPicker.css `.dashboard .rdp-nav { position: absolute }`. */
+  .dashboard & .rdp-nav {
     display: inline-flex;
     gap: 0.25rem;
-    position: static !important;
+    position: static;
     scale: 1;
   }
 
@@ -776,15 +777,15 @@ dialog:modal {
 }
 
 /* Project-only. The note title and review interval share one flex item (the tooltip wrapper).
-   Its inline style is display:inline, which would baseline-align the name under the circle. */
+   A plain inline wrapper would baseline-align the name under the circle. */
 .projectControlDialog {
   /* The project dialog does not set a fixed icon width, so padding is the gap. */
   .dialogTitle .noteTitle > i {
-    padding-inline-end: 0.35rem !important;
+    padding-inline-end: 0.35rem;
   }
 
-  .dialogTitle > span {
-    display: inline-flex !important;
+  .dialogTitle > .tooltipMeasure {
+    display: inline-flex;
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
@@ -807,7 +808,7 @@ dialog:modal {
   /* .projectIcon is align-self:start for dashboard rows; in this bar it shares the row's centre line */
   .projectIcon {
     align-self: center;
-    margin-block-start: 0 !important;
+    margin-block-start: 0;
     margin-right: 0;
     flex: none;
     display: flex;
@@ -849,11 +850,6 @@ dialog:modal {
     font-size: 0.85rem;
     line-height: 1.3;
   }
-}
-
-/* Compact density scales this SVG from the top, which lifts the circle off the name */
-.density-compact .projectControlDialog .svg-pi-wrapper {
-  transform: none;
 }
 
 /* In heading of DialogForProjectItems */
@@ -931,9 +927,9 @@ dialog:modal {
     --td-pad: 0.65rem;
     --td-radius: 9px;
     --td-font: 0.9rem;
-    left: 6px !important;
-    top: 6px !important;
-    width: calc(100vw - 12px) !important;
+    left: 6px;
+    top: 6px;
+    width: calc(100vw - 12px);
     max-width: none;
     max-height: calc(100dvh - 12px);
     overflow-y: auto;
@@ -1085,44 +1081,6 @@ dialog:modal {
   /* Keep the time field at the same size, or iOS zooms the dialog when it focuses */
   .reminderControlDialog .reminderTimeInput {
     font-size: 11pt;
-  }
-}
-
-/* Override items from main Dashboard.css for slightly different context this is used.
-   ItemRow.css cancels this on project rows. */
-.projectIcon {
-  margin-block-start: 3px !important;
-}
-
-/* --------------------------------------------------------------------- */
-/* Compact Display Density must not change task / reminder / project /   */
-/* add-task edit dialogs (they sit under .dashboard-app.density-compact) */
-/* --------------------------------------------------------------------- */
-.density-compact :is(.itemControlDialog, .projectControlDialog, .add-to-any-note-dialog) {
-  .fa-fw {
-    width: 1rem;
-  }
-
-  .PCButton {
-    font-size: 0.85rem;
-    line-height: 1.2rem;
-  }
-
-  .BorderlessButton {
-    font-size: calc(0.95rem * 1.1);
-  }
-
-  :is(
-    .dropdown-select-label,
-    .dropdown-select-input-container > input[type="text"],
-    .dropdown-select-dropdiv,
-    .dropdown-select-option,
-    .dropdown-select-option .option-label,
-    .dropdown-select-chooser-dropdown,
-    .dropdown-select-chooser-option,
-    .dropdown-select-chooser-value-display
-  ) {
-    line-height: normal;
   }
 }
 

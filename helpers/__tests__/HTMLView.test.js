@@ -21,6 +21,23 @@ const FILE = `${colors.yellow('helpers/NPSyncedCopies')}`
 
 describe(`${FILE}`, () => {
   /*
+   * buildHTMLWindowPostMessageJS()
+   */
+  describe('buildHTMLWindowPostMessageJS()', () => {
+    test('returns a short string after posting so runJavaScript can resume', () => {
+      const payload = JSON.stringify(JSON.stringify({ type: 'INFO', msg: 'refresh LW', timeout: 10000 }))
+      const toastJs = h.buildHTMLWindowPostMessageJS('SHOW_TOAST', payload)
+      expect(toastJs).toContain("type: 'SHOW_TOAST'")
+      expect(toastJs).toContain('setTimeout(function() { window.postMessage(messageObj, \'*\'); }, 0);')
+      expect(toastJs).toContain("return 'ok';")
+      expect(toastJs).toContain("return 'err';")
+      const updateJs = h.buildHTMLWindowPostMessageJS('UPDATE_DATA', payload)
+      expect(updateJs).toContain('window.postMessage(messageObj, \'*\');')
+      expect(updateJs).not.toContain('setTimeout')
+    })
+  })
+
+  /*
    * generateScriptTags()
    */
   describe('generateScriptTags()' /* function */, () => {

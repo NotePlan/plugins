@@ -10,30 +10,27 @@ import { SYNTHETIC_SECTION_CODES, WEBVIEW_WINDOW_ID } from './constants'
 import { updateDoneCountsFromChangedNotes } from './countDoneTasks'
 import {
   getDashboardSettingsForOpenWebView,
-  getDisplayListOfSectionCodes,
   getNotePlanSettings,
   handlerResult,
-  mergeSections,
+  mergeRefreshedSectionsInWebView,
   setPluginData,
   isTBSectionEnabled,
   isUndatedOverdueRemindersEnabled,
 } from './dashboardHelpers'
 import { applyDemoModeGenerationOverrides, getSomeSectionsData, sectionCodesNeedRemindersFetch } from './dataGeneration'
 import { getRemindersGeneratedData, type TRemindersGeneratedData } from './dataGenerationReminders'
-import { syncTagSectionsWithSettings } from './dashboardSettingsClean'
 import { endGeneration, tryBeginGeneration } from './generationLock'
-import { uniqueSectionCodes } from './react/components/Section/sectionHelpers'
+import { getTagSectionDetails, uniqueSectionCodes } from './react/components/Section/sectionHelpers'
 import { isTagMentionCacheGenerationScheduled } from './tagMentionCache'
 import {
   scheduleDeferredPriorityNoteIndexCacheGeneration,
   shouldRunScheduledPriorityNoteIndexCacheGeneration,
 } from './priorityNoteIndexCache'
-import type { MessageDataObject, TBridgeClickHandlerResult, TPluginData, TSection } from './types'
+import type { MessageDataObject, TBridgeClickHandlerResult } from './types'
 // TAnyObject is a global from flow-typed/Noteplan.js (do not import from ./types)
 import { mergeReminderDisplayById } from '@helpers/NPReminders'
 import { clo, JSP, logDebug, logError, logInfo, logTimer, logWarn, timer } from '@helpers/dev'
 import { createRunPluginCallbackUrl } from '@helpers/general'
-import { getGlobalSharedData } from '@helpers/HTMLView'
 import { isHTMLWindowOpen, storeWindowRect } from '@helpers/NPWindows'
 
 /**
@@ -56,23 +53,6 @@ function scheduleDeferredTagMentionCacheGeneration(reason: string): void {
  * - true: one-shot `batchReplaceSections` (single paint after the sections: [] wipe)
  */
 export const PERSPECTIVE_SWITCH_USES_REPLACE_METHOD = false
-
-/**
- * TAG names that appear more than once in the section list.
- * @param {Array<TSection>} sections
- * @returns {Array<string>}
- */
-function getDuplicateTagSectionNames(sections: Array<TSection>): Array<string> {
-  const counts: Map<string, number> = new Map()
-  sections.forEach((section) => {
-    if (section.sectionCode !== 'TAG') return
-    const name = section.name ?? ''
-    counts.set(name, (counts.get(name) ?? 0) + 1)
-  })
-  return Array.from(counts.entries())
-    .filter(([, count]) => count > 1)
-    .map(([name]) => name)
-}
 
 /********************************************************************************
  *                             Data types + constants
@@ -140,20 +120,26 @@ export async function incrementallyRefreshSomeSections(
       'incrementallyRefreshSomeSections',
       `Starting incremental refresh for sections [${String(sectionCodes)}] (skipPostRefreshHeavyWork=${String(skipPostRefreshHeavyWork)})`,
     )
-    // Prefer a seed (perspective switch) so we never getGlobalSharedData right after a large UPDATE_DATA.
-    // Otherwise one get for the whole pass; section updates carry this payload forward.
-    let reactWindowData: ?TAnyObject = seedReactWindowData
-    if (!reactWindowData) {
-      reactWindowData = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
-    }
-    reactWindowData = (await setPluginData(
-      { refreshing: true },
-      `Starting incremental refresh for sections ${String(sectionCodes)}`,
-      reactWindowData,
-    )) ?? reactWindowData
+    // Do not getGlobalSharedData here. A Refresh click reads the whole window back and never
+    // resumes, so the button looks idle and no section is generated. Paint from the WebView copy.
+    await setPluginData({ refreshing: true }, `Starting incremental refresh for sections ${String(sectionCodes)}`)
 
-    const config = await getDashboardSettingsForOpenWebView(reactWindowData?.pluginData?.dashboardSettings)
-    const demoMode = reactWindowData?.pluginData?.demoMode ?? false
+    const seedPluginData = seedReactWindowData?.pluginData
+    const dashContext = data._dashContext
+    const config = await getDashboardSettingsForOpenWebView((dashContext?.dashboardSettings || seedPluginData?.dashboardSettings: any))
+    const demoMode = dashContext?.demoMode === true || seedPluginData?.demoMode === true
+    const searchTermsFromSeed = Array.isArray(seedPluginData?.sections)
+      ? (seedPluginData.sections.find((section) => section.sectionCode === 'SEARCH')?.searchTerms ?? '')
+      : ''
+    const sectionDataBase: MessageDataObject = {
+      ...data,
+      _dashContext: {
+        demoMode,
+        dashboardSettings: dashContext?.dashboardSettings || seedPluginData?.dashboardSettings,
+        searchTerms: dashContext?.searchTerms ?? searchTermsFromSeed,
+        themeName: dashContext?.themeName ?? '',
+      },
+    }
 
     // Prefetch Reminders once for the whole batch. Each per-section refresh would otherwise call
     // Calendar.remindersByLists again (TB, REM, DT, DY, DO, OVERDUE each trigger placement).
@@ -175,9 +161,6 @@ export async function incrementallyRefreshSomeSections(
     const earlyClearGeneratingFlags: ?TAnyObject = skipPostRefreshHeavyWork
       ? { firstRun: false, perspectiveChanging: false }
       : null
-    // Carry the plugin-side window payload across sections so each setPluginData does not
-    // getGlobalSharedData after a large UPDATE_DATA (that round-trip can hang the JSContext).
-    let carriedReactWindowData: ?TAnyObject = reactWindowData
     for (let i = 0; i < sectionCodes.length; i++) {
       const sectionCode = sectionCodes[i]
       logInfo(
@@ -190,17 +173,14 @@ export async function incrementallyRefreshSomeSections(
       } else if (i === 0 && earlyClearGeneratingFlags) {
         extraPatch = earlyClearGeneratingFlags
       }
-      const sectionResult = await refreshSomeSections(
-        { ...data, sectionCodes: [sectionCode] },
+      await refreshSomeSections(
+        { ...sectionDataBase, sectionCodes: [sectionCode] },
         calledByTrigger,
         cachedRemindersData,
         extraPatch,
-        carriedReactWindowData,
+        null,
         true,
       )
-      if (sectionResult.reactWindowData) {
-        carriedReactWindowData = sectionResult.reactWindowData
-      }
       logInfo(
         'incrementallyRefreshSomeSections',
         `Finished section ${String(i + 1)}/${String(sectionCodes.length)}: ${sectionCode}`,
@@ -290,10 +270,10 @@ export async function batchReplaceSections(data: MessageDataObject): Promise<TBr
     logDebug('batchReplaceSections', `Starting batch replace for sections [${String(sectionCodes)}]`)
     await setPluginData({ refreshing: true }, `Starting batch replace for sections ${String(sectionCodes)}`)
 
-    const reactWindowData = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
-    const demoMode = reactWindowData?.pluginData?.demoMode ?? false
-    const config = await getDashboardSettingsForOpenWebView(reactWindowData?.pluginData?.dashboardSettings)
-    const searchTermsForReplace: ?string = reactWindowData?.pluginData?.sections?.find((section) => section.sectionCode === 'SEARCH')?.searchTerms
+    const dashContext = data._dashContext
+    const demoMode = dashContext?.demoMode === true
+    const config = await getDashboardSettingsForOpenWebView((dashContext?.dashboardSettings: any))
+    const searchTermsForReplace: ?string = dashContext?.searchTerms || null
     const { sections: newSections, reminderDisplayById } = await getSomeSectionsData(
       sectionCodes,
       demoMode,
@@ -304,12 +284,10 @@ export async function batchReplaceSections(data: MessageDataObject): Promise<TBr
       searchTermsForReplace,
     )
 
+    // Replace the section list in the window. Do not read globalSharedData back first.
     const pluginDataPatch: TAnyObject = { sections: newSections, refreshing: false, firstRun: false, perspectiveChanging: false }
     if (reminderDisplayById) {
-      pluginDataPatch.reminderDisplayById = mergeReminderDisplayById(
-        reactWindowData?.pluginData?.reminderDisplayById,
-        reminderDisplayById,
-      )
+      pluginDataPatch.reminderDisplayById = reminderDisplayById
     }
     await setPluginData(
       pluginDataPatch,
@@ -385,120 +363,96 @@ export async function refreshSomeSections(
     if (isHTMLWindowOpen(WEBVIEW_WINDOW_ID)) {
       storeWindowRect(WEBVIEW_WINDOW_ID)
     }
-    let reactWindowData: ?TAnyObject = carriedReactWindowData ?? (await getGlobalSharedData(WEBVIEW_WINDOW_ID))
-    if (!reactWindowData?.pluginData) {
-      logDebug('refreshSomeSections', 'Dashboard shared data not ready yet (no pluginData); cannot refresh')
+    if (!isHTMLWindowOpen(WEBVIEW_WINDOW_ID)) {
+      logDebug('refreshSomeSections', 'Dashboard window is not open; cannot refresh')
       return handlerResult(false, [], {
-        errorMsg: 'Dashboard shared data not ready yet (no pluginData); refresh skipped',
+        errorMsg: 'Dashboard window is not open; refresh skipped',
         errorMessageLevel: 'INFO',
       })
     }
-    const pluginData: TPluginData = reactWindowData.pluginData
-    if (pluginData.dashboardSettings && !isTBSectionEnabled(pluginData.dashboardSettings) && sectionCodesToRefresh.includes('TB')) {
+    const dashContext = data._dashContext
+    const config = await getDashboardSettingsForOpenWebView((dashContext?.dashboardSettings: any))
+    const demoMode = dashContext?.demoMode === true
+    if (!isTBSectionEnabled(config) && sectionCodesToRefresh.includes('TB')) {
       sectionCodesToRefresh = sectionCodesToRefresh.filter((sectionCode) => sectionCode !== 'TB')
       logDebug('refreshSomeSections', `Filtered TB from requested sections as Time Block and Current Reminders are both disabled -> ${String(sectionCodesToRefresh)}`)
       if (sectionCodesToRefresh.length === 0) {
         logDebug('refreshSomeSections', 'No eligible sections remain after filtering; skipping refresh')
         if (extraPluginDataPatch) {
-          reactWindowData = (await setPluginData(extraPluginDataPatch, 'No eligible sections after TB filter; applying extra pluginData patch', reactWindowData)) ?? reactWindowData
+          await setPluginData(extraPluginDataPatch, 'No eligible sections after TB filter; applying extra pluginData patch')
         }
-        return handlerResult(true, [], { reactWindowData })
+        return handlerResult(true, [], {})
       }
     }
-    if (sectionCodesToRefresh.includes('REM') && pluginData.dashboardSettings && !isUndatedOverdueRemindersEnabled(pluginData.dashboardSettings)) {
+    if (sectionCodesToRefresh.includes('REM') && !isUndatedOverdueRemindersEnabled(config)) {
       sectionCodesToRefresh = sectionCodesToRefresh.filter((sectionCode) => sectionCode !== 'REM')
       logDebug('refreshSomeSections', `Filtered REM from requested sections as Undated/Overdue Reminders (or master Show Reminders) is disabled -> ${String(sectionCodesToRefresh)}`)
       if (sectionCodesToRefresh.length === 0) {
         logDebug('refreshSomeSections', 'No eligible sections remain after filtering; skipping refresh')
         if (extraPluginDataPatch) {
-          reactWindowData = (await setPluginData(extraPluginDataPatch, 'No eligible sections after REM filter; applying extra pluginData patch', reactWindowData)) ?? reactWindowData
+          await setPluginData(extraPluginDataPatch, 'No eligible sections after REM filter; applying extra pluginData patch')
         }
-        return handlerResult(true, [], { reactWindowData })
+        return handlerResult(true, [], {})
       }
     }
-    // show refreshing message until done
-    // `refreshing` is not always a boolean: it can also be an array of section codes while a refresh is in flight.
-    // Only start a new refresh marker when there is no active refresh already underway; otherwise preserve the current state.
-    if (pluginData.refreshing !== true && !Array.isArray(pluginData.refreshing)) {
+    // Parent incremental refresh already set refreshing=true. A lone refresh (Time Block timer,
+    // or the section refresh after a move) turns the marker on here so the button shows work in progress.
+    if (!callerHoldsGenerationLock) {
       weSetRefreshing = true
-      reactWindowData = (await setPluginData(
+      await setPluginData(
         { refreshing: sectionCodesToRefresh, currentMaxPriorityFromAllVisibleSections: 0 },
         `Starting refresh for sections ${sectionCodesToRefresh.toString()}`,
-        reactWindowData,
-      )) ?? reactWindowData
-    }
-    const config = await getDashboardSettingsForOpenWebView(pluginData.dashboardSettings)
-    let existingSections = pluginData.sections
-
-    // Now remove any referenced sections if separateSectionForReferencedNotes is now off
-    if (!pluginData.dashboardSettings.separateSectionForReferencedNotes) {
-      logDebug('refreshSomeSections', `Removing any referenced sections from inherited set of sections. Started with ${existingSections.length} sections [${getDisplayListOfSectionCodes(existingSections)}]`)
-      existingSections = existingSections.filter((section) => !section.isReferenced)
-      logDebug('refreshSomeSections', `removal -> ${existingSections.length} sections [${getDisplayListOfSectionCodes(existingSections)}]`)
+      )
     }
 
-    // Optional hardening: synthetic sections are React-only; strip them from pluginData before merge.
-    existingSections = existingSections.filter((section) => !SYNTHETIC_SECTION_CODES.includes(section.sectionCode))
+    const enabledTagNames = getTagSectionDetails(config)
+      .filter((detail) => (config: $ReadOnly<TAnyObject>)[detail.showSettingName] !== false)
+      .map((detail) => detail.sectionName)
+    const searchTermsForRefresh: ?string = dashContext?.searchTerms || null
 
-    // Keep TAG rows in sync with current tagsToShow + showTagSection_* toggles, and dedupe by name.
-    existingSections = syncTagSectionsWithSettings(existingSections, config)
-
-    // Ad-hoc SEARCH regenerates inside getSomeSectionsData when we pass the open section's searchTerms.
-    const searchTermsForRefresh: ?string = existingSections.find((section) => section.sectionCode === 'SEARCH')?.searchTerms
-
-    // Force the wanted sections to refresh.
-    // calledByTrigger (editor save) and an explicit flag (add dialog) both need the open editor:
+    // calledByTrigger (editor save) and an explicit flag (move / add dialog) both need the open editor:
     // DataStore paragraphs can omit a line that was just written into the note on screen.
     const useEditorWherePossible = calledByTrigger || data.useEditorWherePossible === true
     const { sections: newSections, reminderDisplayById } = await getSomeSectionsData(
       sectionCodesToRefresh,
-      pluginData.demoMode,
+      demoMode,
       useEditorWherePossible,
       config,
       data.tagsToGenerate,
       cachedRemindersData,
       searchTermsForRefresh,
     )
-    // logTimer('refreshSomeSections', startTime, `- after getSomeSectionsData(): [${getDisplayListOfSectionCodes(newSections)}]`)
-    const mergedSections = mergeSections(existingSections, newSections)
-    let mergedSectionsClean = mergedSections.filter((section) => !SYNTHETIC_SECTION_CODES.includes(section.sectionCode))
-    mergedSectionsClean = syncTagSectionsWithSettings(mergedSectionsClean, config)
-    const duplicateTagNames = getDuplicateTagSectionNames(mergedSectionsClean)
-    if (duplicateTagNames.length > 0) {
-      logWarn('refreshSomeSections', `Found duplicate TAG section names after merge: [${duplicateTagNames.join(', ')}] in [${getDisplayListOfSectionCodes(mergedSectionsClean)}]`)
-    }
-    // logTimer('refreshSomeSections', startTime, `- after mergeSections(): [${getDisplayListOfSectionCodes(mergedSectionsClean)}]`)
 
-    const updates: TAnyObject = { sections: mergedSectionsClean }
-
-    if (reminderDisplayById) {
-      updates.reminderDisplayById = mergeReminderDisplayById(pluginData.reminderDisplayById, reminderDisplayById)
-    } else if (cachedRemindersData?.displayById) {
-      updates.reminderDisplayById = mergeReminderDisplayById(pluginData.reminderDisplayById, cachedRemindersData.displayById)
-    }
-
-    // Note: updating total done counts is being done elsewhere now
-
-    // Refreshing flag for this payload:
-    // - extraPluginDataPatch: parent incremental pass is finishing; its end flags (refreshing false, firstRun false, optional lastFullRefresh) go out with this section update.
-    // - else weSetRefreshing: this call turned on the spinner -- always clear it (do not rely on the stale entry snapshot of pluginData.refreshing).
-    // - else a parent already owns refreshing (true, or an array of codes); leave it alone.
+    const updates: TAnyObject = {}
+    // - extraPluginDataPatch: parent incremental pass is finishing; its end flags go out with this section.
+    // - else weSetRefreshing: this call turned the spinner on, so clear it with the new rows.
     if (extraPluginDataPatch) {
       Object.assign(updates, extraPluginDataPatch)
     } else if (weSetRefreshing) {
       updates.refreshing = false
     }
-    reactWindowData = (await setPluginData(
+    let reminderPatch: ?TAnyObject = reminderDisplayById || cachedRemindersData?.displayById || null
+    if (reminderPatch) {
+      reminderPatch = mergeReminderDisplayById(null, reminderPatch)
+    }
+    const mergeResult = await mergeRefreshedSectionsInWebView(
+      newSections,
       updates,
+      {
+        dropReferenced: !config.separateSectionForReferencedNotes,
+        enabledTagNames,
+        syntheticSectionCodes: SYNTHETIC_SECTION_CODES,
+      },
+      reminderPatch,
       `Finished refreshSomeSections for [${String(sectionCodesToRefresh)}] (${timer(startTime)})`,
-      reactWindowData,
-    )) ?? reactWindowData
+    )
+    if (mergeResult !== 'ok') {
+      logWarn('refreshSomeSections', `WebView section merge returned "${mergeResult}"`)
+    }
 
-    // count sectionItems in all sections
-    const totalSectionItems = mergedSectionsClean.reduce((acc, section) => acc + section.sectionItems.length, 0)
-    // logDebug('refreshSomeSections', `Total section items: ${totalSectionItems} from [${sectionCodes.toString()}]`)
+    const totalSectionItems = newSections.reduce((acc, section) => acc + (section.sectionItems?.length ?? 0), 0)
     logTimer('refreshSomeSections', startTime, `- to generate ${sectionCodesToRefresh.length} section(s) ${sectionCodesToRefresh.toString()}`, 2000)
-    return handlerResult(true, [], { sectionItems: totalSectionItems, reactWindowData })
+    return handlerResult(true, [], { sectionItems: totalSectionItems })
   }
   catch (error) {
     // try to close the modal spinner

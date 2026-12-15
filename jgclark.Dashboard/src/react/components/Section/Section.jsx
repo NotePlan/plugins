@@ -386,8 +386,10 @@ const Section = ({ section, onButtonClick }: SectionProps): React.Node => {
   //   titleStyle.color = 'var(--fg-main-color)'
   // }
 
-  const borderlessButtons = section.actionButtons?.filter((b) => b.actionName.startsWith('add') || b.actionName.startsWith('close'))
-  let processActionButtons = section.actionButtons?.filter((b) => !b.actionName.startsWith('add') && !b.actionName.startsWith('close'))
+  const isBorderlessAction = (actionName: string) =>
+    actionName.startsWith('add') || actionName.startsWith('close')
+  const borderlessButtons = section.actionButtons?.filter((b) => isBorderlessAction(b.actionName))
+  let processActionButtons = section.actionButtons?.filter((b) => !isBorderlessAction(b.actionName))
 
   if (processActionButtons) {
     // Transform "All → ..." buttons to "All shown → ..." when both filterPriorityItems and moveOnlyShownItemsWhenFiltered are active

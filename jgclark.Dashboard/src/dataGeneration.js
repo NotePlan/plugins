@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin main function to generate data
-// Last updated 2026-11-03 for v2.6.0.b8 by @CursorAI for @jgclark
+// Last updated 2026-11-11 for v2.7.0.b7 by @CursorAI for @jgclark
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -30,11 +30,13 @@ import { getRemindersGeneratedData, type TRemindersGeneratedData } from './dataG
 import { buildDashboardSearchOptions, getSavedSearchResults, getSearchResults } from './dataGenerationSearch'
 import { getTaggedSectionData } from './dataGenerationTags'
 import { getLastWeekSectionData, getThisWeekSectionData, searchBangGtParagraphs, searchCalendarDueParagraphs } from './dataGenerationWeeks'
+import { getWhatsNewSectionData } from './dataGenerationWhatsNew'
 import type { TReminderPlacement } from './reminderPlacement'
 import { getTagSectionDetails, selectTagSectionsToGenerate } from './react/components/Section/sectionHelpers'
 import type { TReminderDisplayById } from '@helpers/NPReminders'
 import { getNestedValue, setNestedValue } from '@helpers/dataManipulation'
 import { logDebug, logError, logInfo, logWarn, timer } from '@helpers/dev'
+import { renderMarkdownContentToHTML } from '@helpers/markdownContentToHTML'
 import { getLiveWindowRect, getStoredWindowRect, rectToString } from '@helpers/NPWindows'
 
 //-----------------------------------------------------------------
@@ -170,6 +172,10 @@ export async function getSomeSectionsData(
     // An earlier attempt to generate in display order broke Project section generation (24.1.2026).
 
     let sections: Array<TSection> = []
+    // What's New is auto-managed (not in ALL_SECTION_CODES). Always try when the flag is set so
+    // full refreshes and incremental merges keep it until dismissed.
+    const whatsNewSection = await getWhatsNewSectionData()
+    if (whatsNewSection) sections.push(whatsNewSection)
     if (sectionCodesToGet.includes('INFO')) sections.push(...(await getInfoSectionData(config, useDemoData)))
 
     // Generate Reminders first when needed for day/TB/OVERDUE injection and/or the REM section itself.
@@ -345,12 +351,20 @@ export async function getInfoSectionData(config: TDashboardSettings, _useDemoDat
   const sections: Array<TSection> = []
   const thisSectionCode = 'INFO'
   const outputLines = []
-  outputLines.push(`Device name '${NotePlan.environment.machineName}' (${NotePlan.environment.platform}) running NP v${NotePlan.environment.versionNumber} build ${NotePlan.environment.buildVersion}, and Dashboard v${pluginJson['plugin.version']}-${pluginJson['plugin.releaseStatus']}.`)
+  outputLines.push(`Device name \`${NotePlan.environment.machineName}\` (${NotePlan.environment.platform}) running NP v${NotePlan.environment.versionNumber} build ${NotePlan.environment.buildVersion}, and Dashboard v${pluginJson['plugin.version']}-${pluginJson['plugin.releaseStatus']}.`)
   outputLines.push(`Screen: ${NotePlan.environment.screenWidth}x${NotePlan.environment.screenHeight}. Window type requested: ${config?.preferredWindowType ?? '?'}`)
   const storedWindowRect: Rect | false = getStoredWindowRect('jgclark.Dashboard.main')
   const liveWindowRect: Rect | false = getLiveWindowRect('')
-  if (liveWindowRect) { outputLines.push(`Live window rect: ${rectToString(liveWindowRect)}`) }
-  outputLines.push(`Stored window rect: ${storedWindowRect ? rectToString(storedWindowRect) : 'no stored window rect'}`)
+  if (liveWindowRect) { outputLines.push(`Live window rect: \`${rectToString(liveWindowRect)}\``) }
+  outputLines.push(`Stored window rect: ${storedWindowRect ? `\`${rectToString(storedWindowRect)}\`` : 'no stored window rect'}`)
+
+  const markdown = outputLines.map((line) => `- ${line}`).join('\n')
+  const { html, includesMermaid } = await renderMarkdownContentToHTML(markdown, null, {
+    pluginId: pluginJson['plugin.id'],
+    mermaid: true,
+    includeImgStyle: false,
+  })
+
   sections.push({
     ID: thisSectionCode,
     name: 'Info',
@@ -359,12 +373,15 @@ export async function getInfoSectionData(config: TDashboardSettings, _useDemoDat
     description: 'Window Details',
     FAIconClass: 'fa-light fa-info-circle',
     sectionTitleColorPart: 'DefaultSectionColor',
-    sectionItems: outputLines.map((line) => ({
-      ID: `${thisSectionCode}-${line}`,
-      sectionCode: thisSectionCode,
-      itemType: 'info',
-      message: line.trim(),
-    })),
+    sectionItems: [
+      {
+        ID: `${thisSectionCode}-body`,
+        sectionCode: thisSectionCode,
+        itemType: 'richMarkdown',
+        html,
+        includesMermaid,
+      },
+    ],
     isReferenced: false,
   })
   return sections

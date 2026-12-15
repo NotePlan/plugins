@@ -180,6 +180,8 @@ export function sectionWouldDisplayAfterRefresh(section: TSection, dashboardSett
   const sectionCode = section.sectionCode
   // Search empty state always shows a "no results" row
   if (sectionCode === 'SEARCH' || sectionCode === 'SAVEDSEARCH') return true
+  // What's New / Info show rich Markdown bodies (always content when the section exists)
+  if (sectionCode === 'WHATSNEW' || sectionCode === 'INFO') return (section.sectionItems?.length ?? 0) > 0
 
   // Referenced calendar empties never get congrats
   if (section.isReferenced) return false
@@ -638,7 +640,18 @@ export function sortSections(
   const tagPositionInMap = tagPosition >= 0 ? orderMap['TAG'] : maxIndex
 
   return sections.sort((a, b) => {
-    // SEARCH sections always come first
+    // WHATSNEW always comes first (ahead of SEARCH)
+    if (a.sectionCode === 'WHATSNEW' && b.sectionCode === 'WHATSNEW') {
+      return 0
+    }
+    if (a.sectionCode === 'WHATSNEW') {
+      return -1
+    }
+    if (b.sectionCode === 'WHATSNEW') {
+      return 1
+    }
+
+    // SEARCH sections always come next
     if (a.sectionCode === 'SEARCH' && b.sectionCode === 'SEARCH') {
       return 0
     }

@@ -144,9 +144,10 @@
   }
 
   /* Adjustments for the input items (overriding dynamic-dialog styles) */
-  .switch-line {
-    gap: 0px !important;
-    justify-content: center !important;
+  /* .dynamic-dialog prefix beats DynamicDialog.css `.dynamic-dialog .switch-line`, which loads later. */
+  .dynamic-dialog & .switch-line {
+    gap: 0px;
+    justify-content: center;
   }
   .input-box-container,
   .dropdown-container {

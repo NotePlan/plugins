@@ -3,8 +3,35 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.0.b8] 2026-12-15
+- Fix: In Interactive Processing, rescheduling or moving several items in a row lost some of them. Some were never written to the note, and some were written but stayed in the section. (Thanks for #805, @dwertheimer.) dev:
+  - The task dialog no longer reads an item's indented lines until you open that row. Reading them at every step reached the plugin while the previous item's action was still running, and that action then never finished.
+  - Lookups wait while an action is running, not only during a refresh.
+  - The plugin now tells the Dashboard when it has finished an action, so the next one is sent straight away instead of up to 30s later.
+  - Every action in the task, reminder and project dialogs now waits its turn instead of being dropped.
+  - If an action still can't be sent, the dialog stays on that item and shows "Dashboard is still busy". It no longer moves on as if the action had worked.
+  - Resizing the Dashboard window no longer stops the next click from working for 30s.
+- Dev: Refactor CSS to "compact display" density: it applies to the header and the section list. Now Edit dialogs are outside that class, so they no longer carry a second set of rules that undo it.
+- Dev: Dashboard stylesheets no longer use !important. The same sizes and positions are kept by more specific selectors, or by not writing an inline position on a phone-width edit dialog.
+
+## [2.7.0.b7] 2026-12-10
+- Fix: Move to Note on a task (for example in This Week) opened no dialog. The note list was a Command Bar prompt, and that prompt does not appear while the Dashboard window is in front. The note and heading chooser now opens in the Dashboard window.
+- Fix: A failed calendar move showed a "Dashboard: Move Item" warning and the section still did not refresh. That warning was a dialog opened without waiting. It stayed up while the refresh started, and the refresh never finished. The dialog is gone. The section refresh and the toast are the message.
+- Fix: A failed move in This Year showed "I will refresh this section" and left This Year unchanged. The plugin waited on the toast, and that wait still never finished after the WebView script returned 'ok'. The section refresh now runs before the toast. The move was also refreshing no section: it used an empty `thisSectionCode` instead of the sections the dialog sent (This Year, and the destination).
+- Fix: A missing line showed "I will refresh that section" and then left that section unchanged (Last Week). The toast was posted, and the plugin waited on that WebView call. The script returned nothing, so the wait never finished and the refresh never started. `HTMLView.runJavaScript` must return a short string (`'ok'` / `'err'`). `sendToHTMLWindow` now does. Section merge, row removal, and theme-name reads already did. `updateGlobalSharedData` no longer returns the object it wrote (or nothing, when creating the variable). Rich Project List banner and refresh-spin scripts now return `'ok'` as well. Reading the whole window back is still the other hang: return a string, not `globalSharedData`.
+- Fix: Refresh accepted the click and then did not rebuild sections. The button stayed in its ready state because that rebuild stalled before it could mark itself busy. Section refresh now writes the new rows into the open window directly.
+- Fix: Moving tasks from Last Week to this week updated the note and left those tasks in Last Week. The move now drops them from the open Dashboard and rebuilds Last Week and This Week. A second move is kept if the first is still finishing.
+- Change: Task Edit on a week-dated task shows today beside a week group (next week, +2w, +3w). Last Week adds this week to that group. The other Later dates stay in the Later menu.
+- Change: Unschedule sits at the end of the Move row. It is still hidden on calendar notes.
+- New: **What's New** Section after upgrades (when `plugin.showWhatsNew` is set). Shows Markdown release notes first until Dismiss; replaces the old CommandBar update dialog pattern. INFO section can render the same rich Markdown (links, images, Mermaid).
+- Shared Markdown helpers extracted for use by Dashboard and np.Preview.
+- Fix: What's New and Info use the theme's code, heading, and bold styles. Theme CSS covers `code` and `.code`, and `b` and `strong`, so the Markdown tags stay. Their stylesheet only sets layout the theme does not (spacing, images, fenced blocks).
+- Change: Hard Refresh spins its icon the same way Refresh does, and Refresh is unavailable while that restart is in progress.
+- Fix: Hard Refresh no longer leaves its icon spinning. The restart starts a fresh Show Dashboard command. Calling that from inside the click handler had stalled during the dependency check, so the window never reloaded.
+- Fix: After some "Move all" operations the source Section didn't update. dev: Turn on the START_DELAYED_REFRESH_TIMER again.
+
 ## [2.7.0.b6] 2026-12-10
-- Fix: A full refresh could hang after Priority section work finished (nested WebView lookups re-entered the plugin mid-await and deadlocked the JSContext). Hard Refresh and later Refresh clicks then did nothing because the WebView gate kept dropping them while `refreshing` stayed true. Lookups are now queued until generation finishes; Hard Refresh bypasses the gate and, when already busy, restarts Dashboard via x-callback. Show Dashboard also clears a stuck generation lock left by a hung refresh.
+- Fix: A full refresh could hang after Priority section work finished. Hard Refresh and later Refresh clicks then did nothing. Dev: (nested WebView lookups re-entered the plugin mid-await and deadlocked the JSContext). Then dropped refresh/hard-refresh clicks because the WebView gate kept dropping them while `refreshing` stayed true. Lookups are now queued until generation finishes; Hard Refresh bypasses the gate and, when already busy, restarts Dashboard via x-callback. Show Dashboard also clears a stuck generation lock left by a hung refresh.
 
 ## [2.7.0.b5] 2026-12-09
 - Update language to "Indented lines" not "Child lines".

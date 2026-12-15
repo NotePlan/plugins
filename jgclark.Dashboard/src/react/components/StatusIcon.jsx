@@ -60,6 +60,7 @@ const StatusIcon = ({ item, respondToClicks, onIconClick, location, iconColor }:
         return 'timeBlockColor fa-regular fa-fw fa-calendar-clock'
       case 'info': // for Info section lines
         return 'fa-regular fa-fw fa-bullet'
+      case 'richMarkdown':
       case 'noSearchResults':
         return '' // deliberately no icon
       default:

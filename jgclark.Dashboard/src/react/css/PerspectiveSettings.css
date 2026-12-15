@@ -13,16 +13,11 @@
   font-size: 0.8rem;
 }
 
-.jer-value-main-row {
-  min-height: 1.3em !important;
+.ui-perspective-container .jer-value-main-row {
+  min-height: 1.3em;
 }
 
 .perspectiveSettingsBlock {
   padding: 0rem 0.5rem 0.3rem 0.5rem;
   border-radius: 6px;
-}
-
-.activePerspective {
-  /* box-shadow: forestgreen 2px; */
-  background-color: rgba(34, 129, 34, 0.3) !important;
 }

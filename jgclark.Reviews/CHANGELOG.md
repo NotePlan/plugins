@@ -2,6 +2,7 @@
 See [website documentation for more details](https://noteplan.co/plugins/jgclark.Reviews), and how to configure it to suit your workflow.
 
 ## [2.4.0.b2] - 2026-10-30
+- Fix: Rich list banner and refresh-spin scripts now return `'ok'` from `HTMLView.runJavaScript`. A script with no return never resumes, so the plugin would stay on that wait (same failure as a Dashboard toast that never reached its section refresh).
 - Fix: **/finish project review** on a note with no `project:` key asked twice (an info dialog, then a tag list). Closing that first dialog, or another plugin command starting while it was open, ended the command before the note was updated. Tag choices are now one dialog, and Cancel leaves the note unchanged.
 - Fix: finishing a review on a note outside the current perspective (for example a teamspace note while Home only includes the private Home folder) no longer logs warnings. The note is still updated; the project list is left unchanged.
 ## [2.4.0.b2] - 2026-10-24

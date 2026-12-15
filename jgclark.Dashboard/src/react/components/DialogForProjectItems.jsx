@@ -12,7 +12,7 @@ import { useAppContext } from './AppContext.jsx'
 import CalendarPicker from './CalendarPicker.jsx'
 import ItemNoteLink from './ItemNoteLink.jsx'
 import { buildReactSettingsAfterIPAdvance, buildReactSettingsForIPBackNavigate, canNavigateBackInIP } from './interactiveProcessingHelpers.js'
-import { getTopAfterDialogGrows } from './taskDialogHelpers.js'
+import { DASHBOARD_BUSY_TOAST, getTopAfterDialogGrows, releaseNarrowDialogPosition } from './taskDialogHelpers.js'
 import SmallCircularProgressIndicator from './SmallCircularProgressIndicator.jsx'
 import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
 import { hyphenatedDateString, relativeDateFromNumber } from '@helpers/dateTime'
@@ -55,7 +55,7 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
   const [animationClass, setAnimationClass] = useState('')
   const [resetCalendar, setResetCalendar] = useState(false)
 
-  const { sendActionToPlugin, pluginData, dashboardSettings, reactSettings, setReactSettings } = useAppContext()
+  const { sendActionToPlugin, dispatch, pluginData, dashboardSettings, reactSettings, setReactSettings } = useAppContext()
   const { interactiveProcessing } = reactSettings ?? {}
   const { currentIPIndex, totalTasks } = interactiveProcessing || {}
   const { enableInteractiveProcessing, enableInteractiveProcessingTransitions } = dashboardSettings || {}
@@ -153,6 +153,7 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
   const repositionCalendarForPicker = useCallback(() => {
     const dialog = dialogRef.current
     if (!dialog) return
+    if (releaseNarrowDialogPosition(dialog)) return
     const rect = dialog.getBoundingClientRect()
     const headerHeight = parseInt(getComputedStyle((document.documentElement: any)).getPropertyValue('--noteplan-header-height') || '0', 10)
     const newTop = getTopAfterDialogGrows(rect.top, rect.height, window.visualViewport?.height ?? window.innerHeight, 40 + headerHeight, 12)
@@ -168,18 +169,23 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
       const actionType = 'setNextReviewDate'
 
       logDebug(`DialogForProjectItems`, `Specific Date selected: ${String(date)} isoDateStr:${isoDateStr}. Will use actionType ${actionType}`)
-      sendActionToPlugin(actionType, { ...detailsMessageObject, actionType, controlStr: isoDateStr }, `${isoDateStr} selected in date picker`, true)
+      const sent = sendActionToPlugin(actionType, { ...detailsMessageObject, actionType, controlStr: isoDateStr }, `${isoDateStr} selected in date picker`, true)
 
       // reset the calendar picker after some time or in the next render cycle so it forgets the last selected date
       setResetCalendar(true)
       setTimeout(() => setResetCalendar(false), 0)
 
+      // A refused send must not close the dialog or move Interactive Processing on (#805)
+      if (!sent) {
+        dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+        return
+      }
       if (!reactSettings?.interactiveProcessing) {
         setAnimationClass('zoom-out')
       }
       setTimeout(() => closeDialog(false), reactSettings?.interactiveProcessing ? 0 : 300)
     },
-    [closeDialog, detailsMessageObject, reactSettings?.interactiveProcessing, sendActionToPlugin],
+    [closeDialog, detailsMessageObject, dispatch, reactSettings?.interactiveProcessing, sendActionToPlugin],
   )
 
   const handleButtonClick = useCallback(
@@ -198,7 +204,11 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
         updatedContent: '',
       }
 
-      sendActionToPlugin(dataToSend.actionType, dataToSend, `Sending actionType ${type} and controlStr ${controlStr} to plugin`, true)
+      if (!sendActionToPlugin(dataToSend.actionType, dataToSend, `Sending actionType ${type} and controlStr ${controlStr} to plugin`, true)) {
+        // Refused: stay on this item rather than closing or moving Interactive Processing on (#805)
+        dispatch('SHOW_TOAST', DASHBOARD_BUSY_TOAST)
+        return
+      }
 
       // Start Review opens the note; stay open so IP can continue
       if (STAY_OPEN_HANDLING_FUNCTIONS.has(type)) {
@@ -216,7 +226,7 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
         closeDialog(false)
       }
     },
-    [closeDialog, detailsMessageObject, reactSettings?.interactiveProcessing, sendActionToPlugin],
+    [closeDialog, detailsMessageObject, dispatch, reactSettings?.interactiveProcessing, sendActionToPlugin],
   )
 
   //----------------------------------------------------------------------
