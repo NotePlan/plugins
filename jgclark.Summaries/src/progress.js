@@ -289,7 +289,7 @@ function buildHeadingAndLink(
  */
 async function addChartImage(output: string, occObjs: Array<TMOccurrences>, destNote: CoreNoteFields, config: SummariesConfig, thisHeading: string): Promise<string> {
   if (config.progressChartImage === false) return output // undefined (setting not yet saved) counts as on
-  const imageLink = await makeProgressChartImageLink(occObjs, destNote, thisHeading, config.progressChartTheme ?? 'current mode')
+  const imageLink = await makeProgressChartImageLink(occObjs, destNote, thisHeading, config.progressChartTheme ?? 'current mode', config.progressChartWidth)
   return imageLink !== '' ? `${imageLink}\n` : output
 }
 

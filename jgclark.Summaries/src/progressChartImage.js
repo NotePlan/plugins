@@ -16,7 +16,6 @@ import { showHTMLV2, type HtmlWindowOptions } from '@helpers/HTMLView'
 import { fontPropertiesFromNP, RGBColourConvert } from '@helpers/NPThemeToCSS'
 import { encodeAttachmentPath, noteBaseName, pluginDataPathForNote } from '@helpers/NPEmbeddedMedia'
 import { closeWindowFromCustomId } from '@helpers/NPWindows'
-import { getSettingFromAnotherPlugin } from '@helpers/NPConfiguration'
 
 //-----------------------------------------------------------------------------
 // Style switches
@@ -55,10 +54,8 @@ const AXIS_LINE_WIDTH_PX = 0.5
 const BASELINE_INSET_PX = 4
 /** Padding (in the theme's background colour) around the whole image (rem), so the content sits clear of the frame NotePlan draws round images */
 const IMAGE_PADDING_REM = 0.5
-/** The image aims to be this much narrower than the editor width (px) */
-const IMAGE_WIDTH_MARGIN_PX = 0
-/** Editor width to use if the WindowTools plugin's 'Default editor width' setting isn't available (px). (The same default as that setting.) */
-const DEFAULT_EDITOR_WIDTH_PX = 500
+/** Width (px) the whole image aims for, if the 'Chart image width' setting isn't a positive number */
+export const DEFAULT_IMAGE_WIDTH_PX = 600
 /** Pixels per rem: the WebView default, and NotePlan's default editor font size */
 const PX_PER_REM = 16
 /** Pixel density the PNG is drawn at. The PNG is tagged with a matching DPI, so it displays at 1/PIXEL_RATIO of its pixel size */
@@ -100,6 +97,7 @@ type ChartRow = {
  * @param {CoreNoteFields} destNote - note the image will be linked from
  * @param {string} nameStem - used to name the PNG (e.g. the section heading)
  * @param {ChartThemeChoice} themeChoice - draw in the current theme, or always the user's dark or light theme (default: 'current mode')
+ * @param {number} imageWidthPx - width (px) the whole image aims for: the 'Chart image width' setting (default: DEFAULT_IMAGE_WIDTH_PX)
  * @returns {Promise<string>} markdown image link, or '' if the image couldn't be made
  */
 export async function makeProgressChartImageLink(
@@ -107,11 +105,12 @@ export async function makeProgressChartImageLink(
   destNote: CoreNoteFields,
   nameStem: string,
   themeChoice: ChartThemeChoice = 'current mode',
+  imageWidthPx: number = DEFAULT_IMAGE_WIDTH_PX,
 ): Promise<string> {
   const startTime = new Date()
   try {
     if (occObjs.length === 0) return ''
-    const pngBase64 = await renderProgressChartPNG(occObjs, getChartTheme(themeChoice))
+    const pngBase64 = await renderProgressChartPNG(occObjs, getChartTheme(themeChoice), getTargetImageWidth(imageWidthPx))
     if (!pngBase64) return ''
 
     const fileName = `${slugify(nameStem) || 'progress'}.png`
@@ -131,14 +130,14 @@ export async function makeProgressChartImageLink(
 }
 
 /**
- * Width (px) the whole image should aim for: the editor width the WindowTools plugin opens notes at ('Default editor width' setting), less IMAGE_WIDTH_MARGIN_PX.
- * @returns {Promise<number>}
+ * Width (px) the whole image should aim for: the 'Chart image width' setting, or DEFAULT_IMAGE_WIDTH_PX if that isn't a positive number.
+ * @param {mixed} widthSetting
+ * @returns {number}
  */
-async function getTargetImageWidth(): Promise<number> {
-  const setting = await getSettingFromAnotherPlugin('jgclark.WindowTools', 'defaultEditorWidth', DEFAULT_EDITOR_WIDTH_PX)
-  const editorWidth = Number(setting)
-  const width = (Number.isFinite(editorWidth) && editorWidth > 0 ? editorWidth : DEFAULT_EDITOR_WIDTH_PX) - IMAGE_WIDTH_MARGIN_PX
-  logDebug('getTargetImageWidth', `-> ${String(width)}px`)
+function getTargetImageWidth(widthSetting: mixed): number {
+  const setting = Number(widthSetting)
+  const width = Number.isFinite(setting) && setting > 0 ? setting : DEFAULT_IMAGE_WIDTH_PX
+  logDebug('getTargetImageWidth', `'${String(widthSetting)}' -> ${String(width)}px`)
   return width
 }
 
@@ -146,9 +145,10 @@ async function getTargetImageWidth(): Promise<number> {
  * Draw the chart in a temporary HTML window, and return the PNG as base64 (without the data URL prefix).
  * @param {Array<TMOccurrences>} occObjs
  * @param {ChartTheme} theme - colours and font to draw in
+ * @param {number} targetImageWidth - width (px) the whole image aims for
  * @returns {Promise<?string>}
  */
-async function renderProgressChartPNG(occObjs: Array<TMOccurrences>, theme: ChartTheme): Promise<?string> {
+async function renderProgressChartPNG(occObjs: Array<TMOccurrences>, theme: ChartTheme, targetImageWidth: number): Promise<?string> {
   const colors = await loadCustomColors()
   const rows: Array<ChartRow> = occObjs.map((occ, i) => ({
     term: occ.getTerm(),
@@ -164,7 +164,7 @@ async function renderProgressChartPNG(occObjs: Array<TMOccurrences>, theme: Char
     rowHeight: SPARKLINE_CHART_HEIGHT_REM * PX_PER_REM,
     rowGap: SPARKLINE_ROW_GAP_REM * PX_PER_REM,
     maxDayWidth: SPARKLINE_MAX_DAY_WIDTH_REM * PX_PER_REM,
-    targetImageWidth: await getTargetImageWidth(),
+    targetImageWidth,
     maxChartWidth: SPARKLINE_MAX_WIDTH_REM * PX_PER_REM,
     columnGap: COLUMN_GAP_REM * PX_PER_REM,
     fontSize: TEXT_SIZE_REM * PX_PER_REM,

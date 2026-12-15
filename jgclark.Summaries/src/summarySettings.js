@@ -25,6 +25,7 @@ export type SummariesConfig = {
   showSparklines: boolean,
   progressChartImage: boolean,
   progressChartTheme: ChartThemeChoice,
+  progressChartWidth: number,
   progressYesNo: Array<string>,
   progressHashtags: Array<string>,
   progressHashtagsAverage: Array<string>,

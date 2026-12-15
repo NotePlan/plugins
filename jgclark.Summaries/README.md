@@ -104,11 +104,9 @@ These are under "'/chart progress summary' display settings:
 ## 'progress update' command (aliases: 'apu', 'appendProgressUpdate', 'habitTracker')
 This older command generates stats for the configured #hashtags or @mentions over the time interval you select, and _inserts it as a section into a note_. If the progress update section already exists in the destination note -- if for example you have it set to insert in the weekly note -- it will be updated, rather than be repeated.
 
-(This command was renamed from **/appendProgressUpdate** in v1.1.0; the old name still works as an alias.)
-
 For example, it produces for me:
 
-  <img alt="Habit Tracker example" src="ipu-2w-with-sparkline-v2.jpg" width="360px"/>
+  <img width="500px" alt="Progress charts as an image" src="chart-image-example-v1.3.0.png" border="1px solid grey"/>
 
 Note:
 - The statistics shown vary whether you have selected count, average or total for that tag in the settings
@@ -125,11 +123,29 @@ There's also:
 - Where to write the progress update? The destination note is either the 'current'ly open note, or the current 'daily' or 'weekly' note.
 - Progress heading: this is the heading to go before the output, to which is added the period that's covered. If it contains the string '{{PERIOD}}, then the covered period will be inserted in place of this string wherever you want in the heading.
 - Heading Level: to use when inserting heading above the progress summary section.
-- Include sparkline graphs?
-- Yes/No characters: sets the pair of characters to use as Yes and No in output of "Yes/No items". The first is for Yes, the second for No (without a comma to separate them). Here are some you might like to use for Yes: ✓✔■⧫▉ and for No: ·◦✕✖◌□. (You can use emojis, such as ✅🟢❌👎🔴, but they are likely to mess up the horizontal spacing.)
+- Render charts as an image? (default: on) From v1.3, insert a [chart image](#chart-as-images) into the note, rather than as text.
+- Chart image width: the width (in pixels) the chart image aims for. Default: 600.
+- Chart image theme: which theme to draw the chart image in: 'current mode' (your current theme, the default), or always the 'dark mode' or 'light mode' theme you've chosen in NotePlan's Themes preferences. Pick one of the last two if you switch between light and dark mode, and want the image to always look the same.
+- Include ASCII-art sparkline graphs? (default: on) When using text-based output.
+- Yes/No characters: sets the pair of characters to use as Yes and No in output of "Yes/No items" if using text output. The first is for Yes, the second for No (without a comma to separate them). Here are some you might like to use for Yes: ✓✔■⧫▉ and for No: ·◦✕✖◌□. (You can use emojis, such as ✅🟢❌👎🔴, but they are likely to mess up the horizontal spacing.)
 
-### Displaying the 'sparkline' charts
-The command output can include little **"sparkline" graphs**, as a simple in-line visualisation of the recorded activity for each item you're tracking, where the time period is a month or less. A dot `.` indicates there's no data for that day; the height of the bar indicates the value of that day, relative to the maximum in that time period. The minimum is always 0, not the lowest value, and that is always shown as an empty space.
+#### Chart as images
+From v1.3, the output can be a PNG chart image instead of text and optional "ASCII art" for the graphs. It has a row for each item, with its label, a small chart of each day's values, and its statistics.
+
+Notes:
+- To draw it, a small window needs to briefly opens and closes.
+- The image is saved in the note's attachments folder, and refreshing the section replaces it rather than adding another.
+- The image aims for the width in the 'Chart image width' setting. The labels and statistics keep their natural size, and the charts take the rest of the width, up to 1rem per day and 20rem in all, so the image can be narrower than this.
+- If the image can't be made, the text output is used instead.
+
+Turn off the 'Render as chart image?' setting to get the text output (described next) instead.
+
+#### Charts as text
+The command output can include little charts using "ASCII-art" characters, as a simple in-line visualisation of the recorded activity for each item you're tracking, where the time period is a month or less. For example:
+
+<img alt="Habit Tracker example" src="ipu-2w-with-sparkline-v2.jpg" width="360px"/>
+
+A dot `.` indicates there's no data for that day; the height of the bar indicates the value of that day, relative to the maximum in that time period. The minimum is always 0, not the lowest value, and that is always shown as an empty space.
 
 To display them requires your font to have the necessary characters (`▁▂▃▄▅▆▇█`). All of NotePlan's built-in themes have the characters, and I have tested with Menlo and Cascadia Code monospace fonts as well.  See [NotePlan help on how to set fonts in themes](https://help.noteplan.co/article/44-customize-themes#fonts).
 
@@ -172,7 +188,10 @@ You can add many parameters, _which if present override all the main settings de
 1. `period` (alias `interval`): time period to run report for, e.g. `wtd` or `userwtd` (week to date), `mtd` (month to date), `qtd` (quarter to date), `last7d`, `last2w`, `last4w`, `last3m`, or give a specific ISO8601 date to report since (e.g. `2022-10-25`)
 2. `progressHeading: "string"` to use before the results.
 3. `showSparklines`: `true` (default) or `false`.
-4. `excludeToday`: `false` (default) or `true` (applies when you set a date for period and you don't want to include today in the visualization -- e.g. if you use this template as part of your /dayStart routine and you haven't had time to do the habit yet!)
+4. `progressChartImage`: `true` (default) or `false`, to use the [chart image](#the-chart-image) instead of the text output.
+5. `progressChartTheme`: `"current mode"` (default), `"dark mode"` or `"light mode"`.
+6. `progressChartWidth`: width in pixels (default `600`).
+7. `excludeToday`: `false` (default) or `true` (applies when you set a date for period and you don't want to include today in the visualization -- e.g. if you use this template as part of your /dayStart routine and you haven't had time to do the habit yet!)
 
 The more complex ones are the settings that take **lists** of hashtags or mentions: E.g. `{... progressYesNo:"#read,#pray,#exercise", ...}`. If any are of these are set, then only this list will be used. Each must be a `key:"value"` pair, with string values enclosed in double quotes, with following pairs separated by commas, and all enclosed in curly brackets (i.e. in [JSON5 format](https://json5.org)). The possible 'key' names are:
 - "progressYesNo": Yes/No items    
