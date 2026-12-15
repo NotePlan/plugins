@@ -271,10 +271,12 @@ export function getFullLengthHashtagsFromList(hashtagsIn: Array<string>): Array<
  * Version of note.mentions to use. Deals with the API bug 
  * where @one/two/three gets reported as '@one', '@one/two', and '@one/two/three'. Instead this reports just as '@one/two/three'.
  * Note: Includes '(...)' suffixes for numeric/time/intervals, e.g. '@steps(8123)', '@sleep(7:30)', '@review(1w)'.
+ * Note: if 'skipInvalidParams' is true, mentions with an empty or invalid '(...)' suffix (e.g. '@distance()' or '@distance(5 km)') are skipped, rather than being reported as the bare mention (e.g. '@distance').
  * @param {TNote} note
+ * @param {boolean} skipInvalidParams? (default: false)
  * @returns {Array<string>}
  */
-export function getCorrectedMentionsFromNote(note: TNote): Array<string> {
+export function getCorrectedMentionsFromNote(note: TNote, skipInvalidParams: boolean = false): Array<string> {
   // First get the mentions from the note (using the API)
   // V1
   // const reportedMentions: Array<string> = note.mentions ?? []
@@ -292,6 +294,10 @@ export function getCorrectedMentionsFromNote(note: TNote): Array<string> {
   // - Stop at first non-valid mention char.
   const mentionsInNoteMatches = noteText.matchAll(RE_NP_MENTION_G)
   for (const m of mentionsInNoteMatches) {
+    // If the mention is immediately followed by '(', then its '(...)' suffix wasn't valid (e.g. '@distance()'), so optionally skip it
+    if (skipInvalidParams && noteText[(m.index ?? 0) + m[0].length] === '(') {
+      continue
+    }
     correctedMentions.push(m[1].trim())
   }
   return correctedMentions

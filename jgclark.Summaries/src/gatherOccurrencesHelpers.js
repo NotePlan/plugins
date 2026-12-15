@@ -144,7 +144,8 @@ function addMentionsToOccurenceFromNotes(
   const normalizedWanted = wantedTerm.trim().startsWith('@') ? wantedTerm.trim() : `@${wantedTerm.trim()}`
   for (const n of calendarNotesInPeriod) {
     const thisDateStr = getISODateStringFromYYYYMMDD(getDateStringFromCalendarFilename(n.filename))
-    const seenMentions = getCorrectedMentionsFromNote(n)
+    // Skip mentions with empty or invalid '(...)' suffix (e.g. '@distance()'), as these are not data points
+    const seenMentions = getCorrectedMentionsFromNote(n, true)
     if (seenMentions.length ===0) {
       logDebug('addMentionsToOccurenceFromNotes', `- found no '${wantedTerm}' mentions in ${thisDateStr}`)
     }

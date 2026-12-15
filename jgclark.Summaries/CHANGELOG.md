@@ -11,6 +11,7 @@
   - Text uses your theme's body font. As the chart is drawn in a web view that can't use fonts you've installed yourself, the font is fetched from the fontsource CDN (which has the Google Fonts families) where available.
   - If that font can't be fetched (e.g. when offline), the text uses SF Compact Text if you've installed Apple's SF fonts, otherwise Avenir Next Condensed, which comes with macOS and iOS.
 - fix: **/progress update** ignored the 'Heading level' setting when a section was refreshed, because the level passed in when the section was first made was saved in its Refresh link. Refresh links no longer include it, so the heading level comes from the callback's JSON if it gives `headingLevel`, otherwise from the setting. (An existing Refresh link still has the old level the first time it's used; after that it follows the setting.)
+- fix: a mention with an empty or invalid value, e.g. `@distance()`, was counted as a value of 1 (e.g. in **/chart progress summary**). It's now treated as no data for that day.
 
 ## [1.2.2] - 2026-12-14
 - fix: the 'Non-zero Y-axis tags' setting was ignored in Habit & Summary Charts when any day in the period had no value for that tag. The Y-axis now always uses the given `min` and `max`.
