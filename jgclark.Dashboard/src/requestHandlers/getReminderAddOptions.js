@@ -7,7 +7,8 @@
 import { getDashboardSettings } from '../dashboardHelpers'
 import { reminderItems } from '../demoData'
 import { reminderListTitlesFromSectionItems } from '../reminderAddForm'
-import { getReminderListsForConfig } from '../reminderMapping'
+import { loadPerspectiveDefsFromPluginSettings } from '../perspectiveHelpers'
+import { getReminderListTitlesForAddDialog } from '../reminderMapping'
 import { logDebug, logError } from '@helpers/dev'
 import { usersVersionHas } from '@helpers/NPVersions'
 import type { RequestResponse } from './addTaskToNote'
@@ -33,8 +34,9 @@ export async function getReminderAddOptions(params: { demoMode?: boolean }, plug
       if (!config) {
         return { success: false, message: 'Failed to load dashboard settings', data: null }
       }
-      // titles are already in includedReminderLists order (or NotePlan's order when that setting is blank)
-      listTitles = getReminderListsForConfig(config).titles
+      // This Perspective's lists first (its first is the default), then other Perspectives' lists, then NotePlan-enabled lists
+      const perspectiveDefs = await loadPerspectiveDefsFromPluginSettings()
+      listTitles = getReminderListTitlesForAddDialog(config, perspectiveDefs)
     }
 
     logDebug('requestHandlers/getReminderAddOptions', `demo=${String(demoMode)} lists=${listTitles.join(', ') || '(none)'}`)

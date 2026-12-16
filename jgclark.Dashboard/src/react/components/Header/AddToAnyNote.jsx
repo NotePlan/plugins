@@ -792,7 +792,7 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
             type: 'dropdown-select',
             label: 'Reminder List',
             key: 'list',
-            // Order matches Reminder Lists to Use (NotePlan's order when that setting is blank). First list is selected.
+            // This Perspective's lists first (first is selected), then other Perspectives' lists, then NotePlan-enabled lists.
             options: (reminderListTitles: any),
             noWrapOptions: true,
             value: reminderListTitles[0] || '',

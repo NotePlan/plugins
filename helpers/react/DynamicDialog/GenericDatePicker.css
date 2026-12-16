@@ -25,6 +25,10 @@
   /* WebKit paints native date text from color-scheme, not from color. A hardcoded light scheme stays black on a dark NotePlan theme. */
   color: var(--fg-sidebar-color);
   color-scheme: var(--np-color-scheme, light);
+  /* WebKit's native date input is a few px taller than a text input with the same padding.
+     Fix its height to match .input-box-input (4px padding + 1px border each side, ~1.2 line-height). */
+  line-height: 1.2;
+  height: calc(1.2em + 10px);
   /* CRITICAL: Safari requires native appearance for calendar icon to show */
   /* Do NOT set -webkit-appearance: none as that removes the calendar icon */
   /* The default appearance for type="date" inputs is what Safari needs */
@@ -38,6 +42,12 @@
 .generic-date-picker-input::-webkit-datetime-edit-day-field,
 .generic-date-picker-input::-webkit-datetime-edit-year-field {
   color: var(--fg-sidebar-color);
+}
+
+/* WebKit pads the date segments vertically, which is what makes the native input taller */
+.generic-date-picker-input::-webkit-datetime-edit,
+.generic-date-picker-input::-webkit-datetime-edit-fields-wrapper {
+  padding-block: 0;
 }
 
 /* Use tint-color for focus state border */

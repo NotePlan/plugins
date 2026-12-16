@@ -136,6 +136,15 @@
         max-height: unset;
     }
 
+    /* Header buttons: centre the label vertically. A host plugin may give .PCButton a fixed height
+       smaller than line-height + padding (e.g. Dashboard's 1.5rem), which otherwise pushes the text down. */
+    .dynamic-dialog-header .PCButton {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding-block: 0;
+    }
+
     /* Hover effect for buttons */
     .PCButton:hover {
         box-shadow: inset 0 0 0 50px rgba(0 0 0 / 0.15);

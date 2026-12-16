@@ -37,6 +37,31 @@ export function getReminderListsForConfig(config: TDashboardSettings): TReminder
 }
 
 /**
+ * Reminder list titles to offer when adding a Reminder.
+ * Order: this Perspective's lists (so its first list is the default), then lists named by any other
+ * Perspective, then NotePlan's enabled lists. Names that match no accessible list are dropped.
+ * @param {TDashboardSettings} config - current (live) settings
+ * @param {Array<{ +dashboardSettings?: ?{ +includedReminderLists?: ?string, ... }, ... }>} perspectiveDefs - all Perspectives
+ * @returns {Array<string>}
+ */
+export function getReminderListTitlesForAddDialog(
+  config: TDashboardSettings,
+  perspectiveDefs: $ReadOnlyArray<{ +dashboardSettings?: ?{ +includedReminderLists?: ?string, ... }, ... }>,
+): Array<string> {
+  const currentTitles = getReminderListsForConfig(config).titles
+  const otherNames: Array<string> = []
+  for (const def of perspectiveDefs) {
+    const csv = def.dashboardSettings?.includedReminderLists ?? ''
+    otherNames.push(...stringListOrArrayToArray(csv, ','))
+  }
+  const otherTitles = otherNames.length > 0 ? resolveReminderListsByNames(dedupeReminderListTitles(otherNames)).titles : []
+  const enabledTitles = getEnabledReminderLists().titles
+  const result = dedupeReminderListTitles([...currentTitles, ...otherTitles, ...enabledTitles])
+  logDebug('getReminderListTitlesForAddDialog', `- ${String(result.length)} list(s): ${result.join(', ') || '(none)'}`)
+  return result
+}
+
+/**
  * Build a TSectionItem for a reminder.
  * @param {string} id
  * @param {TReminderForDashboard} reminder
