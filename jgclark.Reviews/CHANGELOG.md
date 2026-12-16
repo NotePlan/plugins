@@ -1,6 +1,29 @@
 # What's changed in Projects + Reviews plugin?
 See [website documentation for more details](https://noteplan.co/plugins/jgclark.Reviews), and how to configure it to suit your workflow.
 
+<!-- ## [2.4.0] - 2026-12-16
+### New
+- To help work with NP's Kanban folder views, there's a new (optional) `status` frontmatter field (`#notstarted` / `#started` / `#paused` / `#completed` / `#cancelled`) that auto-updates on create/convert, pause, complete, cancel, and finish review. Additionally when turned on:
+  - pausing a project will use `status: #paused` instead of `project: #paused`;
+  - the "Filter + Order" menu shows toggles for those five statuses (with `#completed`/`#cancelled` hidden by default).
+- Renaming a metadata string in the settings offers a vault-wide update of matching keys, status `#hashtags`, and `@mentions`.
+
+### Improved
+- "/finish project review" command now works more quickly and smartly
+- "/finish project review", "/complete project" and "/cancel project" commands now avoid kicking off a lengthy full refresh in most cases.
+- The default for setting "Project start string" is now `started`.
+- Updated the layout and look of the Header bar, including adding a button to open the plugin's Settings pane.
+- The project edit dialog now has the same layout and look as the Dashboard's project dialog, which should make working on iOS easier.
+
+### Fixed
+- Occasionally banner and refresh messages wouldn't be removed.
+- Fix: finishing a review on a note outside the current perspective definition no longer logs warnings.
+- Rebuild to pick up fixes in shared tag/mention cache, and Dashboard.
+- Completing (or cancelling) a project from the Rich list left it visible when completed/cancelled were hidden. -->
+
+## [2.4.0.b4] - 2026-12-16
+- The project edit dialog now has the same layout and look as the Dashboard's project dialog. Its title shows the project's progress circle, icon and title. A line under it shows the folder, review interval and review/due status, as on the list row. The Skip buttons are grouped together, and on narrow screens the dialog uses a one-column layout with bigger buttons.
+
 ## [2.4.0.b3] - 2026-12-16
 - Fix: Reviews no longer writes to the Dashboard plugin's settings.json when reading Perspectives. dev: `getReviewSettings()` now calls `loadPerspectiveDefsFromPluginSettings` with a read-only flag, so its bundled (possibly older) copy of Dashboard's code can't repair or overwrite Dashboard's settings.
 
@@ -8,6 +31,7 @@ See [website documentation for more details](https://noteplan.co/plugins/jgclark
 - Fix: Rich list banner and refresh-spin scripts now return `'ok'` from `HTMLView.runJavaScript`. A script with no return never resumes, so the plugin would stay on that wait (same failure as a Dashboard toast that never reached its section refresh).
 - Fix: **/finish project review** on a note with no `project:` key asked twice (an info dialog, then a tag list). Closing that first dialog, or another plugin command starting while it was open, ended the command before the note was updated. Tag choices are now one dialog, and Cancel leaves the note unchanged.
 - Fix: finishing a review on a note outside the current perspective (for example a teamspace note while Home only includes the private Home folder) no longer logs warnings. The note is still updated; the project list is left unchanged.
+
 ## [2.4.0.b2] - 2026-10-24
 - Fix: **/finish project review** (and other single-note list updates) no longer kick off a full `allProjectsList` regenerate when the list is stale or the last write was under a different Perspective -- they patch that one row instead.
 - dev: Rebuild to pick up fix in shared cache (in np.Shared v1.3.1).
@@ -15,15 +39,13 @@ See [website documentation for more details](https://noteplan.co/plugins/jgclark
 ## [2.4.0.b1] - 2026-10-15
 - New optional **Maintain a status frontmatter hashtag?** for Kanban / Cards views: writes `status: #notstarted` / `#started` / `#paused` / `#completed` / `#cancelled` (terms configurable), updated on create/convert, pause, complete, cancel, and finish review. When on, pause uses `status:` instead of `#paused` on `project:`; 
 - New: When this 'status' feature is on, the "Filter + Order" menu shows toggles for those five statuses (completed/cancelled hidden by default).
-- New: renaming a metadata term offers a vault-wide update of matching keys, status hashtags, and `@mentions` (full `allProjectsList` / perspectives union when available).
-- Change: default **Project start string** is now `started` (new installs / missing setting only).
+- New: renaming a metadata term in the settings offers a vault-wide update of matching keys, status hashtags, and `@mentions` (full `allProjectsList` / perspectives union when available).
+- Change: the default for setting "Project start string" is now `started`.
 - Fix: completing/cancelling outside the current Perspective, or when the note is already gone from `allProjectsList`, no longer blanks or needlessly rebuilds the Rich list; Space names show in the rebuild progress dialog; metadata-term rename is quieter and migrates legacy `#paused` from `project:` to `status:` when status is on.
-- fix: Completing (or cancelling) a project from the Rich list left it visible when completed/cancelled were hidden -- the list rebuild still had `statusHashtag=#started` because Editor frontmatter writes were not flushed (unlike pause), and `calcReviewFieldsForProject` was dropping `statusHashtag` on every list read (forcing a full-note backfill). Complete/cancel now save the open Editor; status/completed are overlaid from Editor attrs; finished flags win over a stale cached hashtag; list rows keep `statusHashtag`.
-- dev: Rich list status toggles were empty for `#started` because `allProjectsList` rows lacked `statusHashtag` (so every active project was treated as `#notstarted`). List load backfills `statusHashtag` from notes; finish-review refreshes the note cache before updating the list row.
+- fix: Completing (or cancelling) a project from the Rich list left it visible when completed/cancelled were hidden. dev: the list rebuild still had `statusHashtag=#started` because Editor frontmatter writes were not flushed (unlike pause), and `calcReviewFieldsForProject` was dropping `statusHashtag` on every list read (forcing a full-note backfill). Complete/cancel now save the open Editor; status/completed are overlaid from Editor attrs; finished flags win over a stale cached hashtag; list rows keep `statusHashtag`.
 
 ## [2.3.4] - 2026-10-17
 - Performance Improvement: Speed up of list refresh and rebuilds. dev: `Project` constructor is read-only unless migrate-all is on (no default `review:` write / `updateCache` on list regen); one-pass frontmatter map, batched prefs, fewer paragraph scans.
-
 
 ## [2.3.3] - 2026-10-16
 - Change: Increase the time between full rebuilds of the Project cache, up to 5 days. (There are quicker refreshes every day.)

@@ -3,7 +3,7 @@
 // HTML Generation Functions for Reviews Plugin
 // Consolidated HTML generation logic from multiple files
 // by Jonathan Clark
-// Last updated 2026-10-07 for v2.3.2, @CursorAI & @jgclark
+// Last updated 2026-12-16 for v2.4.0 by @jgclark + @Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -54,13 +54,13 @@ function projectFolderDisplayLabel(thisProject: Project, config: ReviewConfig): 
 }
 
 /**
- * One HTML row '<div class="projectFolderRow">', with folder path, optional review interval, and review/due status <span>s.
- * Shown under the title when 'displayGroupedByFolder' is false.
+ * Inner HTML of the folder metadata line: folder icon + path, optional review interval, and review/due status <span>s.
+ * Used by the list row (buildProjectFolderMetadataRowDiv) and by the project edit dialog (passed in its payload).
  * @param {Project} thisProject
  * @param {ReviewConfig} config
  * @returns {string}
  */
-function buildProjectFolderMetadataRowDiv(thisProject: Project, config: ReviewConfig): string {
+function buildProjectFolderMetadataInnerHtml(thisProject: Project, config: ReviewConfig): string {
   const folderPart = projectFolderDisplayLabel(thisProject, config)
 
   // Show review interval (for active projects only)
@@ -69,8 +69,18 @@ function buildProjectFolderMetadataRowDiv(thisProject: Project, config: ReviewCo
 
   const statusLozenges = buildReviewAndDueStatusSpans(thisProject).join('\n')
 
-  const rowString = `\n\t\t\t<div class="projectFolderRow project-metadata-row projectFolderText"><span class="projectFolderIcon"><i class="fa-regular fa-folder"></i></span><span class="pad-left pad-right-larger projectFolderText">${folderPart}${reviewIntervalStr} ${statusLozenges}</span></div>`
-  return rowString
+  return `<span class="projectFolderIcon"><i class="fa-regular fa-folder"></i></span><span class="pad-left pad-right-larger projectFolderText">${folderPart}${reviewIntervalStr} ${statusLozenges}</span>`
+}
+
+/**
+ * One HTML row '<div class="projectFolderRow">', with folder path, optional review interval, and review/due status <span>s.
+ * Shown under the title when 'displayGroupedByFolder' is false.
+ * @param {Project} thisProject
+ * @param {ReviewConfig} config
+ * @returns {string}
+ */
+function buildProjectFolderMetadataRowDiv(thisProject: Project, config: ReviewConfig): string {
+  return `\n\t\t\t<div class="projectFolderRow project-metadata-row projectFolderText">${buildProjectFolderMetadataInnerHtml(thisProject, config)}</div>`
 }
 
 /**
@@ -140,13 +150,15 @@ function buildProjectListRowDiv(thisProject: Project, config: ReviewConfig, want
   // Start the row with the outer <div>, and inject the colour style for its left border
   parts.push(`\t<div class="project-grid-row projectRow" data-encoded-filename="${encodeRFC3986URIComponent(thisProject.filename)}"${wantedTagsAttr}${statusAttr}${extraStyle}>\n\t\t`)
 
-  // Edit button: pass encodedFolderDisplay so the dialog can show Teamspace names (frontend cannot import helpers)
+  // Edit button: pass the folder metadata line's HTML so the dialog can show it (frontend cannot import helpers)
   const encodedFilename = encodeRFC3986URIComponent(thisProject.filename)
   const encodedTitle = encodeRFC3986URIComponent(thisProject.title)
   const encodedLastProgress = encodeRFC3986URIComponent(thisProject.lastProgressComment ?? '')
-  const encodedFolderDisplay = encodeRFC3986URIComponent(projectFolderDisplayLabel(thisProject, config))
+  const encodedMetaRow = encodeRFC3986URIComponent(buildProjectFolderMetadataInnerHtml(thisProject, config))
   const projectIcon = thisProject.icon != null && thisProject.icon !== '' ? thisProject.icon : 'file-lines'
-  const dialogPayload = `{encodedFilename: '${encodedFilename}', reviewInterval:'${thisProject.reviewInterval}', encodedTitle:'${encodedTitle}', encodedLastProgressComment:'${encodedLastProgress}', encodedFolderDisplay:'${encodedFolderDisplay}', projectIcon:'${projectIcon.replace(/'/g, '')}'}`
+  const percentForDialog = (typeof thisProject.percentComplete === 'number' && !isNaN(thisProject.percentComplete)) ? thisProject.percentComplete : -1
+  const indicatorColor = getProjectIndicatorColor(thisProject).replace(/'/g, '')
+  const dialogPayload = `{encodedFilename: '${encodedFilename}', reviewInterval:'${thisProject.reviewInterval}', encodedTitle:'${encodedTitle}', encodedLastProgressComment:'${encodedLastProgress}', encodedMetaRow:'${encodedMetaRow}', percentComplete:${String(percentForDialog)}, isPaused:${thisProject.isPaused ? 'true' : 'false'}, indicatorColor:'${indicatorColor}', projectIcon:'${projectIcon.replace(/'/g, '')}'}`
   const editButtonSpan = `\t\t\t\t\t<span class="pad-left dialogTrigger" onclick="showProjectControlDialog(${dialogPayload})" title="Open action dialog for this project"><i class="fa-light fa-edit"></i></span>\n`
 
   const projectTags = buildProjectTagLozengeSpans(thisProject).join('\n')
@@ -878,52 +890,65 @@ export function buildEmptyProjectListHelpHtml(config: ReviewConfig, projectsBefo
 
 /**
  * {@code <dialog id="projectControlDialog">} markup for per-project actions.
+ * Layout and class names follow Dashboard's DialogForProjectItems (v2.7.0); CSS is in projectListDialog.css.
+ * The title, progress circle, metadata line and latest progress are filled in by showProjectControlDialog() in projectListEvents.js.
  * @returns {string}
  */
 export function buildProjectControlDialogHtml(): string {
+  /**
+   * One dialog action button.
+   * @param {string} controlStr - data-control-str, mapped to a handler in projectListEvents.js
+   * @param {string} label
+   * @param {string} iconClass - FA classes, or '' for none
+   * @param {string} description - tooltip
+   * @param {string} extraClass
+   * @returns {string}
+   */
+  const btn = (controlStr: string, label: string, iconClass: string, description: string, extraClass: string = ''): string =>
+    `<button type="button" class="PCButton${extraClass !== '' ? ` ${extraClass}` : ''}" data-control-str="${controlStr}" title="${description}">${iconClass !== '' ? `<i class="${iconClass}"></i>` : ''}<span class="buttonLabel">${label}</span></button>`
+
   return `
   <!----------- Dialog to show on Project items ----------->
   <dialog id="projectControlDialog" class="projectControlDialog" aria-labelledby="Actions Dialog"
     aria-describedby="Actions that can be taken on projects">
     <div class="dialogTitle">
-      <div><i id="dialogProjectIcon" class="pad-left pad-right fa-regular fa-file-lines"></i>
-        <span id="dialogProjectFolder" class="dialogProjectFolder"></span>
-        <b><span id="dialogProjectNote" class="dialogProjectNoteLink">?</span></b>
-        <span id="dialogProjectInterval" class="pad-left dialogProjectFolder">?</span>
-      </div>
+      <div id="dialogProjectProgress" class="projectIcon"></div>
+      <span class="dialogItemNote"><a id="dialogProjectNote" class="noteTitle dialogProjectNoteLink" href="#"><i id="dialogProjectIcon" class="fa-regular fa-file-lines"></i><span id="dialogProjectTitle">?</span></a></span>
       <div class="dialog-top-right">
-        <form><button id="closeButton" class="closeButton">
+        <form><button id="closeButton" class="closeButton" title="Close">
         <i class="fa-solid fa-circle-xmark"></i>
       </button></form></div>
     </div>
-    <div class="dialogBody">
-      <div class="buttonGrid" id="projectDialogButtons">
-        <div>Review:</div>
-        <div id="projectControlDialogProjectControls">
-          <button data-control-str="start"><i class="fa-solid fa-play"></i> Start</button>
-          <button data-control-str="finish"><i class="fa-regular fa-calendar-check"></i> Finish Review</button>
-          <button data-control-str="nr+1w"><i class="fa-solid fa-forward"></i> Skip 1w</button>
-          <button data-control-str="nr+2w"><i class="fa-solid fa-forward"></i> Skip 2w</button>
-          <button data-control-str="nr+1m"><i class="fa-solid fa-forward"></i> Skip 1m</button>
-          <button data-control-str="nr+1q"><i class="fa-solid fa-forward"></i> Skip 1q</button>
-        </div>
-        <div>Project:</div>
-        <div>
-          <button data-control-str="pause">Toggle <i class="fa-solid fa-circle-pause"></i> Pause</button>
-          <button data-control-str="complete"><i class="fa-solid fa-circle-check"></i> Complete</button>
-          <button data-control-str="cancel"><i class="fa-solid fa-circle-xmark"></i> Cancel</button>
-          <button data-control-str="newrevint"><i class="fa-regular fa-repeat"></i> New Interval</button>
-          <button data-control-str="addtask"><i class="fa-solid fa-circle-plus"></i> Add Task</button>
-        </div>
-        <div>Progress:</div>
-        <div class="dialogProgressRow">
-          <button data-control-str="progress"><i class="fa-solid fa-comment-lines"></i> Add Progress</button>
-          <div><!-- to stop gap from appearing between next 2 spans -->
-            <span id="dialogLatestProgressLabel" class="dialogLatestProgressLabel"></span>
-            <span id="dialogLatestProgressText" class="dialogLatestProgressText"></span>
+    <div id="dialogProjectMetaRow" class="dialogMetaRow projectFolderRow"></div>
+    <div class="dialogBody taskDialogBody" id="projectDialogButtons">
+      <div class="taskDialogSection">
+        <div class="taskDialogLabel">Review</div>
+        <div class="taskDialogControls">
+          ${btn('start', 'Start', 'fa-solid fa-play', 'Open the project note in the Editor')}
+          ${btn('finish', 'Finish Review', 'fa-regular fa-calendar-check', 'Update the @review(...) date on the project to today')}
+          <div class="buttonSegment" role="group" aria-label="Skip review">
+            ${btn('nr+1w', 'Skip 1w', 'fa-solid fa-forward', 'Add a @nextReview(...) date for 1 week to the project metadata')}
+            ${btn('nr+2w', '2w', '', 'Add a @nextReview(...) date for 2 weeks to the project metadata')}
+            ${btn('nr+1m', '1m', '', 'Add a @nextReview(...) date for 1 month to the project metadata')}
+            ${btn('nr+1q', '1q', '', 'Add a @nextReview(...) date for 1 quarter to the project metadata')}
           </div>
         </div>
-        <div>
+      </div>
+      <div class="taskDialogSection">
+        <div class="taskDialogLabel">Project</div>
+        <div class="taskDialogControls">
+          ${btn('pause', 'Pause', 'fa-solid fa-circle-pause', 'Mark the project as paused')}
+          ${btn('complete', 'Complete', 'fa-solid fa-circle-check', 'Add @completed(...) date to project metadata and remove from review lists', 'primaryAction')}
+          ${btn('cancel', 'Cancel', 'fa-solid fa-circle-xmark', 'Add @cancelled(...) date to project metadata and remove from review lists')}
+          ${btn('newrevint', 'New Interval', 'fa-solid fa-arrows-left-right', 'Change the @review(...) interval for this project')}
+          ${btn('addtask', 'Add Task', 'fa-solid fa-circle-plus', 'Add a task to this project, under a heading of your choice')}
+        </div>
+      </div>
+      <div class="taskDialogSection">
+        <div class="taskDialogLabel">Progress</div>
+        <div class="taskDialogControls">
+          ${btn('progress', 'Add', 'fa-solid fa-comment-lines', 'Add a progress comment to the project')}
+          <div id="dialogLatestProgress" class="dialogLatestProgress"><span class="dialogLatestProgressLabel">Latest: </span><span id="dialogLatestProgressText" class="dialogLatestProgressText"></span></div>
         </div>
       </div>
     </div>

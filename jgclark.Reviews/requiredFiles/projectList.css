@@ -1,6 +1,6 @@
 /**
  * CSS specific to reviewList() from jgclark.Reviews plugin
- * Last updated 2026-09-12 for v2.2.0, @jgclark + @CursorAI
+ * Last updated 2026-12-16 for v2.4.0 by @jgclark + @Claude
  *
  * input.apple-switch is not imported here. This file uses CSS nesting, and WebKit
  * drops @import in that case. renderProjectListsHTML inserts np.Shared/apple-switch.css
@@ -630,16 +630,7 @@ dialog::backdrop {
   background: rgba(0,0,0,0.5);
 }
 
-/* Project control dialog: as wide as content needs, cap at 90% of window */
-.projectControlDialog {
-  width: max-content;
-  max-width: 90vw;
-}
-
-.dialogProjectFolder {
-  color: var(--fg-dimmer-color);
-}
-
+/* Rest of the project control dialog CSS is in projectListDialog.css */
 .dialogProjectNoteLink {
   cursor: pointer;
   color: var(--tint-color);

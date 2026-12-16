@@ -1,151 +1,379 @@
 /**
-  CSS for the items Actions Dialog 
-  Last updated: 2026-02-14 for v1.3.0.b11 by @jgclark
+  CSS for the Project actions dialog in the Rich project list.
+  Layout and sizes are ported from Dashboard's DashboardDialog.css (v2.7.0, project dialog parts only),
+  so both plugins' project dialogs look the same.
+  Last updated 2026-12-16 for v2.4.0 by @jgclark + @Claude
   */
+
+/* ------------------------------------------------------------------ */
+/* Shared chrome                                                      */
+/* ------------------------------------------------------------------ */
+
 dialog {
   /* Unset the margin around it, to allow absolute positioning by left/top */
   margin: 0rem;
-  color: var(--fg-main-color);
-  background: var(--bg-alt-color);
+  color: var(--fg-sidebar-color);
+  background: var(--bg-sidebar-color);
   padding: 0rem;
   border: solid 1px var(--divider-color);
   border-radius: 0.5em;
   box-shadow: 0px 0px 10px 2px rgba(0,0,0,0.4);
+  max-width: 98%;
 }
 
 dialog:modal {
-  max-width: 90%;
+  max-width: 92%;
 }
 
 .dialogTitle {
-  display: grid;
-  grid-template-columns: auto max-content; /* title then close button */
-  background: var(--bg-mid-color);
-  padding-block-start: 0.6rem;
-  padding-inline-start: 1.0rem;
-  padding-inline-end: 0.5rem;
-  padding-block-end: 0.3rem;
-  border-block-end: 1px solid var(--divider-color); /*gray;*/
-
-  /* color FA icon in title */
-  i {
-    color: var(--tint-color);
-  }
-
-}
-
-.closeButton {
-	font-size: unset;
-  color: var(--tint-color);
-  background-color: transparent;
-  border: none;
-  box-shadow: none;
-  outline: none;
-  padding: 0px 5px;
+  background: var(--bg-alt-color);
+  border-block-end: 1px solid var(--divider-color);
+  border-radius: 0.5rem 0.5rem 0px 0px; /* mimic the dialog border radius only at the top */
 }
 
 .dialogItemNote {
-  font-weight: 600;
-}
-
-.dialogBody {
-  padding-block-start: 0.5rem;
-  padding-inline-start: 1.0rem;
-  padding-inline-end: 0.5rem;
-  padding-block-end: 0.6rem;
-}
-
-.dialogDescription {
-  padding-block-start: 5px;
-}
-
-.buttonGrid {
-  display: grid;
-  grid-template-columns: max-content minmax(15rem, max-content);
-  column-gap: 0.5rem;
-  row-gap: 0.2rem;
-  /* vertically align content items in center */
-  align-items: center; 
-}
-
-.buttonGrid div:nth-child(odd) {
-  align-self: center;
-  justify-self: end;
-}
-
-.buttonGrid div:nth-last-child(1) {
-  /* Put very last div (Close button) on RHS */
-  justify-self: end;
-}
-
-/* Progress row: button then latest summary to the right */
-.dialogProgressRow {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.dialogLatestProgressLabel {
-  font-weight: normal;
-  text-align: left;
-  color: var(--fg-dimmer-color);
-}
-
-.dialogLatestProgressText {
-  font-weight: normal;
-  text-align: left;
-  color: var(--fg-main-color);
-}
-
-/* for Dialog main buttons: a little more pronounced */
-.mainButton {
-	background-color: var(--bg-alt-color);
-	font-size: 0.9rem;
-	font-weight: 600;
-	border: 1px solid var(--tint-color);
-	/* box-shadow: 0 1px 1px 0px rgba(0,0,0,0.3); */
-	padding: 2px 5px 2px 5px;
-	margin: 2px 4px;
-
-  i {
-    color: var(--tint-color);
-  }
-
-  /* set backgrounds a little lighter on hover */
-  &:hover {
-    filter: brightness(103%);
-  }
+  font-weight: 500;
 }
 
 .dialogBody button {
   font-size: 0.85rem;
   font-weight: 400;
+  border: 1px solid rgb(from var(--fg-main-color) r g b / 0.4);
   border-radius: 4px;
-  padding: 1px 4px 1px 4px;
-  margin: 3px 1px;
-  /* background: var(--bg-alt-color);
-  border: 1px solid var(--tint-color);
-  box-shadow: 1px 1px 1px 0px rgba(0,0,0,0.3);*/
-
-  i {
-    color: var(--tint-color);
-  }
-
-  /* set backgrounds a little lighter on hover */
-  &:hover {
-    filter: brightness(103%);
-  }
-
+}
+/* set FontAwesome icon colour to tint color */
+.dialogBody button i {
+  color: var(--tint-color);
 }
 
-.itemActionsDialog {
-  max-width: 32rem;
-  /* max-height: 25rem; */
+.closeButton {
+  font-size: unset;
+  color: var(--tint-color);
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  outline: none;
 }
 
-.fullTextInput {
-  font-size: 0.85rem;
-  width: calc(100% - 4rem);
-  border-radius: 4px;
-  background-color: var(--bg-mid-color);
+/* ------------------------------------------------------------------ */
+/* Project dialog                                                     */
+/* One set of size tokens drives every control, so heights, gaps and  */
+/* radii always match. Desktop: label column. Phone (<= 500px): one   */
+/* column, labels above, bigger targets.                              */
+/* ------------------------------------------------------------------ */
+
+.projectControlDialog {
+  --td-h: 1.65rem;          /* control height */
+  --td-gap: 0.4rem;         /* gap between controls */
+  --td-section-gap: 0.65rem;/* gap between sections */
+  --td-pad: 0.75rem;        /* dialog body padding */
+  --td-radius: 6px;
+  --td-line: rgb(from var(--fg-main-color) r g b / 0.45); /* strong enough that outlined buttons read the same size as the filled one */
+  --td-font: 0.85rem;
+  width: min(38rem, calc(100vw - 1rem));
+  box-sizing: border-box;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  /* Title bar: progress circle + note title on the left, close on the right */
+  .dialogTitle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem var(--td-pad);
+    /* Put the note icon at --controls-start (where the buttons start, set by projectListEvents.js):
+       the progress circle (1rem) + its margin (0.5rem) + the gap (0.5rem) sit before it */
+    padding-inline-start: max(var(--td-pad), calc(var(--controls-start, calc(var(--td-pad) + 2rem)) - 2rem));
+
+    .dialogItemNote {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .noteTitle {
+      display: inline-flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .noteTitle > i {
+      padding-inline-end: 0.55rem;
+    }
+  }
+
+  /* The progress circle shares the title row's centre line */
+  .projectIcon {
+    flex: none;
+    /* With the title bar's 0.5rem gap, this doubles the space before the note title */
+    margin-inline-end: 0.5rem;
+    display: flex;
+    align-items: center;
+    line-height: 0;
+  }
+
+  .svg-pi-wrapper {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  /* Paused projects show this instead of the progress circle, in the row's paused colour.
+     The glyph is 25% larger than the circle, but its box stays the circle's 1rem width
+     (centred, overflowing evenly) so the note icon keeps lining up with the buttons. */
+  .dialogPausedIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    font-size: 1.25rem;
+    line-height: 1;
+    color: var(--project-paused-color);
+  }
+
+  .svg-pi {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg); /* start the indicator at 12 o'clock */
+  }
+
+  .dialog-top-right {
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: none;
+
+    form {
+      display: contents;
+    }
+  }
+
+  .closeButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0.15rem;
+    line-height: 1;
+  }
+
+  /* Line under the title: a copy of the list row's folder / interval / status line */
+  .dialogMetaRow {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+    padding: 0.225rem var(--td-pad);
+    /* Line up with the note icon and the buttons below: --controls-start is set by projectListEvents.js.
+       On phones the buttons start too far left for the title to follow, so this stays under the note icon. */
+    padding-inline-start: max(calc(var(--td-pad) + 2rem), var(--controls-start, 0px));
+    background: var(--bg-main-color);
+    border-block-end: 1px solid var(--divider-color);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dialogMetaRow[hidden] {
+    display: none;
+  }
+
+  .taskDialogBody {
+    display: grid;
+    /* One shared label column, only as wide as the longest label. Sections subgrid into it. */
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: var(--td-section-gap);
+    padding: var(--td-pad);
+    /* Label column starts 1rem in from the dialog's left edge */
+    padding-inline-start: 1rem;
+  }
+
+  /* Every control in the sections: same height, radius, font.
+     (Reviews' .PCButton has its own margin, padding and shadow, so these are restated here.) */
+  .taskDialogControls > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    height: var(--td-h);
+    margin: 0;
+    padding: 0 0.55rem;
+    border: 1px solid var(--td-line);
+    border-radius: var(--td-radius);
+    background-color: var(--action-button-bg, var(--bg-alt-color));
+    box-shadow: none;
+    font-size: var(--td-font);
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .taskDialogControls i,
+  .buttonSegment i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+    line-height: 1;
+    height: 1em;
+  }
+
+  /* Trim each label's line box to cap height + baseline, so the visible letters (not the font's
+     ascender/descender space) are what gets centred against the icon, whatever the theme font */
+  button .buttonLabel {
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
+  }
+
+  /* Segmented group: one border, dividers between, children fill its height */
+  .buttonSegment {
+    display: inline-flex;
+    height: var(--td-h);
+    border: 1px solid var(--td-line);
+    border-radius: var(--td-radius);
+    overflow: hidden;
+    background-color: var(--action-button-bg, var(--bg-alt-color));
+
+    > button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      height: 100%;
+      margin: 0;
+      padding: 0 0.55rem;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      font-size: var(--td-font);
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    > button + button {
+      border-inline-start: 1px solid var(--td-line);
+    }
+  }
+
+  /* Complete is the primary action */
+  .taskDialogControls > button.primaryAction {
+    background: var(--tint-color);
+    border-color: var(--tint-color);
+    color: var(--bg-main-color);
+    font-weight: 600;
+  }
+
+  button.primaryAction i {
+    color: var(--bg-main-color);
+  }
+
+  .dialogLatestProgress {
+    flex: 1 1 8rem;
+    min-width: 8rem;
+    font-size: 0.85rem;
+    line-height: 1.3;
+  }
+
+  .dialogLatestProgress[hidden] {
+    display: none;
+  }
+}
+
+/* Each section uses the body's shared columns, so every label right-aligns in the same column. */
+.taskDialogSection {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+}
+.taskDialogLabel {
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.05rem;
+  color: var(--fg-placeholder-color);
+  justify-self: stretch;
+  text-align: end;
+  line-height: var(--td-h); /* centre on the first row of controls */
+}
+.taskDialogControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--td-gap);
+  min-width: 0;
+}
+
+.dialogLatestProgressLabel {
+  font-weight: normal;
+  color: var(--fg-placeholder-color);
+}
+
+.dialogLatestProgressText {
+  font-weight: normal;
+  color: var(--fg-main-color);
+}
+
+/* ---------- Narrow screens (phones) ---------- */
+@media screen and (width <= 500px) {
+  .projectControlDialog {
+    --td-h: 2.5rem;
+    --td-gap: 0.45rem;
+    --td-section-gap: 0.85rem;
+    --td-pad: 0.65rem;
+    --td-radius: 9px;
+    --td-font: 0.9rem;
+    left: 6px;
+    top: 6px;
+    width: calc(100vw - 12px);
+    max-width: none;
+    max-height: calc(100dvh - 12px);
+    overflow-y: auto;
+    margin: 0;
+    border-radius: 12px;
+
+    .dialogTitle {
+      border-radius: 12px 12px 0 0;
+    }
+
+    .taskDialogBody {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Skip offsets: one full-width segment, labels shrink instead of overflowing the phone */
+    .taskDialogControls > .buttonSegment {
+      flex: 1 1 100%;
+    }
+
+    .buttonSegment > button {
+      flex: 1 1 0;
+      min-width: 0;
+      padding-inline: 0.3rem;
+    }
+
+    .buttonSegment .buttonLabel {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-box: normal;
+    }
+  }
+
+  .taskDialogSection {
+    row-gap: 0.35rem;
+  }
+  .taskDialogLabel {
+    text-align: start;
+    line-height: 1.2;
+    padding-inline-start: 0.1rem;
+  }
 }

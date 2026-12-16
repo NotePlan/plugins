@@ -3,7 +3,7 @@
 //--------------------------------------------------------------------------------------
 // Scripts for setting up and handling all of the HTML events in Project Lists
 // Note: this file is run as a script in the Project List window, _so DO NOT USE TYPE ANNOTATIONS, or IMPORTs_.
-// Last updated: 2026-09-12 for v2.2.0 by @CursorAI & @jgclark
+// Last updated: 2026-12-16 for v2.4.0 by @jgclark + @Claude
 //--------------------------------------------------------------------------------------
 
 // Add event handler
@@ -97,29 +97,31 @@ function showProjectControlDialog(dataObject) {
   }
 
   const dialog = document.getElementById("projectControlDialog")
-  const mousex = event.clientX  // Horizontal
-  const mousey = event.clientY  // Vertical
-  const thisID = dataObject.itemID
-  const thisIDElement = document.getElementById(thisID)
 
-  // Set the dialog header from the folder name and note title
+  // Title bar: progress circle, then the note's icon + title (no folder; that is on the line below)
   const thisEncodedFilename = dataObject.encodedFilename // i.e. the "data-encoded-filename" element, with auto camelCase transposition
   const thisFilename = decodeRFC3986URIComponent(dataObject.encodedFilename)
-  const thisFolderName = dataObject.encodedFolderDisplay
-    ? decodeRFC3986URIComponent(dataObject.encodedFolderDisplay)
-    : getFolderFromFilename(thisFilename)
   const thisTitle = decodeRFC3986URIComponent(dataObject.encodedTitle)
-  const dialogNoteFolderElem = document.getElementById('dialogProjectFolder')
-  dialogNoteFolderElem.innerHTML = thisFolderName !== '' ? `${thisFolderName}/` : ''
+  const dialogProgressElem = document.getElementById('dialogProjectProgress')
+  if (dialogProgressElem) {
+    if (dataObject.isPaused === true) {
+      // Paused: the pause icon (as on the list row's progress line) instead of the progress circle
+      dialogProgressElem.innerHTML = '<i class="fa-solid fa-circle-pause dialogPausedIcon" title="Paused"></i>'
+    } else {
+      const percent = (typeof dataObject.percentComplete === 'number') ? dataObject.percentComplete : -1
+      dialogProgressElem.innerHTML = makeSmallProgressCircleSVG(percent, dataObject.indicatorColor || 'var(--project-no-percent-color)')
+    }
+  }
   const dialogProjectIconElem = document.getElementById('dialogProjectIcon')
   if (dialogProjectIconElem) {
     const projectIcon = (dataObject.projectIcon != null && dataObject.projectIcon !== '') ? dataObject.projectIcon : 'file-lines'
-    dialogProjectIconElem.className = `pad-left pad-right fa-regular fa-${projectIcon}`
+    dialogProjectIconElem.className = `fa-regular fa-${projectIcon}`
   }
-  const dialogItemNoteElem = document.getElementById('dialogProjectNote')
-  dialogItemNoteElem.innerHTML = thisTitle == null ? thisFilename : thisTitle
+  const dialogTitleElem = document.getElementById('dialogProjectTitle')
+  dialogTitleElem.textContent = (thisTitle == null || thisTitle === '') ? thisFilename : thisTitle
 
-  // One-time: add click handler to note name to open in  the Editor
+  // One-time: add click handler to note name to open in the Editor
+  const dialogItemNoteElem = document.getElementById('dialogProjectNote')
   dialogItemNoteElem.dataset.encodedFilename = thisEncodedFilename
   if (!dialogItemNoteElem._dialogNoteClickHandlerAdded) {
     dialogItemNoteElem._dialogNoteClickHandlerAdded = true
@@ -132,18 +134,27 @@ function showProjectControlDialog(dataObject) {
     }, false)
   }
 
-  // Set the dialog interval from the note
+  // Line under the title: same folder / interval / review + due chips as the list row (HTML built by the plugin)
   const thisReviewInterval = dataObject.reviewInterval == null ? '' : dataObject.reviewInterval
-  const dialogItemIntervalElem = document.getElementById('dialogProjectInterval')
-  dialogItemIntervalElem.innerHTML = ` <i class="fa-regular fa-repeat pad-left"></i> ${thisReviewInterval}`
+  const dialogMetaRowElem = document.getElementById('dialogProjectMetaRow')
+  const metaRowHTML = dataObject.encodedMetaRow ? decodeRFC3986URIComponent(dataObject.encodedMetaRow) : ''
+  dialogMetaRowElem.innerHTML = metaRowHTML
+  dialogMetaRowElem.hidden = (metaRowHTML === '')
+
+  // Pause button: 'Unpause' for a paused project, else 'Pause' (both send the same toggle)
+  const pauseButton = dialog.querySelector('button[data-control-str="pause"]')
+  if (pauseButton) {
+    const isPaused = dataObject.isPaused === true
+    const pauseLabel = pauseButton.querySelector('.buttonLabel')
+    if (pauseLabel) pauseLabel.textContent = isPaused ? 'Unpause' : 'Pause'
+    pauseButton.title = isPaused ? 'Unpause the project' : 'Mark the project as paused'
+  }
 
   // Set latest progress summary (encoded for safe passing in onclick)
   const encodedLastProgress = dataObject.encodedLastProgressComment == null ? '' : dataObject.encodedLastProgressComment
   const lastProgressComment = encodedLastProgress ? decodeRFC3986URIComponent(encodedLastProgress) : ''
-  const dialogLatestProgressLabelElem = document.getElementById('dialogLatestProgressLabel')
-  dialogLatestProgressLabelElem.textContent = lastProgressComment ? 'Latest: ' : ''
-  const dialogLatestProgressTextElem = document.getElementById('dialogLatestProgressText')
-  dialogLatestProgressTextElem.textContent = lastProgressComment ? `${lastProgressComment}` : ''
+  document.getElementById('dialogLatestProgressText').textContent = lastProgressComment
+  document.getElementById('dialogLatestProgress').hidden = (lastProgressComment === '')
 
   console.log(`showProjectControlDialog() starting for filename '${thisFilename}', interval '${thisReviewInterval}', title '${thisTitle}'`)
 
@@ -191,14 +202,11 @@ function showProjectControlDialog(dataObject) {
     const buttonDisplayString = matchedControl.displayString == null ? '?' : matchedControl.displayString
     // console.log(`- adding button for ${thisControlStr} / ${functionToInvoke}`)
 
-    // add event handler and make visible
-    // console.log(`- displaying button ${thisControlStr}`)
+    // add event handler (display comes from the CSS, which lays these out as inline-flex)
     button.addEventListener('click', function (event) {
       event.preventDefault()
       handleButtonClick(functionToInvoke, thisControlStr, thisEncodedFilename, event.metaKey)
     }, false)
-    // Set button visible
-    button.style.display = "inline-block"
     added++
   }
   // console.log(`- ${String(added)} button ELs added`)
@@ -222,8 +230,11 @@ function showProjectControlDialog(dataObject) {
     dialog.removeEventListener('click', clickOutsideHandler)
   }, { once: true })
 
-  // Actually show the dialog
+  // Actually show the dialog (clearing any size left from an earlier open first, so the measurement below is its natural size)
+  dialog.style.width = ''
+  dialog.style.height = ''
   dialog.showModal()
+  alignDialogHeaderToControls(dialog)
 
   // Measure after showModal so we can position with the real size; fall back if the rect is still 0
   const dialogRect = dialog.getBoundingClientRect()
@@ -248,37 +259,52 @@ function showProjectControlDialog(dataObject) {
 // Utility Functions
 
 /**
- * Get the folder name from the regular note filename, without leading or trailing slash.
- * Except for items in root folder -> ''.
- * Note: Copied, and tweaked slightly, from @helpers/folders.js to avoid imports.
- * Fallback for the project dialog when encodedFolderDisplay is missing. Does not decorate Teamspace names.
- * @param {string} fullFilename - full filename to get folder name part from
- * @returns {string} folder/subfolder name
+ * Line up the dialog's title and metadata rows with the first button below them.
+ * The label column is only as wide as its longest label, so CSS can't know where the buttons start.
+ * Measures it (the dialog must be open) and sets --controls-start on the dialog for projectListDialog.css.
+ * @param {HTMLElement} dialog
  */
-function getFolderFromFilename(fullFilename) {
-  try {
-    // If filename is empty, warn and return '(error)'
-    if (!fullFilename) {
-      logWarn('folders/getFolderFromFilename', `Empty filename given. Returning '(error)'`)
-      return '(error)'
-    }
-    // Deal with special case of file in root -> ''
-    if (!fullFilename.includes('/')) {
-      return ''
-    }
-    // drop first character if it's a slash
-    const filename = fullFilename.startsWith('/') ? fullFilename.substr(1) : fullFilename
-    const filenameParts = filename.split('/')
-    return filenameParts.slice(0, filenameParts.length - 1).join('/')
-  } catch (error) {
-    console.error(`getFolderFromFilename: Error getting folder from filename '${fullFilename}: ${error.message}`)
-    return '(error)'
-  }
+function alignDialogHeaderToControls(dialog) {
+  const firstControls = dialog.querySelector('.taskDialogControls')
+  if (!firstControls) return
+  dialog.style.removeProperty('--controls-start')
+  const offset = firstControls.getBoundingClientRect().left - dialog.getBoundingClientRect().left - dialog.clientLeft
+  if (offset > 0) dialog.style.setProperty('--controls-start', `${Math.round(offset)}px`)
+}
+
+/**
+ * Small progress circle for the dialog title bar.
+ * Plain-JS port of Dashboard's CircularProgressBar, with the settings that SmallCircularProgressIndicator uses.
+ * @param {number} percent 0-100, or < 0 when there is no percentage (draws the track only)
+ * @param {string} color CSS colour for track and indicator
+ * @returns {string} HTML for a 1rem wrapper holding the SVG
+ */
+function makeSmallProgressCircleSVG(percent, color) {
+  const trackWidth = 6 // % of container
+  const trackRadius = (100 - trackWidth) / 2
+  const indicatorRadius = 25 // % of container
+  const indicatorWidth = 50 // % of container
+  const dashArray = 2 * Math.PI * indicatorRadius
+  const clamped = Math.max(0, Math.min(100, percent))
+  const dashOffset = dashArray * ((100 - clamped) / 100)
+  const indicator = (percent >= 0)
+    ? `<circle class="svg-pi-indicator" cx="50%" cy="50%" fill="transparent" r="${indicatorRadius}%" stroke="${color}" stroke-width="${indicatorWidth}%" stroke-dasharray="${dashArray}" stroke-dashoffset="${dashOffset}" stroke-linecap="butt"></circle>`
+    : ''
+  return `<div class="svg-pi-wrapper" title="${percent >= 0 ? `${percent}% done` : ''}"><svg class="svg-pi" viewBox="0 0 100 100"><circle class="svg-pi-track" cx="50%" cy="50%" fill="var(--bg-alt-color)" r="${trackRadius}%" stroke-width="${trackWidth}%" stroke="${color}"></circle>${indicator}</svg></div>`
 }
 
 // Set place in the HTML window for dialog to appear
 function setPositionForDialog(approxDialogWidth, approxDialogHeight, dialog, event) {
   const fudgeFactor = 20 // pixels to take account of scrollbars etc.
+  // Clear any size left over from an earlier open
+  dialog.style.width = ''
+  dialog.style.height = ''
+  // Phone width: the CSS media query places and sizes the dialog, so write no inline position
+  if (window.innerWidth <= 500) {
+    dialog.style.left = ''
+    dialog.style.top = ''
+    return
+  }
   const mousex = event.clientX  // Horizontal
   const mousey = event.clientY  // Vertical
 
