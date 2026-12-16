@@ -27,6 +27,8 @@ import { compareObjects } from '@helpers/dev'
 
 export type AppContextType = {
   sendActionToPlugin: (command: string, dataToSend: any, details?: string, updateGlobalData?: boolean) => boolean,
+  // Run WebView-side bridge work (e.g. Calendar calls) only while no plugin command is running; commands wait for it.
+  runExclusiveBridgeWork: (label: string, work: () => Promise<void>, maxWaitMs?: number) => Promise<boolean>,
   sendToPlugin: ([string, any, string]) => void,
   dispatch: (command: string, dataToSend: any, message?: string) => void,
   pluginData: TPluginData,
@@ -61,6 +63,7 @@ type Props = {
 // TDashboardSettings, one error each (136 from these two lines).
 const defaultContextValue: AppContextType = {
   sendActionToPlugin: () => true,
+  runExclusiveBridgeWork: () => Promise.resolve(false),
   sendToPlugin: () => {},
   dispatch: () => {},
   pluginData: ({}: any), // TEST: removal of settings in here
@@ -91,6 +94,7 @@ const AppContext = createContext<AppContextType>(defaultContextValue)
 export const AppProvider = ({
   children,
   sendActionToPlugin,
+  runExclusiveBridgeWork,
   sendToPlugin,
   dispatch,
   pluginData,
@@ -134,6 +138,7 @@ export const AppProvider = ({
   const contextValue: AppContextType = useMemo(
     () => ({
       sendActionToPlugin,
+      runExclusiveBridgeWork,
       sendToPlugin,
       dispatch,
       pluginData,
@@ -147,6 +152,7 @@ export const AppProvider = ({
     }),
     [
       sendActionToPlugin,
+      runExclusiveBridgeWork,
       sendToPlugin,
       dispatch,
       pluginData,

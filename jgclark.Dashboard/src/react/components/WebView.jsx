@@ -141,6 +141,10 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
   // Id of the command holding the lock. The plugin echoes it in COMMAND_DONE when that command has finished (#805).
   const inFlightCommandIdRef = useRef<?string>(null)
   const commandCounterRef = useRef(0)
+  // True while WebView-side bridge work runs (e.g. the relative-week cache's Calendar calls). That traffic
+  // runs on the plugin's JSContext, so a plugin command sent meanwhile can deadlock with it. Hold every
+  // command (not only the queueable ones) until the work finishes, then flush the queue.
+  const exclusiveBridgeWorkRef = useRef(false)
 
   useEffect(() => {
     const openGate = setTimeout(() => {
@@ -269,6 +273,11 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
         pluginCommandWatchdogRef.current = null
       }
       logDebug('WebView', `Recovery command "${command}": clearing gate and sending (${additionalInfo})`)
+    } else if (exclusiveBridgeWorkRef.current && !isLockFreeCommand(command)) {
+      // Never drop a click here: the bridge work takes a second or two, then the queue is flushed.
+      pendingPluginCommandsRef.current.push({ command, dataToSend: outbound, additionalInfo, updateGlobalData })
+      logDebug('WebView', `Queued "${command}" (${String(pendingPluginCommandsRef.current.length)} pending) until WebView bridge work finishes (${additionalInfo})`)
+      return true
     } else if (isPluginRequest && pluginBusy) {
       // Hold lookups while a command is in flight too, not only during a generation. A REQUEST that
       // reached the plugin while an item action was still awaiting deadlocked both (#805: IP sent
@@ -340,7 +349,12 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
     }
     // A queued REQUEST does not take the lock, so keep going until a command takes it, the queue is
     // empty, or a generation is running (a send then re-queues its item, so stop to avoid looping).
-    while (pendingPluginCommandsRef.current.length > 0 && !pluginCommandInFlightRef.current && !pluginDataLooksBusy(pluginDataRef.current)) {
+    while (
+      pendingPluginCommandsRef.current.length > 0 &&
+      !pluginCommandInFlightRef.current &&
+      !exclusiveBridgeWorkRef.current &&
+      !pluginDataLooksBusy(pluginDataRef.current)
+    ) {
       const pending = pendingPluginCommandsRef.current.shift()
       if (!pending) break
       logDebug(
@@ -349,6 +363,46 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
       )
       sendActionToPlugin(pending.command, pending.dataToSend, pending.additionalInfo, pending.updateGlobalData)
     }
+  }
+
+  const latestReleaseAndFlushRef = useRef<(reason: string) => void>(releasePluginCommandLockAndFlush)
+  latestReleaseAndFlushRef.current = releasePluginCommandLockAndFlush
+
+  /**
+   * Run WebView-side bridge work (calls that execute on the plugin's JSContext) without overlapping a plugin command.
+   * Waits until no command is in flight or queued and no generation is running, then holds new commands
+   * until `work` finishes, and flushes them afterwards. Gives up (skipping `work`) if the plugin stays busy.
+   * @param {string} label - for logging
+   * @param {() => Promise<void>} work
+   * @param {number} maxWaitMs - how long to wait for the plugin to be idle (default 120s)
+   * @returns {Promise<boolean>} true if `work` ran
+   */
+  const runExclusiveBridgeWork = async (label: string, work: () => Promise<void>, maxWaitMs: number = 120000): Promise<boolean> => {
+    const pollMs = 500
+    const startedAt = Date.now()
+    const pluginIsIdle = (): boolean =>
+      !suppressPluginCommandsRef.current &&
+      !pluginCommandInFlightRef.current &&
+      !exclusiveBridgeWorkRef.current &&
+      pendingPluginCommandsRef.current.length === 0 &&
+      !pluginDataLooksBusy(pluginDataRef.current)
+    while (!pluginIsIdle()) {
+      if (Date.now() - startedAt > maxWaitMs) {
+        logDebug('WebView', `runExclusiveBridgeWork: plugin still busy after ${String(maxWaitMs)}ms; skipping "${label}"`)
+        return false
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollMs))
+    }
+    exclusiveBridgeWorkRef.current = true
+    try {
+      await work()
+    } finally {
+      exclusiveBridgeWorkRef.current = false
+      // Use the latest render's flush: this closure can be seconds old, and an old sendActionToPlugin
+      // would dispatch an out-of-date copy of the window data.
+      latestReleaseAndFlushRef.current(`"${label}" finished`)
+    }
+    return true
   }
 
   // Release the in-flight lock once the plugin has started and then finished a generation/switch.
@@ -428,6 +482,7 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
     // Note: AppProvider's Props type is AppContextType minus the two dispatchers it creates itself.
     <AppProvider
       sendActionToPlugin={sendActionToPlugin}
+      runExclusiveBridgeWork={runExclusiveBridgeWork}
       sendToPlugin={sendToPlugin}
       dispatch={dispatch}
       pluginData={pluginData}

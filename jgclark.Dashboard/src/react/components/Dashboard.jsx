@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to aggregate data and layout for the dashboard
 // Called by WebView component.
-// Last updated 2026-12-13 for v2.7.0.b8, @jgclark + @CursorAI
+// Last updated 2026-12-16 for v2.7.0.b11, @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -65,7 +65,7 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
   // Define getContext function
   const getContext = () => contextRef.current
 
-  const { reactSettings, setReactSettings, sendActionToPlugin, dashboardSettings, perspectiveSettings, updatePluginData, dispatch } = context
+  const { reactSettings, setReactSettings, sendActionToPlugin, runExclusiveBridgeWork, dashboardSettings, perspectiveSettings, updatePluginData, dispatch } = context
 
   const { sections: origSections, lastFullRefresh } = pluginData
   // When the plugin splices rows in-place (e.g. REMOVE_LINE_FROM_JSON), `pluginData.sections` often keeps the same array reference;
@@ -251,13 +251,14 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
   }, [])
 
   // Relative-week ISO cache after the window is quiet. Calendar bridge traffic during open contended
-  // with plugin commands on the same JSContext.
+  // with plugin commands on the same JSContext: a click a second later (e.g. What's New Dismiss) stalled.
+  // runExclusiveBridgeWork waits until no plugin command is running, and holds new ones until it is done.
   const relativeDatesRefreshedAfterGenerationRef = useRef(false)
   useEffect(() => {
     if (pluginData.firstRun || relativeDatesRefreshedAfterGenerationRef.current) return
     relativeDatesRefreshedAfterGenerationRef.current = true
     const timeoutId = setTimeout(() => {
-      refreshRelativeDatesISOCache().catch((err) => {
+      runExclusiveBridgeWork('refreshRelativeDatesISOCache', refreshRelativeDatesISOCache).catch((err) => {
         logWarn('Dashboard', `refreshRelativeDatesISOCache failed: ${err?.message ?? String(err)}`)
       })
     }, 2000)

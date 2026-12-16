@@ -3,6 +3,9 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.0.b11] 2026-12-16
+- Fix: An action clicked in the first few seconds after the Dashboard opens could stall the plugin, so the action never completed. dev: 2s after opening, the window refreshes its relative-week cache through the Calendar bridge, which runs on the plugin's JSContext, outside the WebView's command gate. A command sent during that traffic could deadlock with it. The refresh now runs through a new `runExclusiveBridgeWork()` (WebView, via AppContext): it waits until no plugin command is in flight, queued, or generating, and while it runs every outgoing command is queued (not dropped), then flushed when it finishes.
+
 ## [2.7.0.b10] 2026-12-16
 - Fix: Clicking "Dismiss for this version" on the What's New section could leave it on screen. The dismissal was saved, but the plugin then stalled before closing the section. dev:
   - The window now removes the section as soon as Dismiss is clicked, without waiting for the plugin.
