@@ -867,16 +867,26 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
 
     if (actionsOnSuccess.includes('PERSPECTIVE_CHANGED')) {
       // doSwitchToPerspective already set firstRun + perspectiveChanging and wiped sections; regenerate next.
+      // data._dashContext.dashboardSettings is the WebView's snapshot from *before* the switch (the old perspective's settings).
+      // Replace it with the new perspective's settings from the handler's seed, or drop it so generation reads the saved settings.
+      const newPerspectiveSettings = handlerResultIn.reactWindowData?.pluginData?.dashboardSettings
+      const switchData: MessageDataObject = {
+        ...data,
+        _dashContext: { ...(data._dashContext ?? {}), dashboardSettings: newPerspectiveSettings ?? undefined },
+      }
+      if (newPerspectiveSettings) {
+        enabledSections = getListOfEnabledSections(newPerspectiveSettings)
+      }
       // $FlowFixMe[constant-condition]
       if (PERSPECTIVE_SWITCH_USES_REPLACE_METHOD) {
         logDebug('processActionOnReturn', `PERSPECTIVE_CHANGED: calling batchReplaceSections (for ${String(enabledSections)}; PERSPECTIVE_SWITCH_USES_REPLACE_METHOD=true) ...`)
-        await batchReplaceSections({ ...data, sectionCodes: enabledSections, skipPostRefreshHeavyWork: true })
+        await batchReplaceSections({ ...switchData, sectionCodes: enabledSections, skipPostRefreshHeavyWork: true })
         logDebug('processActionOnReturn', `PERSPECTIVE_CHANGED finished (firstRun/perspectiveChanging cleared in the replace payload)`)
       } else {
         logDebug('processActionOnReturn', `PERSPECTIVE_CHANGED: calling incrementallyRefreshSomeSections (for ${String(enabledSections)}; PERSPECTIVE_SWITCH_USES_REPLACE_METHOD=false) ...`)
         // Seed from doSwitch avoids getGlobalSharedData right after the wipe UPDATE_DATA (that get hung switches).
         await incrementallyRefreshSomeSections(
-          { ...data, sectionCodes: enabledSections, skipPostRefreshHeavyWork: true },
+          { ...switchData, sectionCodes: enabledSections, skipPostRefreshHeavyWork: true },
           false,
           false,
           handlerResultIn.reactWindowData,

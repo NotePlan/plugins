@@ -218,6 +218,8 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
    * @param {boolean} updateGlobalData - if false, don't save any passthrough data (eg scroll position, to try to limit redraws)
    * @returns {boolean} true if the command was sent or queued; false if gated/dropped
    */
+  // Note: _dashContext.dashboardSettings is a snapshot taken at send time. When the plugin itself changes
+  // settings while handling the command (e.g. switchToPerspective), the plugin must not regenerate from it.
   const withDashContext = (payload: any): any => {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload
     const sections = pluginData?.sections

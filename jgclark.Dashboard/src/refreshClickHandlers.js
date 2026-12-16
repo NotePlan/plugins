@@ -80,7 +80,7 @@ export const PERSPECTIVE_SWITCH_USES_REPLACE_METHOD = false
  *   recount and to clear firstRun/perspectiveChanging on the first section
  * @param {boolean} calledByTrigger? (default: false)
  * @param {boolean} setFullRefreshDate? (default: false) - whether to set the lastFullRefresh date (default is no)
- * @param {?TAnyObject} seedReactWindowData? - plugin-side window seed (perspective switch); skips getGlobalSharedData
+ * @param {?TAnyObject} seedReactWindowData? - plugin-side window seed (perspective switch); skips getGlobalSharedData. Its dashboardSettings take precedence over data._dashContext.dashboardSettings.
  * @returns {TBridgeClickHandlerResult}
  */
 export async function incrementallyRefreshSomeSections(
@@ -126,7 +126,10 @@ export async function incrementallyRefreshSomeSections(
 
     const seedPluginData = seedReactWindowData?.pluginData
     const dashContext = data._dashContext
-    const config = await getDashboardSettingsForOpenWebView((dashContext?.dashboardSettings || seedPluginData?.dashboardSettings: any))
+    // A plugin-side seed (perspective switch) is authoritative: the WebView's _dashContext snapshot was taken
+    // before the plugin changed settings, so it would regenerate with the previous perspective's filters.
+    const liveDashboardSettings = seedPluginData?.dashboardSettings || dashContext?.dashboardSettings
+    const config = await getDashboardSettingsForOpenWebView((liveDashboardSettings: any))
     const demoMode = dashContext?.demoMode === true || seedPluginData?.demoMode === true
     const searchTermsFromSeed = Array.isArray(seedPluginData?.sections)
       ? (seedPluginData.sections.find((section) => section.sectionCode === 'SEARCH')?.searchTerms ?? '')
@@ -135,7 +138,7 @@ export async function incrementallyRefreshSomeSections(
       ...data,
       _dashContext: {
         demoMode,
-        dashboardSettings: dashContext?.dashboardSettings || seedPluginData?.dashboardSettings,
+        dashboardSettings: liveDashboardSettings,
         searchTerms: dashContext?.searchTerms ?? searchTermsFromSeed,
         themeName: dashContext?.themeName ?? '',
       },
