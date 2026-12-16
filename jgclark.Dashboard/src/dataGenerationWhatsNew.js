@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------
 // What's New section: show release notes until dismissed for this version.
-// Last updated 2026-12-11 for v2.7.0.b7
+// Last updated 2026-12-16 for v2.7.0.b10 by @Claude
 //--------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -62,10 +62,15 @@ export async function dismissWhatsNewForCurrentVersion(): Promise<boolean> {
   try {
     const version = getPluginVersionString()
     const settings = (await loadDashboardPluginSettings()) || DataStore.settings || {}
-    const saved = await saveDashboardPluginSettings({
-      ...settings,
-      lastDismissedWhatsNewVersion: version,
-    })
+    // Don't trigger NotePlan's onSettingsUpdated hook: that would start a second plugin invocation
+    // while this WebView command is still awaiting (the hook does nothing for Dashboard anyway).
+    const saved = await saveDashboardPluginSettings(
+      {
+        ...settings,
+        lastDismissedWhatsNewVersion: version,
+      },
+      false,
+    )
     if (!saved) {
       logError('whatsNew', `dismissWhatsNewForCurrentVersion: saveDashboardPluginSettings failed for v${version}`)
       return false

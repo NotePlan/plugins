@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Bridging functions for Dashboard plugin -- both ways!
-// Last updated 2026-12-16 for v2.7.0.b9 by @Claude
+// Last updated 2026-12-16 for v2.7.0.b10 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -72,6 +72,7 @@ import {
   getDashboardSettingsForOpenWebView,
   getListOfEnabledSections,
   removeDisplayedItemsInWebView,
+  removeSectionsInWebView,
   setPluginData,
 } from './dashboardHelpers'
 import { syncTagSectionsWithSettings } from './dashboardSettingsClean'
@@ -829,23 +830,10 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
     }
 
     if (actionsOnSuccess.includes('CLOSE_WHATSNEW_SECTION')) {
+      // The WebView already removed the section when Dismiss was clicked. This makes sure, without reading
+      // the whole window back (getGlobalSharedData from a WebView-invoked command can never resume).
       logDebug('processActionOnReturn', `CLOSE_WHATSNEW_SECTION: closing section: [WHATSNEW]`)
-      const reactWindowData = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
-      const sectionToClose = 'WHATSNEW'
-      const actuallyClosed: Array<string> = []
-      const sectionIndex = reactWindowData.pluginData.sections.findIndex((section) => section.sectionCode === sectionToClose)
-      if (sectionIndex !== -1) {
-        logDebug('processActionOnReturn', `Closing section: ${sectionToClose}`)
-        reactWindowData.pluginData.sections.splice(sectionIndex, 1)
-        actuallyClosed.push(sectionToClose)
-      }
-
-      await sendToHTMLWindow(
-        WEBVIEW_WINDOW_ID,
-        'UPDATE_DATA',
-        reactWindowData,
-        `Closed section: [${actuallyClosed.join(',')}]`
-      )
+      await removeSectionsInWebView(['WHATSNEW'], 'Closed section: [WHATSNEW]')
     }
 
     if (actionsOnSuccess.includes('INCREMENT_DONE_COUNT')) {

@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions
-// Last updated 2026-12-06 for v2.7.1 by @dwertheimer & Claude (task-marker preferences for the window)
+// Last updated 2026-12-16 for v2.7.0.b10 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -1922,6 +1922,52 @@ export async function removeDisplayedItemsInWebView(spec: TAnyObject, changeMess
   const result: mixed = await HTMLView.runJavaScript(jsCode, WEBVIEW_WINDOW_ID)
   const resultStr = result == null ? '' : String(result)
   logInfo('removeDisplayedItemsInWebView', `result=${resultStr} changeMessage="${changeMessage}"`)
+  return resultStr
+}
+
+/**
+ * Remove whole sections (by sectionCode) inside the open Dashboard and post UPDATE_DATA.
+ * Used to close a section (e.g. What's New after Dismiss) without reading the window back.
+ * @param {Array<string>} sectionCodes
+ * @param {string} changeMessage
+ * @returns {Promise<string>} 'ok:N' (N sections removed) or an error status
+ */
+export async function removeSectionsInWebView(sectionCodes: Array<string>, changeMessage: string): Promise<string> {
+  if (typeof HTMLView === 'undefined' || typeof HTMLView.runJavaScript !== 'function') {
+    logWarn('removeSectionsInWebView', 'HTMLView API is not available; cannot remove sections')
+    return 'no-api'
+  }
+  if (!isHTMLWindowOpen(WEBVIEW_WINDOW_ID)) {
+    logWarn('removeSectionsInWebView', `Window ${WEBVIEW_WINDOW_ID} is not open; skipping remove`)
+    return 'no-window'
+  }
+  const codesLiteral = JSON.stringify(JSON.stringify(sectionCodes || []))
+  const messageLiteral = JSON.stringify(changeMessage)
+  const jsCode = `
+    (function() {
+      try {
+        if (typeof globalSharedData === 'undefined' || !globalSharedData || !globalSharedData.pluginData) {
+          return 'no-data';
+        }
+        const codes = JSON.parse(${codesLiteral});
+        const before = Array.isArray(globalSharedData.pluginData.sections) ? globalSharedData.pluginData.sections : [];
+        const after = before.filter((section) => !section || codes.indexOf(section.sectionCode) < 0);
+        const removed = before.length - after.length;
+        if (removed === 0) return 'ok:0';
+        globalSharedData.pluginData.sections = after;
+        const payload = Object.assign({}, globalSharedData, {
+          lastUpdated: { msg: 'UPDATE_DATA ' + ${messageLiteral}, date: new Date().toLocaleString() },
+        });
+        window.postMessage({ type: 'UPDATE_DATA', payload: payload }, '*');
+        return 'ok:' + String(removed);
+      } catch (e) {
+        return 'err:' + (e && e.message ? e.message : String(e));
+      }
+    })();
+  `
+  const result: mixed = await HTMLView.runJavaScript(jsCode, WEBVIEW_WINDOW_ID)
+  const resultStr = result == null ? '' : String(result)
+  logInfo('removeSectionsInWebView', `result=${resultStr} changeMessage="${changeMessage}"`)
   return resultStr
 }
 

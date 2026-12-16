@@ -3,6 +3,12 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.0.b10] 2026-12-16
+- Fix: Clicking "Dismiss for this version" on the What's New section could leave it on screen. The dismissal was saved, but the plugin then stalled before closing the section. dev:
+  - The window now removes the section as soon as Dismiss is clicked, without waiting for the plugin.
+  - The plugin closes it with an in-window update (new `removeSectionsInWebView()`), instead of reading the whole window back with `getGlobalSharedData`.
+  - Saving the dismissal no longer triggers NotePlan's `onSettingsUpdated` hook, which started a second plugin invocation mid-command.
+
 ## [2.7.0.b9] 2026-12-16
 - Fix: Straight after switching Perspective, sections could show items using the *previous* Perspective's filters (e.g. a yesterday task under a heading allowed only by the old 'includedCalendarSections'), until the next refresh. "Explain selected item filters" disagreed with what was shown. dev: the regeneration used the WebView's pre-switch `_dashContext.dashboardSettings`; it now uses the new Perspective's settings.
 - Improved: Layout tweaks to WHATSNEW section.

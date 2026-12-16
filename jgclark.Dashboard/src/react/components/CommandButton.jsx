@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Buttons on the UI, including adding tasks and checklists to today's note
-// Last updated 2026-01-02 for v2.4.0.b5 by @jgclark
+// Last updated 2026-12-16 for v2.7.0.b10 by @Claude
 //--------------------------------------------------------------------------
 
 import React from 'react'
@@ -20,8 +20,21 @@ type ButtonProps = {
 }
 
 function CommandButton(inputObj: ButtonProps): React.Node {
-  const { sendActionToPlugin } = useAppContext()
+  const { sendActionToPlugin, pluginData, updatePluginData } = useAppContext()
   const { button, onClick, className } = inputObj
+
+  /**
+   * Remove a section from the window straight away, so it does not depend on the plugin's reply.
+   * @param {string} sectionCode
+   */
+  const removeSectionLocally = (sectionCode: string) => {
+    const sections = Array.isArray(pluginData?.sections) ? pluginData.sections : []
+    if (!sections.some((section) => section?.sectionCode === sectionCode)) return
+    updatePluginData(
+      { ...pluginData, sections: sections.filter((section) => section?.sectionCode !== sectionCode) },
+      `Removed ${sectionCode} section on click`,
+    )
+  }
 
   // Note: For adding icons to button display, tried this approach but decided it's not flexible enough:
   // const possIconBefore = (button.iconBefore !== '') ? <i className={`${button.iconBefore} padRight`}></i> : ''
@@ -36,6 +49,10 @@ function CommandButton(inputObj: ButtonProps): React.Node {
       userInputObj: userInputObj,
       modifierKey: modifierName,
     })
+    // Dismiss What's New: hide it now. The plugin still saves the dismissal and closes it on its side.
+    if (button.actionName === 'dismissWhatsNew') {
+      removeSectionLocally('WHATSNEW')
+    }
     onClick(button)
   }
 
