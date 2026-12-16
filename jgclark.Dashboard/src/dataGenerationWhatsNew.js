@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------
 // What's New section: show release notes until dismissed for this version.
-// Last updated 2026-12-16 for v2.7.0.b10 by @Claude
+// Last updated 2026-12-16 for v2.7.0.b11 by @Claude
 //--------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -181,7 +181,7 @@ async function buildWhatsNewSection(): Promise<?TSection> {
         actionName: 'dismissWhatsNew',
         actionPluginID: pluginJson['plugin.id'],
         tooltip: 'Dismiss this What\'s New section until the next release that opts in',
-        display: 'Dismiss for this version',
+        display: `Dismiss for v${version}`,
         actionParam: '',
         postActionRefresh: [],
       },

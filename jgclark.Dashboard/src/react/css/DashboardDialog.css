@@ -1,6 +1,6 @@
 /**
   CSS for the items Actions Dialog
-  Last updated 2026-12-13 for v2.7.0.b8 by @jgclark + @CursorAI
+  Last updated 2026-12-16 for v2.7.0.b11 by @jgclark + @Claude
 
   Shared chrome, then task + project (the reminder dialog also has .taskControlDialog),
   then reminder-only overrides. Compact density is not applied to these dialogs.
@@ -300,7 +300,7 @@ dialog:modal {
   }
 
   .ipCount {
-    font-size: 0.85rem;
+    font-size: inherit; /* same size as the note title earlier in the bar */
     color: var(--fg-placeholder-color);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
