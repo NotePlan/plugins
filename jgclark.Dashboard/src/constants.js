@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Constants for Dashboard code.
 // Check each of them when adding a new Section.
-// Last updated 2026-10-01 for v2.5.1, @jgclark + @CursorAI
+// Last updated 2026-12-15 for v2.7.0.v8, @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 import pluginJson from '../plugin.json'
 import type { TSectionDetails, TSectionCode } from './types'
@@ -62,6 +62,9 @@ export const SECTIONS_PRIORITY_BEFORE_TAG_WHEN_CALENDAR_FOCUS: Array<TSectionCod
 // Those sections we can't or shouldn't attempt to dedupe:
 // - PROJREVIEW and PROJACT as they aren't about paragraphs, but notes
 export const DONT_DEDUPE_SECTION_CODES = ['INFO', 'WHATSNEW', 'PROJACT', 'PROJREVIEW', 'SEARCH', 'SAVEDSEARCH']
+
+// Sections whose items always flow in one column (a single prose body reads badly split across columns).
+export const SINGLE_COLUMN_SECTION_CODES: Array<TSectionCode> = ['WHATSNEW']
 
 // Enable interactive processing for these section codes.
 // TB is Time Blocks / Timed Items / Timed Reminders (timed reminders live here).

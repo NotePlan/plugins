@@ -2,7 +2,8 @@
 //--------------------------------------------------------------------------
 // Dashboard React component: render pre-converted Markdown HTML (INFO / WHATSNEW).
 // Optionally runs Mermaid after paint when the HTML includes .mermaid blocks.
-// Last updated 2026-12-11 for v2.7.0.b7 by @jgclark + @CursorAI
+// Shows images at their 1x (Retina) width at most.
+// Last updated 2026-12-15 for v2.7.0.b8 by @jgclark + @Claude
 //--------------------------------------------------------------------------
 
 import React, { useEffect, useRef, type Node } from 'react'
@@ -19,6 +20,19 @@ type Props = {
 const MERMAID_LOCAL = '../np.Preview/mermaid@11.16.1.min.js'
 
 let mermaidLoadPromise: ?Promise<any> = null
+
+// Images in these bodies are release-note screenshots taken on Retina Macs (144 dpi), so their pixel width is
+// twice their real on-screen size. WebKit ignores the PNG's dpi, so cap each at pixel width / this factor.
+const IMAGE_PIXEL_DENSITY = 2
+
+/**
+ * Cap an image at its 1x ('Retina') width once its pixel size is known; CSS max-width: 100% still fits it to the column.
+ * @param {HTMLImageElement} img
+ */
+function capImageAtNaturalWidth(img: HTMLImageElement): void {
+  if (!img.naturalWidth) return
+  img.style.maxWidth = `min(100%, ${String(Math.round(img.naturalWidth / IMAGE_PIXEL_DENSITY))}px)`
+}
 
 /**
  * Load Mermaid once via Preview's shipped UMD (script tag -- no Rollup dynamic import).
@@ -57,6 +71,23 @@ const RichMarkdownItem = ({ html, includesMermaid = false, contentClassName = ''
   const containerRef = useRef<?HTMLDivElement>(null)
   const className = `richMarkdownContent ${contentClassName}`.trim()
 
+  // Show screenshots at their real size, not twice as large (see IMAGE_PIXEL_DENSITY).
+  useEffect(() => {
+    const root = containerRef.current
+    if (!root) return
+    const images: Array<HTMLImageElement> = Array.from(root.querySelectorAll('img'))
+    const onLoad = (event: Event) => {
+      if (event.target instanceof HTMLImageElement) capImageAtNaturalWidth(event.target)
+    }
+    images.forEach((img) => {
+      if (img.complete) capImageAtNaturalWidth(img)
+      else img.addEventListener('load', onLoad)
+    })
+    return () => {
+      images.forEach((img) => img.removeEventListener('load', onLoad))
+    }
+  }, [html])
+
   useEffect(() => {
     const root = containerRef.current
     if (!root || !includesMermaid) return
@@ -84,7 +115,7 @@ const RichMarkdownItem = ({ html, includesMermaid = false, contentClassName = ''
 
   return (
     <div className="sectionItemRow richMarkdownItemRow">
-      <div className="sectionItemContent sectionItem">
+      <div className="sectionItemContent sectionItem richMarkdownItemContent">
         <div className={className} ref={containerRef} dangerouslySetInnerHTML={{ __html: html }} />
       </div>
     </div>

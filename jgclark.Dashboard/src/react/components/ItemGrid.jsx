@@ -2,11 +2,12 @@
 //--------------------------------------------------------------------------
 // A grid layout for items within a section.
 // Called by ItemGrid component.
-// Last updated 2026-12-11 for v2.7.0.b7 by @jgclark + @CursorAI
+// Last updated 2026-12-15 for v2.7.0.b8 by @jgclark + @Claude
 //--------------------------------------------------------------------------
 
 import React from 'react'
 import type { TSectionItem, TSection } from '../../types.js'
+import { SINGLE_COLUMN_SECTION_CODES } from '../../constants.js'
 import { childDisplayForList } from './childDisplay.js'
 import ItemRow from './ItemRow.jsx'
 import { logDebug, logInfo } from '@helpers/dev'
@@ -65,7 +66,7 @@ function ItemGrid({ items, thisSection, onToggleShowAll }: Props): React.Node {
   // RENDER ------------------------------------------------------------
 
   return (
-    <div className="sectionItemsGrid" id={`${thisSection.ID}-Section`} style={{ backgroundColor: sectionBackgroundColor }}>
+    <div className={`sectionItemsGrid${SINGLE_COLUMN_SECTION_CODES.includes(thisSection.sectionCode) ? ' singleColumnItemsGrid' : ''}`} id={`${thisSection.ID}-Section`} style={{ backgroundColor: sectionBackgroundColor }}>
       {visibleItems}
     </div>
   )

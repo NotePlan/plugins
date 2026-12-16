@@ -179,6 +179,12 @@ button.PCButton.ipSectionButton {
 	padding-block-end: 0.1rem;
 }
 
+/* Sections with a single prose body (e.g. What's New) stay in one column (see SINGLE_COLUMN_SECTION_CODES) */
+.sectionItemsGrid.singleColumnItemsGrid {
+	column-count: 1;
+	column-rule: none;
+}
+
 /* If rather narrow, slide [items] under [info] */
 /* This needs to come after the earlier definitions to take priority */
 @media screen and (max-width: 600px) {

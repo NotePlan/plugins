@@ -8,17 +8,33 @@
   align-items: flex-start; /* a multi-line body; other rows stay baseline */
 }
 
+/* Body text follows the theme's body size and line spacing, not the tighter task-row sizes.
+   .sectionItemContent sets font-size (0.9rem when Compact) and a fixed 1.2rem line-height for
+   single-line rows; this rule is one class stronger than .density-compact .sectionItemContent, so it overrides both for this prose body.
+   --body-line-height comes from the theme body's lineSpacing (NPThemeToCSS); 1.5 if unset. */
+.sectionItemsGrid .sectionItemContent.richMarkdownItemContent {
+  font-size: 1rem;
+  line-height: var(--body-line-height, 1.5);
+}
+
 .richMarkdownContent {
   max-width: 100%;
   overflow-wrap: anywhere;
   padding: 0.25rem 0.15rem 0.5rem;
 }
 
+/* Headings otherwise inherit the body's line-height, which is in rem, so it is too tight for their larger text.
+   :where() keeps specificity at 0, so a theme title's own lineSpacing (h1–h4 rules from NPThemeToCSS) still wins. */
+:where(.richMarkdownContent) :where(h1, h2, h3, h4) {
+  line-height: 1.3;
+}
+
 .richMarkdownContent h1,
 .richMarkdownContent h2,
 .richMarkdownContent h3,
 .richMarkdownContent h4 {
-  margin: 0.6rem 0 0.35rem;
+  margin: 0.75rem 0 0.35rem;
+  line-height: var(--body-line-height, 1.5);
 }
 
 .richMarkdownContent p {
@@ -35,7 +51,8 @@
   margin: 0.15rem 0;
 }
 
-/* Release-note screenshots are wide and often sit on a white canvas. Theme CSS has no img rule. */
+/* Release-note screenshots are wide and often sit on a white canvas. Theme CSS has no img rule.
+   RichMarkdownItem.jsx also caps each image at half its pixel width (Retina screenshots), once loaded. */
 .richMarkdownContent img {
   background: white;
   border: 1px solid rgb(from var(--divider-color) r g b / 0.6);
