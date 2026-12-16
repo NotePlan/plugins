@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions for Perspectives
-// Last updated 2026-12-16 for v2.4.0.b3, @Claude
+// Last updated 2026-12-16 for v2.7.0.b9, @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'

@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Bridging functions for Dashboard plugin -- both ways!
-// Last updated 2026-12-11 for v2.7.0.b7 by @CursorAI & @jgclark
+// Last updated 2026-12-16 for v2.7.0.b9 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
