@@ -529,9 +529,12 @@ async function processActionOnReturn(handlerResultIn: TBridgeClickHandlerResult,
     // dashboardSettingsChanged already applies CHANGE_THEME + updates pluginData.themeName; avoid redundant full reload.
     // Prefer the theme name the WebView sent with this click. themeHasChanged's full-window read
     // never resumed, so a move updated the note and then never refreshed Last Week.
+    // With no dashboardTheme set, compare against NotePlan's current theme (same expression as pluginData.themeName),
+    // so a macOS light/dark switch is picked up on the next action.
     const ctxTheme = data._dashContext?.themeName
+    const wantedThemeName = String(config.dashboardTheme || NotePlan.currentTheme?.name || Editor.currentTheme?.name || '')
     const themeChanged = (typeof ctxTheme === 'string' && ctxTheme !== '')
-      ? Boolean(config.dashboardTheme) && ctxTheme !== config.dashboardTheme
+      ? wantedThemeName !== '' && ctxTheme !== wantedThemeName
       : await themeHasChanged(WEBVIEW_WINDOW_ID, config.dashboardTheme)
     if (themeChanged && data.actionType !== 'dashboardSettingsChanged') {
       logDebug('processActionOnReturn', `Theme changed; forcing a refresh of the dashboard`)

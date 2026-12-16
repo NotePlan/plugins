@@ -1,6 +1,9 @@
 # What's changed in Projects + Reviews plugin?
 See [website documentation for more details](https://noteplan.co/plugins/jgclark.Reviews), and how to configure it to suit your workflow.
 
+## [2.4.0.b3] - 2026-12-16
+- Fix: Reviews no longer writes to the Dashboard plugin's settings.json when reading Perspectives. dev: `getReviewSettings()` now calls `loadPerspectiveDefsFromPluginSettings` with a read-only flag, so its bundled (possibly older) copy of Dashboard's code can't repair or overwrite Dashboard's settings.
+
 ## [2.4.0.b2] - 2026-10-30
 - Fix: Rich list banner and refresh-spin scripts now return `'ok'` from `HTMLView.runJavaScript`. A script with no return never resumes, so the plugin would stay on that wait (same failure as a Dashboard toast that never reached its section refresh).
 - Fix: **/finish project review** on a note with no `project:` key asked twice (an info dialog, then a tag list). Closing that first dialog, or another plugin command starting while it was open, ended the command before the note was updated. Tag choices are now one dialog, and Cancel leaves the note unchanged.

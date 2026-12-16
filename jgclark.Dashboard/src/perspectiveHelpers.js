@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions for Perspectives
-// Last updated 2026-08-23 for v2.4.2, @jgclark + @CursorAI
+// Last updated 2026-12-16 for v2.4.0.b3, @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -181,13 +181,14 @@ function ensureDefaultPerspectiveExists(perspectiveSettings: Array<TPerspectiveD
 /**
  * Get all perspective settings (as array of TPerspectiveDef)
  * @param {boolean?} _logAllKeys? whether to log every setting key:value or just the key ones (default: false)
+ * @param {boolean?} readOnly? never write Dashboard's settings.json (no load-time repair, no saving defaults). Use from other plugins (e.g. Reviews), whose bundled copy of this code may be older than Dashboard's.
  * @returns {Array<TPerspectiveDef>} all perspective settings
  */
-export async function loadPerspectiveDefsFromPluginSettings(_logAllKeys: boolean = false): Promise<Array<TPerspectiveDef>> {
+export async function loadPerspectiveDefsFromPluginSettings(_logAllKeys: boolean = false, readOnly: boolean = false): Promise<Array<TPerspectiveDef>> {
   try {
     // Note: we think newer API call is unreliable. So use the older way:
     let perspectiveSettings: Array<TPerspectiveDef>
-    const pluginSettings = await loadDashboardPluginSettings()
+    const pluginSettings = await loadDashboardPluginSettings(!readOnly)
     const perspectiveSettingsRaw = pluginSettings?.perspectiveSettings
 
     if (Array.isArray(perspectiveSettingsRaw) && perspectiveSettingsRaw.length > 0) {
@@ -197,6 +198,10 @@ export async function loadPerspectiveDefsFromPluginSettings(_logAllKeys: boolean
       perspectiveSettings = parseSettings(perspectiveSettingsRaw) ?? []
     } else {
       // No perspective settings found, so will need to set from the defaults instead
+      if (readOnly) {
+        logWarn('loadPerspectiveDefsFromPluginSettings', `No perspective settings found; using defaults without saving (read-only)`)
+        return ensureDefaultPerspectiveExists(await getPerspectiveSettingDefaults())
+      }
       logWarn('loadPerspectiveDefsFromPluginSettings', `No perspective settings found, so will load in the defaults. But first, I will save a copy of the settings.json file for investigation.`)
       await backupSettings('jgclark.Dashboard', 'when_no_perspective_settings_found', true)
       perspectiveSettings = await getPerspectiveSettingDefaults()

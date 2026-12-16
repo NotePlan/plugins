@@ -3,7 +3,7 @@
 // Settings for the Reviews plugin: load/normalise config, heading-setting parse,
 // and what a settings-pane save should do to the project list.
 // by @jgclark
-// Last updated 2026-10-05 for v2.3.1 by @jgclark + @CursorAI
+// Last updated 2026-12-16 for v2.4.0.b3 by @Claude
 //-----------------------------------------------------------------------------
 
 import { getActivePerspectiveDef, loadPerspectiveDefsFromPluginSettings } from '../../jgclark.Dashboard/src/perspectiveHelpers'
@@ -275,7 +275,7 @@ export async function getReviewSettings(externalCall: boolean = false): Promise<
 
     // If we want to use Perspectives, get all perspective settings from Dashboard plugin.
     if (config.usePerspectives) {
-      const perspectiveSettings: Array<TPerspectiveDef> = await loadPerspectiveDefsFromPluginSettings(false)
+      const perspectiveSettings: Array<TPerspectiveDef> = await loadPerspectiveDefsFromPluginSettings(false, true) // read-only: Reviews must never write Dashboard's settings.json
       // Get the current Perspective
       const currentPerspective: any = getActivePerspectiveDef(perspectiveSettings)
       if (!currentPerspective) {

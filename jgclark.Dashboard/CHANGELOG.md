@@ -6,6 +6,8 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 ## [2.7.0.b9] 2026-12-16
 - Fix: Straight after switching Perspective, sections could show items using the *previous* Perspective's filters (e.g. a yesterday task under a heading allowed only by the old 'includedCalendarSections'), until the next refresh. "Explain selected item filters" disagreed with what was shown. dev: the regeneration used the WebView's pre-switch `_dashContext.dashboardSettings`; it now uses the new Perspective's settings.
 - Improved: Layout tweaks to WHATSNEW section.
+- Fix: With no Dashboard Theme set, a macOS light/dark switch is now picked up on the next action. dev: `processActionOnReturn` compared the WebView's theme only against `dashboardTheme`, so an empty setting never counted as a change; it now falls back to NotePlan's current theme.
+- Dev: `loadPerspectiveDefsFromPluginSettings()` has a new `readOnly` parameter. When true it never writes Dashboard's settings.json (no load-time repair or saving defaults). For other plugins (e.g. Reviews) whose bundled copy of this code may be older than Dashboard's.
 
 ## [2.7.0.b8] 2026-12-15
 - Fix: In Interactive Processing, rescheduling or moving several items in a row lost some of them. Some were never written to the note, and some were written but stayed in the section. (Thanks for #805, @dwertheimer.) dev:
