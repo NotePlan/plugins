@@ -21,6 +21,7 @@ jest.mock('../reviewHelpers', () => {
 import { NotePlan } from '@mocks/index'
 import {
   listMissesUnionScopeCoverage,
+  listNeedsUnionCoverageRepair,
   shouldPartialIncludeChangedScopes,
   shouldUseFullAllProjectsGenerate,
 } from '../allProjectsListHelpers'
@@ -220,5 +221,38 @@ describe('shouldUseFullAllProjectsGenerate', () => {
     )).toBe(true)
     expect(shouldPartialIncludeChangedScopes(config)).toBe(false)
     expect(shouldUseFullAllProjectsGenerate(config)).toBe(true)
+  })
+})
+
+describe('union coverage with a perspective that has no project notes', () => {
+  const union = {
+    version: 1,
+    fingerprint: 'union-fp',
+    scopes: [
+      { name: 'Home', folders: ['Home'], teamspaces: ['private'], changedAt: 10 },
+      { name: 'Empty', folders: ['Empty'], teamspaces: ['private'], changedAt: 20 },
+    ],
+  }
+  const config = makeConfig({ usePerspectives: true, FFlag_UseCacheOfAllPerspectives: true, perspectiveName: 'Empty' })
+
+  beforeEach(() => {
+    preferenceValues['Reviews-lastAllProjectsFolderFilters'] = 'union-fp'
+    global.DataStore.loadData = jest.fn((path: string) => {
+      if (String(path).includes('perspectiveScopeUnion')) return JSON.stringify(union)
+      return JSON.stringify([{ filename: 'Home/A.md', allProjectTags: ['#project'] }])
+    })
+  })
+
+  test('without a trusted scope record, falls back to the row check (one repair scan)', () => {
+    expect(listNeedsUnionCoverageRepair([{ filename: 'Home/A.md' }], union)).toBe(true)
+    expect(shouldUseFullAllProjectsGenerate(config)).toBe(true)
+  })
+
+  test('with a trusted scope record, an empty perspective does not force a full generate', () => {
+    preferenceValues['Reviews-lastAllProjectsScopeChangedAt'] = JSON.stringify({ Home: 10, Empty: 20 })
+    preferenceValues['Reviews-unionCoverageRecordVersion'] = 1
+    expect(listMissesUnionScopeCoverage([{ filename: 'Home/A.md' }], union)).toBe(true)
+    expect(listNeedsUnionCoverageRepair([{ filename: 'Home/A.md' }], union)).toBe(false)
+    expect(shouldUseFullAllProjectsGenerate(config)).toBe(false)
   })
 })

@@ -5,6 +5,8 @@ import { METADATA_TERM_SETTINGS_FOR_RENAME } from '../projectStatus'
 import {
   getChangedSettingKeys,
   getSettingsUpdateAction,
+  resolveUseCacheOfAllPerspectivesFlag,
+  shouldMigrateUseCacheOfAllPerspectivesFlag,
   settingsChangeIsOnlyMetadataTermRenames,
 } from '../reviewSettings'
 
@@ -136,5 +138,40 @@ describe('settingsChangeIsOnlyMetadataTermRenames', () => {
   test('false when only display settings change', () => {
     const { previous, current } = settingsPair({}, { displayOrder: 'due' })
     expect(settingsChangeIsOnlyMetadataTermRenames(previous, current, METADATA_TERM_SETTINGS_FOR_RENAME)).toBe(false)
+  })
+})
+
+describe('resolveUseCacheOfAllPerspectivesFlag', () => {
+  test('missing value means on (plugin.json default; NotePlan does not write hidden bool settings)', () => {
+    expect(resolveUseCacheOfAllPerspectivesFlag(undefined)).toBe(true)
+    expect(resolveUseCacheOfAllPerspectivesFlag(null)).toBe(true)
+    expect(resolveUseCacheOfAllPerspectivesFlag('')).toBe(true)
+  })
+
+  test('keeps an explicit boolean', () => {
+    expect(resolveUseCacheOfAllPerspectivesFlag(true)).toBe(true)
+    expect(resolveUseCacheOfAllPerspectivesFlag(false)).toBe(false)
+  })
+
+  test('accepts true/false saved as text', () => {
+    expect(resolveUseCacheOfAllPerspectivesFlag('false')).toBe(false)
+    expect(resolveUseCacheOfAllPerspectivesFlag(' FALSE ')).toBe(false)
+    expect(resolveUseCacheOfAllPerspectivesFlag('true')).toBe(true)
+  })
+})
+
+describe('shouldMigrateUseCacheOfAllPerspectivesFlag', () => {
+  test('migrates a stored false, text, or missing value before the migration has run', () => {
+    expect(shouldMigrateUseCacheOfAllPerspectivesFlag(false, false)).toBe(true)
+    expect(shouldMigrateUseCacheOfAllPerspectivesFlag('false', false)).toBe(true)
+    expect(shouldMigrateUseCacheOfAllPerspectivesFlag(undefined, false)).toBe(true)
+  })
+
+  test('nothing to do when already on', () => {
+    expect(shouldMigrateUseCacheOfAllPerspectivesFlag(true, false)).toBe(false)
+  })
+
+  test('keeps a later false once the migration has run', () => {
+    expect(shouldMigrateUseCacheOfAllPerspectivesFlag(false, true)).toBe(false)
   })
 })

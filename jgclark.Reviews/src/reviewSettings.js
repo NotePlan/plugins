@@ -3,7 +3,7 @@
 // Settings for the Reviews plugin: load/normalise config, heading-setting parse,
 // and what a settings-pane save should do to the project list.
 // by @jgclark
-// Last updated 2026-12-16 for v2.4.0.b3 by @Claude
+// Last updated 2026-12-16 for v2.4.0.b4 by @Claude
 //-----------------------------------------------------------------------------
 
 import { getActivePerspectiveDef, loadPerspectiveDefsFromPluginSettings } from '../../jgclark.Dashboard/src/perspectiveHelpers'
@@ -215,6 +215,64 @@ export function getCombinedProjectFrontmatterKeyName(): string {
 }
 
 /**
+ * Resolve the hidden `FFlag_UseCacheOfAllPerspectives` setting.
+ * NotePlan does not write a bool default for a 'hidden' setting into settings.json, so a missing
+ * value means the plugin.json default (on). Also accepts 'true' / 'false' saved as text.
+ * @param {mixed} raw - value from settings.json
+ * @returns {boolean}
+ */
+export function resolveUseCacheOfAllPerspectivesFlag(raw: mixed): boolean {
+  if (typeof raw === 'boolean') return raw
+  if (typeof raw === 'string') {
+    const text = raw.trim().toLowerCase()
+    if (text === 'false') return false
+    if (text === 'true') return true
+  }
+  return true
+}
+
+/** Preference set once the stored `FFlag_UseCacheOfAllPerspectives` has been migrated to on. */
+export const USE_CACHE_OF_ALL_PERSPECTIVES_MIGRATED_PREF = 'Reviews-migratedUseCacheOfAllPerspectivesV1'
+
+/**
+ * Whether the one-time migration should turn the stored flag on.
+ * True only before the migration has run, and only when the stored value is not already on.
+ * After it has run, a value set off later is kept.
+ * @param {mixed} raw - stored `FFlag_UseCacheOfAllPerspectives`
+ * @param {boolean} alreadyMigrated
+ * @returns {boolean}
+ */
+export function shouldMigrateUseCacheOfAllPerspectivesFlag(raw: mixed, alreadyMigrated: boolean): boolean {
+  if (alreadyMigrated) return false
+  return raw !== true
+}
+
+/**
+ * One-time migration: save `FFlag_UseCacheOfAllPerspectives: true` into settings.json.
+ * The plugin.json default changed to true, but some settings.json files hold an explicit false
+ * (it is a hidden setting, so users could not turn it on). Runs from getReviewSettings, as
+ * onUpdateOrInstall does not run on every update. Saves without triggering onSettingsUpdated.
+ * @param {{ [string]: any }} rawSettings - settings.json contents; updated in place when migrated
+ * @returns {Promise<void>}
+ */
+async function migrateUseCacheOfAllPerspectivesFlagOnce(rawSettings: { [string]: any }): Promise<void> {
+  const alreadyMigrated = DataStore.preference(USE_CACHE_OF_ALL_PERSPECTIVES_MIGRATED_PREF) === true
+  if (!shouldMigrateUseCacheOfAllPerspectivesFlag(rawSettings.FFlag_UseCacheOfAllPerspectives, alreadyMigrated)) {
+    if (!alreadyMigrated) DataStore.setPreference(USE_CACHE_OF_ALL_PERSPECTIVES_MIGRATED_PREF, true)
+    return
+  }
+  const previous = rawSettings.FFlag_UseCacheOfAllPerspectives
+  const saved = await DataStore.saveJSON({ ...rawSettings, FFlag_UseCacheOfAllPerspectives: true }, '../jgclark.Reviews/settings.json', true)
+  if (!saved) {
+    logWarn('migrateUseCacheOfAllPerspectivesFlagOnce', `Could not save FFlag_UseCacheOfAllPerspectives=true; will try again next time`)
+    return
+  }
+  rawSettings.FFlag_UseCacheOfAllPerspectives = true
+  DataStore.setPreference(USE_CACHE_OF_ALL_PERSPECTIVES_MIGRATED_PREF, true)
+  logInfo('migrateUseCacheOfAllPerspectivesFlagOnce', `Migrated FFlag_UseCacheOfAllPerspectives from ${JSON.stringify(previous) ?? 'missing'} to true`)
+}
+
+/**
  * Get config settings
  * @author @jgclark
  * @param {boolean} externalCall - true if called from an external plugin
@@ -239,6 +297,8 @@ export async function getReviewSettings(externalCall: boolean = false): Promise<
       throw new Error('No Reviews settings found')
     }
     // clo(config, `Review settings for '${pluginJson['plugin.version']}' version:`)
+    // Before anything mutates config: it is still the raw settings.json contents here.
+    await migrateUseCacheOfAllPerspectivesFlagOnce((config: any))
 
     // Need to store some things in the Preferences API mechanism, in order to pass things to the Project class
     DataStore.setPreference('startMentionStr', config.startMentionStr)
@@ -265,10 +325,9 @@ export async function getReviewSettings(externalCall: boolean = false): Promise<
     const singleMetadataKeyName: string = rawSingleMetadataKeyName !== '' ? rawSingleMetadataKeyName : 'project'
     config.projectMetadataFrontmatterKey = singleMetadataKeyName
     DataStore.setPreference('projectMetadataFrontmatterKey', singleMetadataKeyName)
-    // Default when Perspectives are off. Callers already gate teamspace filtering on usePerspectives, so this value is unused in that path.
-    if (config.FFlag_UseCacheOfAllPerspectives == null) {
-      config.FFlag_UseCacheOfAllPerspectives = false
-    }
+    // NotePlan never writes this hidden setting (it skips a bool default on a 'hidden' field), so a missing value must mean the plugin.json default (true).
+    // Only used when usePerspectives is on.
+    config.FFlag_UseCacheOfAllPerspectives = resolveUseCacheOfAllPerspectivesFlag(config.FFlag_UseCacheOfAllPerspectives)
     if (!config.usePerspectives) {
       config.includedTeamspaces = ['private']
     }

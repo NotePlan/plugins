@@ -11,6 +11,7 @@ See [website documentation for more details](https://noteplan.co/plugins/jgclark
 ### Improved
 - "/finish project review" command now works more quickly and smartly
 - "/finish project review", "/complete project" and "/cancel project" commands now avoid kicking off a lengthy full refresh in most cases.
+- Switching Dashboard Perspective with the Project List open no longer rebuilds the whole list each time.
 - The default for setting "Project start string" is now `started`.
 - Updated the layout and look of the Header bar, including adding a button to open the plugin's Settings pane.
 - The project edit dialog now has the same layout and look as the Dashboard's project dialog, which should make working on iOS easier.
@@ -22,6 +23,10 @@ See [website documentation for more details](https://noteplan.co/plugins/jgclark
 - Completing (or cancelling) a project from the Rich list left it visible when completed/cancelled were hidden. -->
 
 ## [2.4.0.b4] - 2026-12-16
+- Fix: Switching Dashboard Perspective with the Project List open no longer rebuilds the whole project list each time. dev:
+  - The hidden setting `FFlag_UseCacheOfAllPerspectives` was meant to default to on, but NotePlan never writes a bool default for a 'hidden' setting into settings.json, and `getReviewSettings()` treated the missing value as off. A missing value now means on (new `resolveUseCacheOfAllPerspectivesFlag()`, which also accepts 'true'/'false' text). Expect one full rebuild the first time, to cover every perspective.
+  - Some settings.json files held an explicit `false` for this hidden flag, which users can't change. A one-time migration in `getReviewSettings()` (`migrateUseCacheOfAllPerspectivesFlagOnce()`) saves it as `true` without triggering `onSettingsUpdated`, then sets preference `Reviews-migratedUseCacheOfAllPerspectivesV1` so a later deliberate `false` is kept. It runs there rather than in `onUpdateOrInstall`, which doesn't run on every update.
+  - A perspective whose folders hold no project notes made every refresh a full rebuild, because `listMissesUnionScopeCoverage()` inferred coverage from list rows. The per-scope record of what Projects applied (`Reviews-lastAllProjectsScopeChangedAt`) is now trusted once stamped with `Reviews-unionCoverageRecordVersion`, via new `listNeedsUnionCoverageRepair()`. Older lists fall back to the row check once.
 - The project edit dialog now has the same layout and look as the Dashboard's project dialog. Its title shows the project's progress circle, icon and title. A line under it shows the folder, review interval and review/due status, as on the list row. The Skip buttons are grouped together, and on narrow screens the dialog uses a one-column layout with bigger buttons.
 
 ## [2.4.0.b3] - 2026-12-16

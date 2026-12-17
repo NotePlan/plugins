@@ -4,7 +4,7 @@
 //-----------------------------------------------------------------------------
 // Supporting functions that deal with the allProjects list.
 // by @jgclark
-// Last updated 2026-10-30 for v2.4.0.b3 by @jgclark + @CursorAI
+// Last updated 2026-12-16 for v2.4.0.b4 by @jgclark + @Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -64,6 +64,9 @@ const lastFullScanPrefName = 'Reviews-lastAllProjectsFullScanTime'
 const lastPerspectivePrefName = 'Reviews-lastAllProjectsPerspective'
 const lastFolderFiltersPrefName = 'Reviews-lastAllProjectsFolderFilters'
 const lastScopeChangedAtPrefName = 'Reviews-lastAllProjectsScopeChangedAt'
+/** Set when {@link lastScopeChangedAtPrefName} can be trusted to say which union scopes the list holds. */
+const unionCoverageRecordVersionPrefName = 'Reviews-unionCoverageRecordVersion'
+const UNION_COVERAGE_RECORD_VERSION = 1
 const MS_PER_HOUR = 1000 * 60 * 60
 const MS_PER_DAY = MS_PER_HOUR * 24
 const MAX_AGE_BEFORE_REFRESH_HOURS = 23 // refresh (incremental OK) when last write older than this
@@ -547,6 +550,32 @@ function rememberAppliedUnion(union: TPerspectiveScopeUnion): void {
     map[scope.name] = scope.changedAt
   }
   DataStore.setPreference(lastScopeChangedAtPrefName, JSON.stringify(map))
+  DataStore.setPreference(unionCoverageRecordVersionPrefName, UNION_COVERAGE_RECORD_VERSION)
+}
+
+/**
+ * True when the stored per-scope record says which union scopes the list was built from.
+ * Lists written before this record existed (or by older code) have no version stamp.
+ * @returns {boolean}
+ */
+function unionCoverageRecordIsTrusted(): boolean {
+  if (DataStore.preference(unionCoverageRecordVersionPrefName) !== UNION_COVERAGE_RECORD_VERSION) return false
+  return Object.keys(readStoredScopeChangedAt()).length > 0
+}
+
+/**
+ * True when the on-disk list must be rebuilt in full because it does not cover the union.
+ * Once Projects has a trusted record of the scopes it applied, scopes missing from that record are
+ * new or changed scopes, which the partial include handles. Inferring coverage from rows would
+ * wrongly flag a perspective whose folders hold no project notes, and force a full scan every time.
+ * Without a trusted record (older lists), fall back to {@link listMissesUnionScopeCoverage} once.
+ * @param {Array<any>} rows
+ * @param {TPerspectiveScopeUnion} union
+ * @returns {boolean}
+ */
+export function listNeedsUnionCoverageRepair(rows: Array<any>, union: TPerspectiveScopeUnion): boolean {
+  if (unionCoverageRecordIsTrusted()) return false
+  return listMissesUnionScopeCoverage(rows, union)
 }
 
 /**
@@ -561,7 +590,7 @@ export function shouldPartialIncludeChangedScopes(config: ReviewConfig): boolean
   const parsed = parseAllProjectsListFileContent(DataStore.loadData(allProjectsListFilename, true))
   if (parsed == null || parsed.length === 0) return false
   // Incomplete union cache must take the full-generate path, not an empty partial.
-  if (listMissesUnionScopeCoverage(parsed, union)) return false
+  if (listNeedsUnionCoverageRepair(parsed, union)) return false
   if (listIsOlderThanMaxAge()) return false
   const fullScanPref: mixed = DataStore.preference(lastFullScanPrefName)
   const fullScanMs = typeof fullScanPref === 'number' ? fullScanPref : 0
@@ -740,6 +769,8 @@ export function tryGetUniqueProjectNotesFromFreshAllProjectsList(): ?Array<TNote
 /**
  * True when the on-disk list is missing whole union scopes (e.g. Home-only cache after a buggy
  * empty partial, or Space folders skipped because a private-only scope shared the same paths).
+ * Infers coverage from rows, so a scope whose folders hold no project notes always looks missing:
+ * callers should use {@link listNeedsUnionCoverageRepair}.
  * @param {Array<any>} rows
  * @param {TPerspectiveScopeUnion} union
  * @returns {boolean}
@@ -795,7 +826,7 @@ export function shouldUseFullAllProjectsGenerate(config: ReviewConfig, forceFull
   }
   const unionForFull = readUnionForConfig(config)
   if (unionForFull) {
-    if (listMissesUnionScopeCoverage(parsed, unionForFull)) {
+    if (listNeedsUnionCoverageRepair(parsed, unionForFull)) {
       logInfo(
         'shouldUseFullAllProjectsGenerate',
         `allProjectsList is missing folders/Spaces from the perspective union; full generate`,
