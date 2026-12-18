@@ -135,7 +135,7 @@ describe('recalculateAllProjectsListItems', () => {
     expect(rebuilt).toHaveLength(2)
     expect(rebuilt.map((project) => project.filename).sort()).toEqual(['Projects/one.md', 'Projects/two.md'])
     expect(global.DataStore.saveData).toHaveBeenCalledTimes(1)
-    const saved = JSON.parse(global.DataStore.saveData.mock.calls[0][0])
+    const saved = JSON.parse(global.DataStore.saveData.mock.calls[0][0]).projects
     expect(saved).toHaveLength(2)
     expect(global.DataStore.projectNotes).toEqual([])
   })

@@ -5,6 +5,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 ## [2.7.0.b11] 2026-12-16
 - Fix: Switching Perspective with the Projects List open no longer makes Projects rebuild its whole list each time. dev: the switch now takes the render-only path, because the bundled `getReviewSettings()` treats a missing `FFlag_UseCacheOfAllPerspectives` as on (its plugin.json default), and migrates a stored `false` to on once. See Projects 2.4.0.b4.
+- Fix: Switching Perspective (or any other refresh of the Project sections) no longer triggers a full rebuild of the Projects plugin's "Projects List" as frequently. dev: rebuilt to pick up the new `allProjectsList.json` format in Projects 2.4.0.b4. Update both plugins together.
 - Fix: An action clicked in the first few seconds after the Dashboard opens could stall the plugin, so the action never completed. dev: 2s after opening, the window refreshes its relative-week cache through the Calendar bridge, which runs on the plugin's JSContext, outside the WebView's command gate. A command sent during that traffic could deadlock with it. The refresh now runs through a new `runExclusiveBridgeWork()` (WebView, via AppContext): it waits until no plugin command is in flight, queued, or generating, and while it runs every outgoing command is queued (not dropped), then flushed when it finishes.
 
 ## [2.7.0.b10] 2026-12-16

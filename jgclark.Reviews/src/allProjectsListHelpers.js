@@ -4,7 +4,7 @@
 //-----------------------------------------------------------------------------
 // Supporting functions that deal with the allProjects list.
 // by @jgclark
-// Last updated 2026-12-16 for v2.4.0.b4 by @jgclark + @Claude
+// Last updated 2026-12-18 for v2.4.0.b4 by @jgclark + @Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -59,17 +59,23 @@ import { sortListBy } from '@helpers/sorting'
 // Settings
 const pluginID = 'jgclark.Reviews'
 const allProjectsListFilename = `../${pluginID}/allProjectsList.json` // fully specified to ensure that it saves in the Reviews directory (which wasn't the case when called from Dashboard)
-const generatedDatePrefName = 'Reviews-lastAllProjectsGenerationTime'
-const lastFullScanPrefName = 'Reviews-lastAllProjectsFullScanTime'
-const lastPerspectivePrefName = 'Reviews-lastAllProjectsPerspective'
-const lastFolderFiltersPrefName = 'Reviews-lastAllProjectsFolderFilters'
-const lastScopeChangedAtPrefName = 'Reviews-lastAllProjectsScopeChangedAt'
-/** Set when {@link lastScopeChangedAtPrefName} can be trusted to say which union scopes the list holds. */
-const unionCoverageRecordVersionPrefName = 'Reviews-unionCoverageRecordVersion'
+const ALL_PROJECTS_LIST_FILE_VERSION = 1
+/**
+ * When this device last merged changed notes into the list (or fully scanned). Deliberately a local preference:
+ * see {@link getMergeSinceMs}. Everything else known about the list is stored in the file, so that it syncs with the rows.
+ */
+const localMergeTimePrefName = 'Reviews-lastAllProjectsLocalMergeTime'
+// Where list details were kept before they moved into the file. Only read, and only for a list still in the old format.
+const legacyFullScanPrefName = 'Reviews-lastAllProjectsFullScanTime'
+const legacyPerspectivePrefName = 'Reviews-lastAllProjectsPerspective'
+const legacyFolderFiltersPrefName = 'Reviews-lastAllProjectsFolderFilters'
+const legacyScopeChangedAtPrefName = 'Reviews-lastAllProjectsScopeChangedAt'
+const legacyUnionCoverageRecordVersionPrefName = 'Reviews-unionCoverageRecordVersion'
+/** Stored as `unionCoverageVersion` when `scopeChangedAt` can be trusted to say which union scopes the list holds. */
 const UNION_COVERAGE_RECORD_VERSION = 1
 const MS_PER_HOUR = 1000 * 60 * 60
 const MS_PER_DAY = MS_PER_HOUR * 24
-const MAX_AGE_BEFORE_REFRESH_HOURS = 23 // refresh (incremental OK) when last write older than this
+const MAX_AGE_BEFORE_REFRESH_HOURS = 23 // refresh (incremental OK) when last merge of changed notes is older than this
 const MAX_AGE_BEFORE_FULL_SCAN_DAYS = 5 // full vault enumerate at least this often, even if list was written recently
 const MAX_AGE_FULL_SCAN_MS = MS_PER_DAY * MAX_AGE_BEFORE_FULL_SCAN_DAYS
 const ERROR_FILENAME_PLACEHOLDER = 'error'
@@ -100,6 +106,29 @@ function logAllProjectsListDuration(functionName: string, startTime: Date, opera
 export type AllProjectsListWriteOptions = {
   skipUpdateDashboardIfOpen?: boolean,
   skipRichProjectListIfOpen?: boolean,
+}
+
+/**
+ * What is known about the rows in allProjectsList.json. Stored in that file, so it stays with the rows when they sync to another device.
+ * - `writtenAt`: last write of any kind, including one-row updates. For information only.
+ * - `mergedAt`: all note changes before this are in the list. One-row updates must not change it.
+ * - `fullScanAt`: last full vault enumerate
+ * - `perspectiveName`, `folderFilters`, `scopeChangedAt`, `unionCoverageVersion`: what the list was built to cover
+ */
+export type AllProjectsListMeta = {
+  writtenAt: number,
+  mergedAt: number,
+  fullScanAt: number,
+  perspectiveName: string,
+  folderFilters: string,
+  scopeChangedAt: { [string]: number },
+  unionCoverageVersion: number,
+}
+
+/** Times to record when a write brings the whole list up to date, not just some rows. */
+type AllProjectsListTimes = {
+  mergedAt?: number,
+  fullScanAt?: number,
 }
 
 /**
@@ -135,21 +164,96 @@ function makeProjectListCacheKey(filename: string, tag: string): string {
 }
 
 /**
- * Parse allProjectsList.json file content. Returns null if missing, empty, or not a JSON array (e.g. `{}`).
+ * Parse allProjectsList.json file content. Accepts the current format (`{ version, meta, projects }`) and the
+ * older bare array of rows. Returns null if missing, empty, or neither of those (e.g. `{}`).
  * @param {?string} content - Raw file content
  * @returns {?Array<any>} Parsed project rows, or null if unusable
  */
 export function parseAllProjectsListFileContent(content: ?string): Array<any> | null {
+  return parseAllProjectsListFile(content)?.rows ?? null
+}
+
+/**
+ * Parse both rows and stored details. `meta` is null for a list in the older bare-array format.
+ * @param {?string} content - Raw file content
+ * @returns {?{ rows: Array<any>, meta: ?AllProjectsListMeta }}
+ */
+function parseAllProjectsListFile(content: ?string): ?{ rows: Array<any>, meta: ?AllProjectsListMeta } {
   if (content == null || content === '') {
     return null
   }
   try {
     const parsed = JSON.parse(content)
-    return Array.isArray(parsed) ? parsed : null
+    if (Array.isArray(parsed)) return { rows: parsed, meta: null }
+    if (parsed == null || !Array.isArray(parsed.projects)) return null
+    return { rows: parsed.projects, meta: normaliseListMeta(parsed.meta) }
   } catch (error) {
-    logWarn('parseAllProjectsListFileContent', error.message)
+    logWarn('parseAllProjectsListFile', error.message)
     return null
   }
+}
+
+/**
+ * Make complete list details from stored values. Missing or bad values become "never" / "unknown", which lead to a rebuild.
+ * @param {any} raw
+ * @returns {AllProjectsListMeta}
+ */
+function normaliseListMeta(raw: any): AllProjectsListMeta {
+  const numberOrZero = (value: mixed): number => (typeof value === 'number' ? value : 0)
+  const scopeChangedAt: { [string]: number } = {}
+  const rawScopes = raw?.scopeChangedAt
+  if (rawScopes != null && typeof rawScopes === 'object' && !Array.isArray(rawScopes)) {
+    for (const name of Object.keys(rawScopes)) {
+      if (typeof rawScopes[name] === 'number') scopeChangedAt[name] = rawScopes[name]
+    }
+  }
+  return {
+    writtenAt: numberOrZero(raw?.writtenAt),
+    mergedAt: numberOrZero(raw?.mergedAt),
+    fullScanAt: numberOrZero(raw?.fullScanAt),
+    perspectiveName: typeof raw?.perspectiveName === 'string' ? raw.perspectiveName : '',
+    folderFilters: typeof raw?.folderFilters === 'string' ? raw.folderFilters : '',
+    scopeChangedAt,
+    unionCoverageVersion: numberOrZero(raw?.unionCoverageVersion),
+  }
+}
+
+/**
+ * Details of an old-format list, from this device's preferences.
+ * The old generation time was also set by one-row updates, so can't be used as `mergedAt`. The last full scan can.
+ * @returns {AllProjectsListMeta}
+ */
+function readLegacyListMeta(): AllProjectsListMeta {
+  const rawScopes: mixed = DataStore.preference(legacyScopeChangedAtPrefName)
+  let scopeChangedAt: mixed = rawScopes
+  if (typeof rawScopes === 'string' && rawScopes !== '') {
+    try {
+      scopeChangedAt = JSON.parse(rawScopes)
+    } catch (error) {
+      logWarn('readLegacyListMeta', error.message)
+      scopeChangedAt = null
+    }
+  }
+  const fullScanAt: mixed = DataStore.preference(legacyFullScanPrefName)
+  return normaliseListMeta({
+    mergedAt: fullScanAt,
+    fullScanAt,
+    perspectiveName: DataStore.preference(legacyPerspectivePrefName),
+    folderFilters: DataStore.preference(legacyFolderFiltersPrefName),
+    scopeChangedAt,
+    unionCoverageVersion: DataStore.preference(legacyUnionCoverageRecordVersionPrefName),
+  })
+}
+
+/**
+ * Read what is known about the list on disk.
+ * @returns {AllProjectsListMeta}
+ */
+function readListMeta(): AllProjectsListMeta {
+  if (!DataStore.fileExists(allProjectsListFilename)) return normaliseListMeta(null)
+  const file = parseAllProjectsListFile(DataStore.loadData(allProjectsListFilename, true))
+  if (file == null) return normaliseListMeta(null)
+  return file.meta ?? readLegacyListMeta()
 }
 
 /**
@@ -465,12 +569,6 @@ function stringifyProjectObjects(objArray: Array<any>): string {
 }
 
 /**
- * Calculate file age in milliseconds
- * @param {string} prefName - Preference name storing the timestamp
- * @returns {number} File age in milliseconds, or Infinity if preference doesn't exist
- * @private
- */
-/**
  * Stable fingerprint for folder include/exclude filters (Dashboard perspectives or Reviews settings).
  * @param {ReviewConfig} config
  * @returns {string}
@@ -506,61 +604,62 @@ function readUnionForConfig(config: ReviewConfig): ?TPerspectiveScopeUnion {
 }
 
 /**
- * True when allProjectsList.json is older than {@link MAX_AGE_BEFORE_REFRESH_HOURS}.
+ * Time since note changes were last merged into the whole list.
+ * @param {AllProjectsListMeta} meta
+ * @returns {number} milliseconds
+ */
+function getListAgeMs(meta: AllProjectsListMeta): number {
+  return Date.now() - meta.mergedAt
+}
+
+/**
+ * True when note changes were last merged longer ago than {@link MAX_AGE_BEFORE_REFRESH_HOURS}.
+ * @param {AllProjectsListMeta} meta
  * @returns {boolean}
  */
-function listIsOlderThanMaxAge(): boolean {
-  return getFileAgeMs(generatedDatePrefName) > MS_PER_HOUR * MAX_AGE_BEFORE_REFRESH_HOURS
+function listIsOlderThanMaxAge(meta: AllProjectsListMeta): boolean {
+  return getListAgeMs(meta) > MS_PER_HOUR * MAX_AGE_BEFORE_REFRESH_HOURS
 }
 
 /**
- * Last `changedAt` Projects applied for each scope name.
- * @returns {{ [string]: number }}
+ * How far back an incremental merge must look for changed notes: the older of the list's own merge time and this device's.
+ * If another device merged last, it may have done so before edits made on this device had synced to it.
+ * @param {AllProjectsListMeta} meta
+ * @returns {number} epoch milliseconds
  */
-function readStoredScopeChangedAt(): { [string]: number } {
-  const raw: mixed = DataStore.preference(lastScopeChangedAtPrefName)
-  let parsed: mixed = raw
-  if (typeof raw === 'string' && raw !== '') {
-    try {
-      parsed = JSON.parse(raw)
-    } catch (error) {
-      logWarn('readStoredScopeChangedAt', error.message)
-      return {}
-    }
-  }
-  if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-  const record: { [string]: mixed } = (parsed: any)
-  const out: { [string]: number } = {}
-  for (const name of Object.keys(record)) {
-    const value = record[name]
-    if (typeof value === 'number') out[name] = value
-  }
-  return out
+function getMergeSinceMs(meta: AllProjectsListMeta): number {
+  const localPref: mixed = DataStore.preference(localMergeTimePrefName)
+  const localMergedAt = typeof localPref === 'number' && localPref > 0 ? localPref : meta.fullScanAt
+  return Math.min(meta.mergedAt, localMergedAt)
 }
 
 /**
- * Remember the union fingerprint and per-scope timestamps that were written into the list.
- * @param {TPerspectiveScopeUnion} union
- * @returns {void}
+ * List details with what `config` covers filled in, ready to store.
+ * @param {AllProjectsListMeta} meta
+ * @param {ReviewConfig} config
+ * @returns {AllProjectsListMeta}
  */
-function rememberAppliedUnion(union: TPerspectiveScopeUnion): void {
-  DataStore.setPreference(lastFolderFiltersPrefName, union.fingerprint)
-  const map: { [string]: number } = {}
+function withCoverageFromConfig(meta: AllProjectsListMeta, config: ReviewConfig): AllProjectsListMeta {
+  const perspectiveName = config.usePerspectives && config.perspectiveName ? config.perspectiveName : meta.perspectiveName
+  const union = readUnionForConfig(config)
+  if (union == null) {
+    return { ...meta, perspectiveName, folderFilters: getFolderFilterFingerprint(config), scopeChangedAt: {}, unionCoverageVersion: 0 }
+  }
+  const scopeChangedAt: { [string]: number } = {}
   for (const scope of union.scopes) {
-    map[scope.name] = scope.changedAt
+    scopeChangedAt[scope.name] = scope.changedAt
   }
-  DataStore.setPreference(lastScopeChangedAtPrefName, JSON.stringify(map))
-  DataStore.setPreference(unionCoverageRecordVersionPrefName, UNION_COVERAGE_RECORD_VERSION)
+  return { ...meta, perspectiveName, folderFilters: union.fingerprint, scopeChangedAt, unionCoverageVersion: UNION_COVERAGE_RECORD_VERSION }
 }
 
 /**
  * True when the stored per-scope record says which union scopes the list was built from.
  * Lists written before this record existed (or by older code) have no version stamp.
+ * @param {AllProjectsListMeta} meta
  * @returns {boolean}
  */
-function unionCoverageRecordIsTrusted(): boolean {
-  if (DataStore.preference(unionCoverageRecordVersionPrefName) !== UNION_COVERAGE_RECORD_VERSION) return false
-  return Object.keys(readStoredScopeChangedAt()).length > 0
+function unionCoverageRecordIsTrusted(meta: AllProjectsListMeta): boolean {
+  return meta.unionCoverageVersion === UNION_COVERAGE_RECORD_VERSION && Object.keys(meta.scopeChangedAt).length > 0
 }
 
 /**
@@ -571,10 +670,11 @@ function unionCoverageRecordIsTrusted(): boolean {
  * Without a trusted record (older lists), fall back to {@link listMissesUnionScopeCoverage} once.
  * @param {Array<any>} rows
  * @param {TPerspectiveScopeUnion} union
+ * @param {AllProjectsListMeta} [meta] - details of the list on disk, if already read
  * @returns {boolean}
  */
-export function listNeedsUnionCoverageRepair(rows: Array<any>, union: TPerspectiveScopeUnion): boolean {
-  if (unionCoverageRecordIsTrusted()) return false
+export function listNeedsUnionCoverageRepair(rows: Array<any>, union: TPerspectiveScopeUnion, meta: AllProjectsListMeta = readListMeta()): boolean {
+  if (unionCoverageRecordIsTrusted(meta)) return false
   return listMissesUnionScopeCoverage(rows, union)
 }
 
@@ -589,33 +689,22 @@ export function shouldPartialIncludeChangedScopes(config: ReviewConfig): boolean
   if (!DataStore.fileExists(allProjectsListFilename)) return false
   const parsed = parseAllProjectsListFileContent(DataStore.loadData(allProjectsListFilename, true))
   if (parsed == null || parsed.length === 0) return false
+  const meta = readListMeta()
   // Incomplete union cache must take the full-generate path, not an empty partial.
-  if (listNeedsUnionCoverageRepair(parsed, union)) return false
-  if (listIsOlderThanMaxAge()) return false
-  const fullScanPref: mixed = DataStore.preference(lastFullScanPrefName)
-  const fullScanMs = typeof fullScanPref === 'number' ? fullScanPref : 0
-  if (fullScanMs <= 0 || Date.now() - fullScanMs > MAX_AGE_FULL_SCAN_MS) return false
-  const lastFingerprintPref: mixed = DataStore.preference(lastFolderFiltersPrefName)
-  const lastFingerprint = typeof lastFingerprintPref === 'string' ? lastFingerprintPref : ''
-  return lastFingerprint !== union.fingerprint
-}
-
-function getFileAgeMs(prefName: string): number {
-  const prefValue: mixed = DataStore.preference(prefName)
-  const timestamp: number = typeof prefValue === 'number' ? prefValue : 0
-  const reviewListDate = new Date(timestamp)
-  return Date.now() - reviewListDate.getTime()
+  if (listNeedsUnionCoverageRepair(parsed, union, meta)) return false
+  if (listIsOlderThanMaxAge(meta)) return false
+  if (isAllProjectsFullScanOverdue(meta)) return false
+  return meta.folderFilters !== union.fingerprint
 }
 
 /**
  * True when there has never been a full vault enumerate, or the last one is older than {@link MAX_AGE_BEFORE_FULL_SCAN_DAYS}.
+ * @param {AllProjectsListMeta} meta
  * @returns {boolean}
  * @private
  */
-function isAllProjectsFullScanOverdue(): boolean {
-  const fullScanPref: mixed = DataStore.preference(lastFullScanPrefName)
-  const fullScanMs = typeof fullScanPref === 'number' ? fullScanPref : 0
-  return fullScanMs <= 0 || Date.now() - fullScanMs > MAX_AGE_FULL_SCAN_MS
+function isAllProjectsFullScanOverdue(meta: AllProjectsListMeta): boolean {
+  return meta.fullScanAt <= 0 || Date.now() - meta.fullScanAt > MAX_AGE_FULL_SCAN_MS
 }
 
 /**
@@ -634,29 +723,26 @@ function shouldRegenerateAllProjectsList(config: ReviewConfig): boolean {
     logWarn('shouldRegenerateAllProjectsList', `allProjectsList.json is missing, empty, or not a JSON array; will regenerate`)
     return true
   }
-  // Periodic full scan must run even if an incremental write kept generation time fresh.
-  if (isAllProjectsFullScanOverdue()) {
+  const meta = readListMeta()
+  // Periodic full scan must run even if incremental merges kept the list fresh.
+  if (isAllProjectsFullScanOverdue(meta)) {
     logInfo(
       'shouldRegenerateAllProjectsList',
       `Last full scan older than ${String(MAX_AGE_BEFORE_FULL_SCAN_DAYS)}d or never; will regenerate`,
     )
     return true
   }
-  const fileAgeMs = getFileAgeMs(generatedDatePrefName)
-  const maxAgeMs = MS_PER_HOUR * MAX_AGE_BEFORE_REFRESH_HOURS
-  if (fileAgeMs > maxAgeMs) {
-    const fileAgeHours = (fileAgeMs / MS_PER_HOUR).toFixed(2)
+  if (listIsOlderThanMaxAge(meta)) {
+    const listAgeHours = (getListAgeMs(meta) / MS_PER_HOUR).toFixed(2)
     logInfo(
       'shouldRegenerateAllProjectsList',
-      `allProjects list is ${fileAgeHours}h old (max ${String(MAX_AGE_BEFORE_REFRESH_HOURS)}h); will regenerate`,
+      `allProjects list last merged changes ${listAgeHours}h ago (max ${String(MAX_AGE_BEFORE_REFRESH_HOURS)}h); will refresh`,
     )
     return true
   }
   const unionForRegen = readUnionForConfig(config)
   if (unionForRegen) {
-    const lastFingerprintPrefUnion: mixed = DataStore.preference(lastFolderFiltersPrefName)
-    const lastUnionFingerprint = typeof lastFingerprintPrefUnion === 'string' ? lastFingerprintPrefUnion : ''
-    if (lastUnionFingerprint !== unionForRegen.fingerprint) {
+    if (meta.folderFilters !== unionForRegen.fingerprint) {
       logInfo(
         'shouldRegenerateAllProjectsList',
         `Perspective scope union changed; will update allProjects list`,
@@ -666,8 +752,7 @@ function shouldRegenerateAllProjectsList(config: ReviewConfig): boolean {
     return false
   }
   if (config.usePerspectives && config.perspectiveName) {
-    const lastPref: mixed = DataStore.preference(lastPerspectivePrefName)
-    const lastPerspective = typeof lastPref === 'string' ? lastPref : ''
+    const lastPerspective = meta.perspectiveName
     if (lastPerspective !== config.perspectiveName) {
       logInfo(
         'shouldRegenerateAllProjectsList',
@@ -677,9 +762,7 @@ function shouldRegenerateAllProjectsList(config: ReviewConfig): boolean {
     }
   }
   const fingerprint = getFolderFilterFingerprint(config)
-  const lastFingerprintPref: mixed = DataStore.preference(lastFolderFiltersPrefName)
-  const lastFingerprint = typeof lastFingerprintPref === 'string' ? lastFingerprintPref : ''
-  if (fingerprint !== lastFingerprint) {
+  if (fingerprint !== meta.folderFilters) {
     logInfo(
       'shouldRegenerateAllProjectsList',
       `Folder filters changed (foldersToInclude/foldersToIgnore); will regenerate allProjects list`,
@@ -705,7 +788,7 @@ export function getConfigForVaultWideProjectRename(config: ReviewConfig): Review
 }
 
 /**
- * True when allProjectsList.json is missing, unreadable, empty, or older than
+ * True when allProjectsList.json is missing, unreadable, empty, or last had note changes merged longer ago than
  * {@link MAX_AGE_BEFORE_REFRESH_HOURS}. Ignores perspective / union fingerprint mismatches so a
  * list written a few minutes ago can be reused for metadata renames without a full re-enumerate.
  * @returns {boolean}
@@ -721,10 +804,9 @@ function allProjectsListMissingOrAgeStaleForRename(): boolean {
     logInfo('tryGetUniqueProjectNotesFromFreshAllProjectsList', `allProjectsList.json is empty or not a JSON array`)
     return true
   }
-  const fileAgeMs = getFileAgeMs(generatedDatePrefName)
-  const maxAgeMs = MS_PER_HOUR * MAX_AGE_BEFORE_REFRESH_HOURS
-  if (fileAgeMs > maxAgeMs) {
-    const fileAgeHours = (fileAgeMs / MS_PER_HOUR).toFixed(2)
+  const meta = readListMeta()
+  if (listIsOlderThanMaxAge(meta)) {
+    const fileAgeHours = (getListAgeMs(meta) / MS_PER_HOUR).toFixed(2)
     logInfo(
       'tryGetUniqueProjectNotesFromFreshAllProjectsList',
       `allProjectsList is ${fileAgeHours}h old (max ${String(MAX_AGE_BEFORE_REFRESH_HOURS)}h); too old to reuse for rename`,
@@ -758,7 +840,7 @@ export function tryGetUniqueProjectNotesFromFreshAllProjectsList(): ?Array<TNote
       notes.push(note)
     }
   }
-  const fileAgeHours = (getFileAgeMs(generatedDatePrefName) / MS_PER_HOUR).toFixed(2)
+  const fileAgeHours = (getListAgeMs(readListMeta()) / MS_PER_HOUR).toFixed(2)
   logInfo(
     'tryGetUniqueProjectNotesFromFreshAllProjectsList',
     `Reusing allProjectsList (${fileAgeHours}h old): ${String(notes.length)} unique note(s) from ${String(rows.length)} row(s)`,
@@ -824,44 +906,36 @@ export function shouldUseFullAllProjectsGenerate(config: ReviewConfig, forceFull
     logInfo('shouldUseFullAllProjectsGenerate', `Baseline missing/corrupt/empty; full generate`)
     return true
   }
+  const meta = readListMeta()
   const unionForFull = readUnionForConfig(config)
   if (unionForFull) {
-    if (listNeedsUnionCoverageRepair(parsed, unionForFull)) {
+    if (listNeedsUnionCoverageRepair(parsed, unionForFull, meta)) {
       logInfo(
         'shouldUseFullAllProjectsGenerate',
         `allProjectsList is missing folders/Spaces from the perspective union; full generate`,
       )
       return true
     }
-    const lastFingerprintPrefUnion: mixed = DataStore.preference(lastFolderFiltersPrefName)
-    const lastUnionFingerprint = typeof lastFingerprintPrefUnion === 'string' ? lastFingerprintPrefUnion : ''
-    if (lastUnionFingerprint !== unionForFull.fingerprint) {
-      if (!listIsOlderThanMaxAge()) {
-        const fullScanPrefUnion: mixed = DataStore.preference(lastFullScanPrefName)
-        const fullScanMsUnion = typeof fullScanPrefUnion === 'number' ? fullScanPrefUnion : 0
-        if (fullScanMsUnion > 0 && Date.now() - fullScanMsUnion <= MAX_AGE_FULL_SCAN_MS) {
-          logInfo('shouldUseFullAllProjectsGenerate', `Union fingerprint changed and list is fresh; partial folder include`)
-          return false
-        }
+    if (meta.folderFilters !== unionForFull.fingerprint) {
+      if (!listIsOlderThanMaxAge(meta) && !isAllProjectsFullScanOverdue(meta)) {
+        logInfo('shouldUseFullAllProjectsGenerate', `Union fingerprint changed and list is fresh; partial folder include`)
+        return false
       }
       logInfo('shouldUseFullAllProjectsGenerate', `Union fingerprint changed and list is stale; full generate`)
       return true
     }
-    const fullScanPrefOnly: mixed = DataStore.preference(lastFullScanPrefName)
-    const fullScanMsOnly = typeof fullScanPrefOnly === 'number' ? fullScanPrefOnly : 0
-    if (fullScanMsOnly <= 0 || Date.now() - fullScanMsOnly > MAX_AGE_FULL_SCAN_MS) {
-      logInfo('shouldUseFullAllProjectsGenerate', `Last full scan older than 24h or never; full generate`)
+    if (isAllProjectsFullScanOverdue(meta)) {
+      logInfo(
+        'shouldUseFullAllProjectsGenerate',
+        `Last full scan older than ${String(MAX_AGE_BEFORE_FULL_SCAN_DAYS)}d or never; full generate`,
+      )
       return true
     }
-    if (listIsOlderThanMaxAge()) {
-      logInfo('shouldUseFullAllProjectsGenerate', `allProjects list is older than max age; full generate`)
-      return true
-    }
+    // A list older than MAX_AGE_BEFORE_REFRESH_HOURS only needs an incremental merge.
     return false
   }
   if (config.usePerspectives && config.perspectiveName) {
-    const lastPref: mixed = DataStore.preference(lastPerspectivePrefName)
-    const lastPerspective = typeof lastPref === 'string' ? lastPref : ''
+    const lastPerspective = meta.perspectiveName
     if (lastPerspective !== config.perspectiveName) {
       logInfo(
         'shouldUseFullAllProjectsGenerate',
@@ -871,13 +945,11 @@ export function shouldUseFullAllProjectsGenerate(config: ReviewConfig, forceFull
     }
   }
   const fingerprint = getFolderFilterFingerprint(config)
-  const lastFingerprintPref: mixed = DataStore.preference(lastFolderFiltersPrefName)
-  const lastFingerprint = typeof lastFingerprintPref === 'string' ? lastFingerprintPref : ''
-  if (fingerprint !== lastFingerprint) {
+  if (fingerprint !== meta.folderFilters) {
     logInfo('shouldUseFullAllProjectsGenerate', `Folder filters changed; full generate`)
     return true
   }
-  if (isAllProjectsFullScanOverdue()) {
+  if (isAllProjectsFullScanOverdue(meta)) {
     logInfo(
       'shouldUseFullAllProjectsGenerate',
       `Last full scan older than ${String(MAX_AGE_BEFORE_FULL_SCAN_DAYS)}d or never; full generate`,
@@ -885,14 +957,6 @@ export function shouldUseFullAllProjectsGenerate(config: ReviewConfig, forceFull
     return true
   }
   return false
-}
-
-/**
- * Record that a full vault enumerate completed successfully.
- * @returns {void}
- */
-function recordAllProjectsFullScanTime(): void {
-  DataStore.setPreference(lastFullScanPrefName, Date.now())
 }
 
 /**
@@ -948,12 +1012,10 @@ async function generateAllProjectsListIncremental(
   skipUpdateDashboardIfOpen: boolean,
   skipRichProjectListIfOpen: boolean,
 ): Promise<Array<Project>> {
-  const startTime = moment().toDate()
+  const startTime = moment().toDate() // also stored as mergedAt, so notes changed during the merge are picked up next time
   await ensureNotesChangedRecentlyCacheForReviews()
 
-  const genPref: mixed = DataStore.preference(generatedDatePrefName)
-  const sinceMs = typeof genPref === 'number' && genPref > 0 ? genPref : moment().startOf('day').valueOf()
-  const sinceDate = new Date(sinceMs)
+  const sinceDate = new Date(getMergeSinceMs(readListMeta()))
   const changedFilenames = getChangedProjectFilenamesSince(sinceDate)
   logInfo(
     'generateAllProjectsListIncremental',
@@ -1040,7 +1102,7 @@ async function generateAllProjectsListIncremental(
     merged.push(calcReviewFieldsForProject(({ ...row }: any)))
   }
 
-  await writeAllProjectsList(merged, scrollPosForRichList, skipUpdateDashboardIfOpen, config, skipRichProjectListIfOpen)
+  await writeAllProjectsList(merged, scrollPosForRichList, skipUpdateDashboardIfOpen, config, skipRichProjectListIfOpen, { mergedAt: startTime.getTime() })
   logAllProjectsListDuration(
     'generateAllProjectsListIncremental',
     startTime,
@@ -1125,6 +1187,7 @@ export function filterProjectNotesByTeamspaces(
 export async function logAllProjectsList(): Promise<void> {
   const content = DataStore.loadData(allProjectsListFilename, true) ?? `<error reading ${allProjectsListFilename}>`
   const allProjects = parseAllProjectsListFileContent(content)
+  console.log(`Details of Projects List: ${JSON.stringify(readListMeta())}`)
   console.log(`Contents of Projects List (JSON):`)
   console.log(allProjects != null ? stringifyProjectObjects(allProjects) : String(content))
 }
@@ -1643,7 +1706,7 @@ async function generateAllProjectsListPartialForChangedScopes(
   if (union == null) {
     return generateAllProjectsListNow(config, showProgressToUser, scrollPosForRichList, skipUpdateDashboardIfOpen, skipRichProjectListIfOpen, true)
   }
-  const lastChangedAt = readStoredScopeChangedAt()
+  const lastChangedAt = readListMeta().scopeChangedAt
   const foldersToScan = foldersToScanForChangedScopes(union.scopes, lastChangedAt)
   const changedNames = union.scopes
     .filter((scope) => {
@@ -1705,7 +1768,7 @@ async function generateAllProjectsListPartialForChangedScopes(
  * Generate JSON representation of all project notes as Project objects that match the main folder and 'projectTypeTags' settings.
  * Uses an incremental merge from the Shared notes-changed-recently cache when safe; otherwise a full vault enumerate.
  * A full scan is forced at least every {@link MAX_AGE_BEFORE_FULL_SCAN_DAYS} days (and when baseline/fingerprint requires it).
- * A refresh (incremental when possible) runs when the last write is older than {@link MAX_AGE_BEFORE_REFRESH_HOURS} hours.
+ * A refresh (incremental when possible) runs when changed notes were last merged more than {@link MAX_AGE_BEFORE_REFRESH_HOURS} hours ago.
  * Not ordered in any particular way.
  * Output is written to file location set by `allProjectsListFilename`.
  * Note: Full enumerate can take between 600 and 3,333 ms/project for JGC's large vault in Sep 2026.
@@ -1809,8 +1872,10 @@ async function generateAllProjectsListNow(
       }
     }
 
-    await writeAllProjectsList(projectInstances, scrollPosForRichList, skipUpdateDashboardIfOpen, config, skipRichProjectListIfOpen)
-    recordAllProjectsFullScanTime()
+    await writeAllProjectsList(projectInstances, scrollPosForRichList, skipUpdateDashboardIfOpen, config, skipRichProjectListIfOpen, {
+      mergedAt: startTime.getTime(),
+      fullScanAt: startTime.getTime(),
+    })
     const perProjectMs =
       projectInstances.length > 0 ? Math.round((moment().toDate() - startTime) / projectInstances.length) : 0
     logAllProjectsListDuration(
@@ -1956,7 +2021,7 @@ export async function recalculateAllProjectsListItems(
 
 /**
  * Write the list of project instances to the allProjects list file.
- * After a successful save: updates the Reviews timestamp preference, refreshes the Rich project list (if open), then by default invokes Dashboard PROJ* refresh via {@link updateDashboardIfOpen}.
+ * The list's details (see {@link AllProjectsListMeta}) are written in the same file. After a successful save: refreshes the Rich project list (if open), then by default invokes Dashboard PROJ* refresh via {@link updateDashboardIfOpen}.
  *
  * **Same-plugin invoke race (Dashboard bundle):** When this code runs inside the Dashboard plugin (e.g. HTML bridge completing a PROJ* task), `updateDashboardIfOpen` uses `DataStore.invokePluginCommandByName('refreshSectionsByCode', 'jgclark.Dashboard', ...)`.
  * That can return before the webview refresh finishes. The bridge may then send `UPDATE_DATA` using a snapshot taken *before* the refresh, overwriting merged PROJ* data so the new next-action never appears even though `allProjectsList.json` is correct.
@@ -1966,8 +2031,9 @@ export async function recalculateAllProjectsListItems(
  * @param {Array<Project>} projectInstances - List of project instances to write
  * @param {number} scrollPosForRichList - Rich Project List HTML scroll (pixels) when `updateRichProjectListIfOpen` runs
  * @param {boolean} skipUpdateDashboardIfOpen - when true, skip `updateDashboardIfOpen` so the caller can refresh Dashboard synchronously (avoids the race above). Default false for normal Reviews-driven writes.
- * @param {ReviewConfig | null} configForMetadata - when set and `usePerspectives`, stores active Dashboard perspective name on successful write
+ * @param {ReviewConfig | null} configForMetadata - when set, records that the list covers this config's perspective and folders. When null, keeps what was recorded before.
  * @param {boolean} skipRichProjectListIfOpen - when true, skip `updateRichProjectListIfOpen` (caller will render once in-process, e.g. `generateProjectListsAndRenderIfOpen`)
+ * @param {AllProjectsListTimes} times - set only by a full scan or incremental merge. Other writes must leave it out, or notes changed since the last merge would be missed.
  */
 export async function writeAllProjectsList(
   projectInstances: Array<Project>,
@@ -1975,6 +2041,7 @@ export async function writeAllProjectsList(
   skipUpdateDashboardIfOpen: boolean = false,
   configForMetadata: ?ReviewConfig = null,
   skipRichProjectListIfOpen: boolean = false,
+  times: AllProjectsListTimes = {},
 ): Promise<void> {
   try {
     if (!Array.isArray(projectInstances)) {
@@ -1983,26 +2050,21 @@ export async function writeAllProjectsList(
     }
     // write summary to allProjects JSON file, using a replacer to suppress .note
     logDebug('writeAllProjectsList', `Writing ${projectInstances.length} projects to ${allProjectsListFilename} ...`)
-    const res = DataStore.saveData(stringifyProjectObjects(projectInstances), allProjectsListFilename, true)
+    const writtenAt = Date.now()
+    const metaWithTimes: AllProjectsListMeta = { ...readListMeta(), ...times, writtenAt }
+    const meta = configForMetadata ? withCoverageFromConfig(metaWithTimes, configForMetadata) : metaWithTimes
+    const fileContent = `{"version":${String(ALL_PROJECTS_LIST_FILE_VERSION)},"meta":${JSON.stringify(meta)},\n"projects":${stringifyProjectObjects(projectInstances)}}`
+    const res = DataStore.saveData(fileContent, allProjectsListFilename, true)
 
     // If this appears to have worked:
-    // - update the datestamp of the Reviews preference
+    // - note when this device last merged, if it did
     // - refresh Rich Project List if open first (Reviews re-render completes before next step)
     // - then update Dashboard PROJ* sections if open (so Dashboard reflects the same JSON after P+R UI)
     if (res) {
-      const reviewListDate = Date.now()
-      DataStore.setPreference(generatedDatePrefName, reviewListDate)
-      // Stamp perspective after every full generate so PROJ* refresh does not re-enter generate via perspective mismatch (see Dashboard perspective-switch path).
-      if (configForMetadata?.usePerspectives && configForMetadata.perspectiveName) {
-        DataStore.setPreference(lastPerspectivePrefName, configForMetadata.perspectiveName)
+      if (times.mergedAt != null) {
+        DataStore.setPreference(localMergeTimePrefName, times.mergedAt)
       }
-      const unionForStamp = configForMetadata ? readUnionForConfig(configForMetadata) : null
-      if (unionForStamp) {
-        rememberAppliedUnion(unionForStamp)
-      } else if (configForMetadata) {
-        DataStore.setPreference(lastFolderFiltersPrefName, getFolderFilterFingerprint(configForMetadata))
-      }
-      logDebug('writeAllProjectsList', `- done at ${String(reviewListDate)}`)
+      logDebug('writeAllProjectsList', `- done at ${String(writtenAt)}`)
 
       // Order matters: Rich list first, then Dashboard - avoids stale PROJ*; refreshSomeSections does not write JSON (no loop).
       if (!skipRichProjectListIfOpen) {
@@ -2052,7 +2114,7 @@ export async function updateProjectInAllProjectsList(projectToUpdate: Project): 
 
 /**
  * Get all Project object instances from JSON list of all available project notes. Doesn't come ordered.
- * First checks how old the list is, and re-generates if more than 'MAX_AGE_BEFORE_REFRESH_HOURS' hours old.
+ * First checks when changed notes were last merged into the list, and refreshes it if more than 'MAX_AGE_BEFORE_REFRESH_HOURS' hours ago.
  * @author @jgclark
  * @returns {Promise<Array<Project>>} allProjects Object, the same as what is written to disk
  */
@@ -2071,8 +2133,7 @@ export async function getAllProjectsFromList(): Promise<Array<Project>> {
     // Check if file exists and is fresh enough
     if (shouldRegenerateAllProjectsList(config)) {
       if (DataStore.fileExists(allProjectsListFilename)) {
-        const fileAgeMs = getFileAgeMs(generatedDatePrefName)
-        const fileAgeHours = (fileAgeMs / MS_PER_HOUR).toFixed(2)
+        const fileAgeHours = (getListAgeMs(readListMeta()) / MS_PER_HOUR).toFixed(2)
         logDebug('getAllProjectsFromList', `- Regenerating allProjects list (age ${fileAgeHours}h, corrupt file, and/or perspective change)`)
       } else {
         logDebug('getAllProjectsFromList', `- Generating allProjects list as can't find it`)
@@ -2092,8 +2153,7 @@ export async function getAllProjectsFromList(): Promise<Array<Project>> {
       }
     } else {
       // Read from the list
-      const fileAgeMs = getFileAgeMs(generatedDatePrefName)
-      const fileAgeHours = (fileAgeMs / MS_PER_HOUR).toFixed(2)
+      const fileAgeHours = (getListAgeMs(readListMeta()) / MS_PER_HOUR).toFixed(2)
       logDebug('getAllProjectsFromList', `- Reading from current allProjectsList (as only ${fileAgeHours} hours old)`)
       const content = DataStore.loadData(allProjectsListFilename, true) ?? `${ERROR_READING_PLACEHOLDER} ${allProjectsListFilename}>`
       const parsed = parseAllProjectsListFileContent(content)

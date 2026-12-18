@@ -185,7 +185,7 @@ describe('addNewProjectToAllProjectsListIfInScope', () => {
     expect(added).toBe(true)
     expect(global.DataStore.saveData).toHaveBeenCalledTimes(1)
     const savedPayload = global.DataStore.saveData.mock.calls[0][0]
-    const parsed = JSON.parse(savedPayload)
+    const parsed = JSON.parse(savedPayload).projects
     expect(parsed).toHaveLength(1)
     expect(parsed[0].filename).toBe('Projects/new-project.md')
   })
@@ -221,7 +221,7 @@ describe('addNewProjectToAllProjectsListIfInScope', () => {
     const added = await addNewProjectToAllProjectsListIfInScope((note: any), '#project', makeConfig())
 
     expect(added).toBe(true)
-    const parsed = JSON.parse(global.DataStore.saveData.mock.calls[0][0])
+    const parsed = JSON.parse(global.DataStore.saveData.mock.calls[0][0]).projects
     expect(parsed).toHaveLength(1)
     expect(parsed[0].filename).toBe('Projects/existing.md')
     expect(parsed[0].title).toBe('Test project')
@@ -269,15 +269,16 @@ describe('updateAllProjectsListAfterChange single-note patch', () => {
     await updateAllProjectsListAfterChange(filename, false, config)
 
     expect(global.DataStore.saveData).toHaveBeenCalledTimes(1)
-    const parsed = JSON.parse(global.DataStore.saveData.mock.calls[0][0])
+    const parsed = JSON.parse(global.DataStore.saveData.mock.calls[0][0]).projects
     expect(parsed).toHaveLength(2)
     expect(parsed.some((row) => row.filename === filename)).toBe(true)
     expect(parsed.some((row) => row.filename === 'Home/other.md')).toBe(true)
     // Must not stamp the active perspective onto a list that may still be from another scope
-    expect(global.DataStore.setPreference).not.toHaveBeenCalledWith(
-      'Reviews-lastAllProjectsPerspective',
-      'Review',
-    )
+    const { meta } = JSON.parse(global.DataStore.saveData.mock.calls[0][0])
+    expect(meta.perspectiveName).toBe('Home')
+    // Must not look like changed notes were merged, or edits to other notes would be missed by the next merge
+    expect(meta.mergedAt).toBe(staleMs)
+    expect(meta.fullScanAt).toBe(staleMs)
     // Full generate shows CommandBar progress; single-note patch must not
     expect(global.CommandBar.showLoading).not.toHaveBeenCalled()
   })

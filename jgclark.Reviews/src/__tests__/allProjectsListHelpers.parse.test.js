@@ -26,4 +26,9 @@ describe('parseAllProjectsListFileContent', () => {
   test('returns null for invalid JSON', () => {
     expect(parseAllProjectsListFileContent('not json')).toBeNull()
   })
+
+  test('returns the rows from the current format, and null if it has none', () => {
+    expect(parseAllProjectsListFileContent('{"version":1,"meta":{},"projects":[{"filename":"A.md"}]}')).toEqual([{ filename: 'A.md' }])
+    expect(parseAllProjectsListFileContent('{"version":1,"meta":{}}')).toBeNull()
+  })
 })
