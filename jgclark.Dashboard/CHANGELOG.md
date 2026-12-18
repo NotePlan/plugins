@@ -3,6 +3,11 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.0.b12] 2026-12-18
+- New: The task dialog's "Move to" row now has a separate group of week buttons: "this week" and "+1w", or just "next week" for tasks in the This Week section. These options are no longer in the "Later" dropdown.
+- Improved: On phones, the task dialog's "Move to" row now wraps onto a second line when needed, instead of squashing its buttons.
+- Fix: In the task dialog's "Later" dropdown, tasks in the Month section no longer show "next month" twice, and tasks in the Quarter section no longer show the redundant "this quarter" (and get "next month" back).
+
 ## [2.7.0.b11] 2026-12-16
 - Fix: Switching Perspective with the Projects List open no longer makes Projects rebuild its whole list each time. dev: the switch now takes the render-only path, because the bundled `getReviewSettings()` treats a missing `FFlag_UseCacheOfAllPerspectives` as on (its plugin.json default), and migrates a stored `false` to on once. See Projects 2.4.0.b4.
 - Fix: Switching Perspective (or any other refresh of the Project sections) no longer triggers a full rebuild of the Projects plugin's "Projects List" as frequently. dev: rebuilt to pick up the new `allProjectsList.json` format in Projects 2.4.0.b4. Update both plugins together.

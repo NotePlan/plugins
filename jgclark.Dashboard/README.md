@@ -66,7 +66,8 @@ You can make many more changes by clicking on the **pencil** icon after each tas
 
 - `+1d` moves to the next day's note
 - `+1b` moves to the next business day's note (which ignores weekends)
-- `+1w` moves to next week's note etc.
+- `this week` moves to this week's note, and `+1w` to next week's note. Tasks in the This Week section show just `next week` instead.
+- `+2w` and `+3w` (shown for tasks dated to a week) move to the note 2 or 3 weeks ahead
 - `today` moves to today's note (if it isn't already)
 - `Later` dropdown offers other date intervals to move to
 - `Pick date` moves to any date you choose, via a date picker

@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for tasks
 // Called by TaskItem component
-// Last updated 2026-12-11 for v2.7.0.b7 by @jgclark & @CursorAI
+// Last updated 2026-12-18 for v2.7.0.b12 by @jgclark & @Claude
 //--------------------------------------------------------------------------
 // Notes:
 // - onClose & detailsMessageObject are passed down from Dashboard.jsx::handleDialogClose
@@ -47,7 +47,7 @@ type DialogButtonProps = {
   description?: string,
   icons?: Array<{ className: string, position: 'left' | 'right' }>,
   sectionCodesToRefresh?: Array<TSectionCodeOrLogical>,
-  /** 'day' and 'week' are segmented groups. 'today' is a lone button beside the week group. 'later' is the menu. */
+  /** 'day' and 'week' are separate segmented groups. 'today' is a lone button beside the week group. 'later' is the menu. */
   group?: 'day' | 'week' | 'today' | 'later',
 }
 
@@ -349,8 +349,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     { label: '+1d', group: 'day', controlStr: '+1d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], description: 'Re-schedule to tomorrow' },
     { label: '+1b', group: 'day', controlStr: '+1b', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'DO'], description: 'Re-schedule to next business day' },
     { label: '+2d', group: 'day', controlStr: '+2d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 2 days later' },
-    { label: 'this week', group: 'later', controlStr: '+0w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'W'], description: 'Re-schedule to this week' },
-    { label: 'next week', group: 'later', controlStr: '+1w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next week' },
+    { label: 'this week', group: 'week', controlStr: '+0w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'W'], description: 'Re-schedule to this week' },
+    { label: '+1w', group: 'week', controlStr: '+1w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next week' },
     { label: 'in 2 weeks', group: 'later', controlStr: '+2w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 2 weeks later' },
     { label: 'this month', group: 'later', controlStr: '+0m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'M'], description: 'Re-schedule to this month' },
     { label: 'next month', group: 'later', controlStr: '+1m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next month' },
@@ -364,28 +364,30 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       buttons.splice(3, 0, { label: '+3d', group: 'day', controlStr: '+3d', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 3 days later' }) // add another one instead
     }
     if (sectionCodes.includes('W')) {
-      buttons.splice(4, 1) // remove the 'this week' item, as its redundant
+      // 'this week' is redundant here, so show just 'next week' in place of 'this week' and '+1w'
+      buttons.splice(4, 2, { label: 'next week', group: 'week', controlStr: '+1w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next week' })
     }
     if (sectionCodes.includes('M')) {
-      buttons.splice(7, 1, { label: 'next month', group: 'later', controlStr: '+1m', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next month' }) // Replace the 'this month' item
+      buttons = buttons.filter((b) => b.controlStr !== '+0m') // remove the 'this month' item, as it's redundant ('next month' is already listed)
     }
     if (sectionCodes.includes('Q')) {
-      buttons.splice(8, 1, { label: 'next quarter', group: 'later', controlStr: '+1q', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next quarter' }) // Replace the 'this quarter' item
+      // Replace the 'this quarter' item, as it's redundant
+      buttons = buttons.map((b) => (b.controlStr === '+0q' ? { label: 'next quarter', group: 'later', controlStr: '+1q', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next quarter' } : b))
     }
   }
 
   // A week date (weekly note, or scheduled >YYYY-Www) uses week steps. Day steps would turn it into a day date.
-  // today sits beside the week group. next week and +2w leave Later; Last Week also promotes this week into the group.
+  // today sits beside the week group. next week and +2w leave Later; this week joins the group too, except in the This Week section.
   if (itemHasWeekDate(String(para?.content ?? content ?? ''), filename)) {
-    const inLastWeek = Boolean(sectionCodes?.includes('LW'))
-    const promoted = inLastWeek ? ['+0w', '+1w', '+2w'] : ['+1w', '+2w']
+    const inThisWeek = Boolean(sectionCodes?.includes('W'))
+    const promoted = ['+1w', '+2w']
     const laterForWeek = buttons.filter((b) => b.group === 'later' && !promoted.includes(b.controlStr))
     const weekGroup: Array<DialogButtonProps> = [
       { label: 'next week', group: 'week', controlStr: '+1w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to next week' },
       { label: '+2w', group: 'week', controlStr: '+2w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 2 weeks later' },
       { label: '+3w', group: 'week', controlStr: '+3w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION'], description: 'Re-schedule to 3 weeks later' },
     ]
-    if (inLastWeek) {
+    if (!inThisWeek) {
       weekGroup.unshift({ label: 'this week', group: 'week', controlStr: '+0w', sectionCodesToRefresh: ['ITEM_ORIG_SECTION', 'W'], description: 'Re-schedule to this week' })
     }
     buttons = [
@@ -395,10 +397,11 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     ]
   }
 
-  // Day steps share one segment. A week date puts today on its own and the week steps in a second segment.
+  // Day steps and week steps each have their own segment. A week date has no day steps, just today on its own.
   const visibleDateButtons = buttons.filter((b) => b.group !== 'later')
   const standaloneToday = visibleDateButtons.find((b) => b.group === 'today')
-  const groupedDateButtons = visibleDateButtons.filter((b) => b.group !== 'today')
+  const dayButtons = visibleDateButtons.filter((b) => b.group === 'day')
+  const weekButtons = visibleDateButtons.filter((b) => b.group === 'week')
   const laterButtons = buttons.filter((b) => b.group === 'later')
 
   // 'Complete then' completes on para.dueDate, so name that date on the button. Also show a due/overdue status line.
@@ -1185,7 +1188,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
             <div className="taskDialogLabel">{resched ? 'Reschedule' : 'Move to'}</div>
             <div id="itemControlDialogMoveControls" className="taskDialogControls taskRescheduleControls">
               {standaloneToday ? renderDateButton(standaloneToday) : null}
-              {groupedDateButtons.length > 0 ? <div className="buttonSegment daySegment">{groupedDateButtons.map(renderDateButton)}</div> : null}
+              {dayButtons.length > 0 ? <div className="buttonSegment daySegment">{dayButtons.map(renderDateButton)}</div> : null}
+              {weekButtons.length > 0 ? <div className="buttonSegment daySegment">{weekButtons.map(renderDateButton)}</div> : null}
               {laterButtons.length > 0 ? (
                 <DialogMenuButton
                   className="laterMenu"

@@ -1,6 +1,6 @@
 /**
   CSS for the items Actions Dialog
-  Last updated 2026-12-16 for v2.7.0.b11 by @jgclark + @Claude
+  Last updated 2026-12-18 for v2.7.0.b12 by @jgclark + @Claude
 
   Shared chrome, then task + project (the reminder dialog also has .taskControlDialog),
   then reminder-only overrides. Compact density is not applied to these dialogs.
@@ -971,6 +971,17 @@ dialog:modal {
     .taskRescheduleControls > .dialogMenuControl,
     .taskRescheduleControls > button {
       flex: none;
+    }
+
+    /* Task dialog: too many buttons for one line, so wrap rather than squash the labels */
+    &:not(.reminderControlDialog) .taskRescheduleControls {
+      flex-wrap: wrap;
+
+      .daySegment > button {
+        flex: 1 1 auto;
+        padding: 0 4px;
+        white-space: nowrap;
+      }
     }
 
     .taskOutcomeButtons > button {
