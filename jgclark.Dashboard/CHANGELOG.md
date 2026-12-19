@@ -4,12 +4,11 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
 ## [2.8.0.b2] 2026-12-19
-- New: The Search panel now replaces the simple search bar for everyone, when you click on the search icon in the header.
-- Removed: The "Show Search Panel" feature flag, as the panel is now always available. Searches started by x-callback are unchanged. dev: also removed the `SearchBar` component, and added `FFlag_ShowSearchPanel` to `RETIRED_DASHBOARD_SETTING_KEYS`, so that stored copies are removed.
+- New: The Search panel now replaces the simple search bar for everyone, when you click on the search icon in the header. dev: The "Show Search Panel" feature flag is now removed, as the panel is now always available. Searches started by x-callback are unchanged. dev: also removed the `SearchBar` component, and added `FFlag_ShowSearchPanel` to `RETIRED_DASHBOARD_SETTING_KEYS`, so that stored copies are removed.
 
 ## [2.8.0.b1] 2026-12-19
-- Fix: The "Show Search Panel" feature flag now works, ready for testing. The switches in the Search panel now control the search: whether to include regular notes, calendar notes and future items, whether to apply Perspective filtering, and whether to match case or full words only. The panel remembers how you left the switches; they are set independent of Perspectives. dev: the choices are sent as `searchPanelOptions` with `startSearch`, and kept on the SEARCH section so that a refresh re-runs the same search. They are saved with each search in the local preference `jgclark.Dashboard.searchPanelOptions`.
-- ??? New: The "?" icon in the Search panel now shows help on the search syntax, when you hover over or tap it. It has moved to the right of the search box.
+The "Show Search Panel" feature flag option is now completed ready for testing. The switches in the Search panel now control the search: whether to include regular notes, calendar notes and future items, whether to apply Perspective filtering, and whether to match case or full words only. The panel remembers how you left the switches; they are set independent of Perspectives. dev: the choices are sent as `searchPanelOptions` with `startSearch`, and kept on the SEARCH section so that a refresh re-runs the same search. They are saved with each search in the local preference `jgclark.Dashboard.searchPanelOptions`.
+- The "?" icon in the Search panel now shows help on the search syntax, when you hover over or tap it. It has moved to the right of the search box.
 - Improved: When a search of just Calendar notes or just Regular notes finds nothing, the "No results found" message now says which was searched.
 - Improved: The rest of the Dashboard window is now darkened while the Search panel is open, as it is for the edit dialogs. Clicking there just closes the panel.
 - Improved: The Search panel now slides down 30% faster, and slides back up when it closes, rather than just disappearing.
