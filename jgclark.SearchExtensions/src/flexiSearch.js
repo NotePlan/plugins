@@ -2,38 +2,101 @@
 //-----------------------------------------------------------------------------
 // Save search but with flexible options presented as HTML dialog to user first
 // Jonathan Clark
-// Last updated 2025-03-14 for v2.0.0.b1, @jgclark
+// Last updated 2026-08-31 for v3.0.0.b, @jgclark & @CursorAI
 //-----------------------------------------------------------------------------
 // TODO: fix Cancel button not working on iOS
 
 import pluginJson from '../plugin.json'
 import { saveSearch } from './saveSearch'
 import type { TSearchOptions } from './searchHelpers'
-import { getNoteTypesFromString, getParaTypesFromString } from './searchHelpers'
+import { getNoteTypesFromString, getParaTypesFromString, getSearchSettings } from './searchHelpers'
 import { clo, logDebug, logError, logWarn } from '@helpers/dev'
 import { type HtmlWindowOptions, showHTMLV2 } from '@helpers/HTMLView'
 import { closeWindowFromCustomId, logWindowsList } from '@helpers/NPWindows'
 
 const pluginID = "jgclark.SearchExtensions"
 
+/**
+ * Map legacy flexiSearch para-type tokens to current ParagraphType strings.
+ * @param {string} paraTypesStr
+ * @returns {string}
+ */
+function normalizeParaTypesPref(paraTypesStr: string): string {
+  return paraTypesStr
+    .replace(/taskScheduled/g, 'scheduled')
+    .replace(/taskCancelled/g, 'cancelled')
+    .replace(/checklistOpen/g, 'checklist')
+    .replace(/other/g, 'not-task')
+}
+
+/**
+ * Treat stored preference as checked for case/full-word dialog controls.
+ * @param {any} pref
+ * @returns {boolean}
+ */
+function isTruthySearchFlagPref(pref: any): boolean {
+  return pref === true || pref === 'true' || pref === 'casesens' || pref === 'fullword'
+}
+
 //-----------------------------------------------------------------------------
-const flexiSearchDialogHTML = `
-<div class="dialogBox">
- <form type="dialog" id="searchOptions">
-  <div class="dialogSection">
-		<b>Search Terms</b><input type="text" id="searchTerms" name="searchTerms" size="40" value="" autofocus tabindex="1" />&nbsp;
-    <div class="tooltip">
-      <i class="fa-regular fa-circle-question"></i>
-      <div class="tooltipUnderLeft">
+const infoHelpBodyForPluginExtendedSyntax = `
       Searches match on whole or partial words.<br />
       Separate search terms by spaces; surround an exact phrase in double quotes.<br />
       Must find: <kbd>+term</kbd><br />
       Must not find in same line: <kbd>-term</kbd><br />
       Must not find in note: <kbd>!term</kbd><br />
-      <a href="https://github.com/NotePlan/plugins/tree/main/jgclark.SearchExtensions/" target="_blank">Full documentation.</a>
-      <u></u> <!-- used to trigger extra bit that mimics speech bubble -->
-      </div>
+      <i class="fa-regular fa-fw fa-globe"></i><a href="https://github.com/NotePlan/plugins/tree/main/jgclark.SearchExtensions/" target="_blank">Full documentation</a>
+`
+const infoHelpBodyForNPExtendedSyntax = `
+      Searches match on partial words; to get whole words enclose in double quotes. Separate search terms by spaces; surround an exact phrase in double quotes. 
+      <i class="fa-regular fa-fw fa-globe"></i><a href="https://help.noteplan.co/article/269-advanced-search" target="_blank">Full documentation</a><br />
+      Must find: <kbd>term</kbd><br />
+      Must not find in same line: <kbd>-term</kbd><br />
+      May find in same line: <kbd>termA OR termB</kbd> and negative groups <kbd>-(termA OR termB)</kbd><br />
+      Source: <kbd>source:calendar|dated-notes|notes|events|reminders|list-reminders</kbd><br />
+      Relative Dates: <kbd>date:yesterday|today|tomorrow|past|future|past-and-today|this-week|last-week|next-week|this-month|last-month|next-month|this-year|last-year|next-year|30days|all</kbd><br />
+      Specific Date: <kbd>date:2025-01-01|2025-W01|2025-01|2025-Q1|2025</kbd><br />
+      Date range: <kbd>date:2025-01-01-2025-01-31|2025-W01-2025-W52|2025-01-2025-02|2025-Q1-2025-Q4|2024-2025</kbd><br />
+      Path: <kbd>path:Projects/Work</kbd><br />
+      Task type(s): <kbd>is:open|done|scheduled|cancelled|checklist|checklist-done|checklist-scheduled|checklist-cancelled|not-task</kbd><br />
+      Heading: <kbd>heading:Projects</kbd><br />
+      Sort: <kbd>sort:asc|desc</kbd><br />
+      Show/Hide: <kbd>show|hide:past-events|archive|teamspace|timeblocked</kbd>
+`
+
+const infoHelpBodyToUse = async (): Promise<string> => {
+  // TODO(later): remove config check, and then can take out the async stuff
+  const config = await getSearchSettings()
+  const useNPAdvancedSyntax = config.useNativeSearch && (NotePlan.environment.buildVersion >= 1429)
+  return useNPAdvancedSyntax ? infoHelpBodyForNPExtendedSyntax : infoHelpBodyForPluginExtendedSyntax
+}
+
+// Dialog box, for use with plugin extended syntax (i.e. before NP extended syntax available in 3.18)
+const flexiSearchDialogHTML = async () => {
+  const infoHelpBody = await infoHelpBodyToUse()
+  return `
+<div class="dialogBox">
+ <form type="dialog" id="searchOptions">
+  <div class="dialogSection">
+		<div class="searchTerms">
+      <b>Search terms</b>
+      <button type="button" id="infoHelpToggle" class="infoHelpToggle gap-left" aria-expanded="false" aria-controls="infoHelpPanel" title="Search help">
+        <i class="fa-regular fa-fw fa-circle-question"></i>
+      </button>
+      <input type="text" id="searchTerms" name="searchTerms" value="" autofocus tabindex="1" />
+    </div>
 	</div>
+
+  <div id="infoHelpPanel" class="infoHelpPanel" aria-hidden="true">
+    <div class="infoHelpPanelInner">
+      <div class="infoHelpPanelBody">
+${infoHelpBody}
+      </div>
+      <div class="infoHelpCloseRow">
+        <button type="button" id="infoHelpClose" class="infoHelpClose">Close</button>
+      </div>
+    </div>
+  </div>
 
 	<div class="dialogSection">
 		<b>Save results to </b>
@@ -44,15 +107,10 @@ const flexiSearchDialogHTML = `
   </div>
 
 	<div class="dialogSection">
-		<b>Case sensitive searching?</b>
-    <label for="casesens" class="switch">
-      <input type="checkbox" id="casesens" name="casesens" value="casesens"/>
-    </label>
-    <span class="gap-right"></span>
-    <b>Match full words only?</b>
-    <label for="fullword" class="switch">
-      <input type="checkbox" id="fullword" name="fullword" value="fullword" />
-    </label>
+    <input type="checkbox" id="casesens" name="casesens" value="casesens"/>
+    <label for="casesens"><b>Case sensitive searching?</b></label>
+    <input type="checkbox" id="fullword" name="fullword" value="fullword" class="gap-left" />
+    <label for="fullword"><b>Match full words only?</b></label>
   </div>
 
   <div class="dialogSection">
@@ -68,62 +126,63 @@ const flexiSearchDialogHTML = `
   <div class="dialogSection">
 	<b>Line Types to include</b>
 
-  <div class="grid-container">
-    <div class="grid-item dialogList">Tasks:</div>
-    <div class="grid-item">
-      <input type="checkbox" id="taskOpen" name="task" value="open" />
-      <label for="taskOpen"><i class="fa-regular fa-circle"></i>Open</label>
-		</div>
-		<div class="grid-item">
-      <input type="checkbox" id="taskScheduled" name="task" value="taskScheduled" />
-      <label for="taskScheduled"><i class="fa-regular fa-clock"></i>Scheduled</label>
-		</div>
-		 <div class="grid-item">
-      <input type="checkbox" id="taskDone" name="task" value="done"  />
-      <label for="taskDone"><i class="fa-regular fa-circle-check"></i>Complete</label>
-		</div>
-		<div class="grid-item">
-      <input type="checkbox" id="taskCancelled" name="task" value="taskCancelled" />
-      <label for="taskCancelled"><i class="fa-regular fa-circle-xmark"></i>Cancelled</label>
-		</div>
+  <div class="grid-v3-container">
+    <div class="dialogList">
+      <ul class="grid-item">
+        <b>Tasks</b>
+      </ul>
+      <ul class="grid-item">
+        <input type="checkbox" id="taskOpen" name="task" value="open" />
+        <label for="taskOpen"><i class="fa-regular fa-fw fa-circle"></i>Open</label>
+      </ul>
+      <ul class="grid-item">
+        <input type="checkbox" id="taskScheduled" name="task" value="scheduled" />
+        <label for="taskScheduled"><i class="fa-regular fa-fw fa-clock"></i>Scheduled</label>
+      </ul>
+      <ul class="grid-item">
+        <input type="checkbox" id="taskDone" name="task" value="done"  />
+        <label for="taskDone"><i class="fa-regular fa-fw fa-circle-check"></i>Complete</label>
+      </ul>
+      <ul class="grid-item">
+        <input type="checkbox" id="taskCancelled" name="task" value="cancelled" />
+        <label for="taskCancelled"><i class="fa-regular fa-fw fa-circle-xmark"></i>Cancelled</label>
+      </ul>
+    </div>
 
-    <div class="grid-item dialogList">Checklists:</div>
-		<div class="grid-item">
-      <input type="checkbox" id="checklistOpen" name="checklist"
-      value="checklistOpen" checked />
-      <label for="checklistOpen"><i class="fa-regular fa-square"></i>Open</label>
-		</div>
-		<div class="grid-item">
-      <input type="checkbox" id="checklistScheduled" name="checklist"
-      value="checklistScheduled" />
-      <label for="checklistScheduled"><i class="fa-regular fa-square-chevron-right"></i>Scheduled</label>
-		</div>
-		<div class="grid-item">
-      <input type="checkbox" id="checklistDone" name="checklist" value="checklistDone" checked />
-      <label for="checklistDone"><i class="fa-regular fa-square-check"></i>Complete</label>
-		</div>
-		<div class="grid-item">
-      <input type="checkbox" id="checklistCancelled" name="checklist" value="checklistCancelled" />
-      <label for="checklistCancelled"><i class="fa-regular fa-square-xmark"></i>Cancelled</label>
-		</div>
+    <div class="dialogList">
+      <ul class="grid-item">
+        <b>Checklists</b>
+      </ul>
+      <ul class="grid-item">
+        <input type="checkbox" id="checklistOpen" name="checklist"
+        value="checklist" checked />
+        <label for="checklistOpen"><i class="fa-regular fa-fw fa-square"></i>Open</label>
+      </ul>
+      <ul class="grid-item">
+        <input type="checkbox" id="checklistScheduled" name="checklist"
+        value="checklistScheduled" />
+        <label for="checklistScheduled"><i class="fa-regular fa-fw fa-square-chevron-right"></i>Scheduled</label>
+      </ul>
+      <ul class="grid-item">
+        <input type="checkbox" id="checklistDone" name="checklist" value="checklistDone" checked />
+        <label for="checklistDone"><i class="fa-regular fa-fw fa-square-check"></i>Complete</label>
+      </ul>
+      <ul class="grid-item">
+        <input type="checkbox" id="checklistCancelled" name="checklist" value="checklistCancelled" />
+        <label for="checklistCancelled"><i class="fa-regular fa-fw fa-square-xmark">
+        </i>Cancelled</label>
+      </ul>
+    </div>
 
-    <div class="grid-item dialogList">Other line types:</div>
-    <div class="grid-item">
-      <input type="checkbox" name="other" id="list" value="list" checked />
-      <label for="list"><kbd>-</kbd>Bullet lists</label>
-		</div>
-		<div class="grid-item">
-      <input type="checkbox" name="other" id="quote" value="quote" checked />
-      <label for="quote"><kbd>&gt;</kbd>Quotations</label>
-		</div>
-		<div class="grid-item">
-      <input type="checkbox" name="other" id="headings" value="title" checked />
-      <label for="other"><kbd>#</kbd>Headings</label>
-		</div>
-		<div class="grid-item">
-      <input type="checkbox" name="other" id="text" value="text" checked />
-      <label for="text">Note lines</label>
-		</div>
+    <div class="dialogList">
+      <ul class="grid-item">
+        <b>Other line types</b>
+      </ul>
+      <ul class="grid-item">
+        <input type="checkbox" name="other" id="list" value="not-task" checked />
+        <label for="list">bullets, quotes, headings, ordinary lines</label>
+      </ul>
+    </div>
   </div>
 
   <!-- following will normally be hidden by CSS -->
@@ -140,6 +199,7 @@ const flexiSearchDialogHTML = `
  </form>
 </div>
 `
+}
 
 // Script to send the search options to the plugin and start it
 const JSStartSearchInPlugin = JSON.stringify(`
@@ -180,6 +240,10 @@ const flexiSearchDialogPostBodyScripts = `
     const form = document.getElementById(formID)
 		const inputs = form.elements
 
+		function isTruthyPref(val) {
+			return val === true || val === 'true' || val === 'casesens' || val === 'fullword'
+		}
+
 		// Iterate over checkbox controls setting whether they're initially checked or not
     // Note additional complexity because 'list' is a substring of '...Checklist'
 		function initDialogState() {
@@ -194,13 +258,13 @@ const flexiSearchDialogPostBodyScripts = `
           console.log('- setting saveType "'+ val +'" to ' + String(saveType === val))
           inputs[i].checked = (saveType === val)
         } else if (inputs[i].name === "casesens") {
-          console.log('- setting caseSensitiveSearching "'+ val +'" to ' + String(caseSensitiveSearching === val))
-          inputs[i].checked = (caseSensitiveSearching === val)
+          console.log('- setting caseSensitiveSearching to ' + String(isTruthyPref(caseSensitiveSearching)))
+          inputs[i].checked = isTruthyPref(caseSensitiveSearching)
         } else if (inputs[i].name === "fullword") {
-          console.log('- setting fullWordSearching "'+ val +'" to ' + String(fullWordSearching === val))
-          inputs[i].checked = (fullWordSearching === val)
+          console.log('- setting fullWordSearching to ' + String(isTruthyPref(fullWordSearching)))
+          inputs[i].checked = isTruthyPref(fullWordSearching)
         } else if (inputs[i].type === "checkbox") {
-          console.log('- setting paraTypesStr "'+ val +'" to ' + String(noteTypesStr.includes(val)))
+          console.log('- setting paraTypesStr "'+ val +'" to ' + String(paraTypesArr.includes(val)))
           inputs[i].checked = paraTypesArr.includes(val)
         }
 			}
@@ -228,13 +292,11 @@ const flexiSearchDialogPostBodyScripts = `
 					// Set this
 					saveType = inputs[i].value
 				}
-				if (inputs[i].checked && (inputs[i].name === "casesens")) {
-					// Set this
-					caseSens = inputs[i].value
+				if (inputs[i].name === "casesens") {
+					caseSens = inputs[i].checked ? 'true' : 'false'
 				}
-				if (inputs[i].checked && (inputs[i].name === "fullword")) {
-					// Set this
-					fullWord = inputs[i].value
+				if (inputs[i].name === "fullword") {
+					fullWord = inputs[i].checked ? 'true' : 'false'
 				}
 				if (inputs[i].checked && (inputs[i].name === "task" || inputs[i].name === "checklist" || inputs[i].name === "other")) {
 					// Add this checked value to a CSV string
@@ -306,13 +368,37 @@ const flexiSearchDialogPostBodyScripts = `
         return
       }
 
-			// Get the text input
+      // Get the text input
 			const searchTerms = inputs["searchTerms"].value
 
+      // Read current form state (similar to saveDialogState but for immediate use)
+      let currentSaveType = ''
+      let currentCaseSens = ''
+      let currentFullWord = ''
+      let currentNoteTypesStr = ''
+      let currentParaTypesStr = ''
+      for (let i = 0; i < inputs.length; i++) {
+        if (inputs[i].checked && inputs[i].name === "notetype") {
+          currentNoteTypesStr += inputs[i].value + ','
+        }
+        if (inputs[i].checked && (inputs[i].name === "savetype")) {
+          currentSaveType = inputs[i].value
+        }
+        if (inputs[i].name === "casesens") {
+          currentCaseSens = inputs[i].checked ? 'true' : 'false'
+        }
+        if (inputs[i].name === "fullword") {
+          currentFullWord = inputs[i].checked ? 'true' : 'false'
+        }
+        if (inputs[i].checked && (inputs[i].name === "task" || inputs[i].name === "checklist" || inputs[i].name === "other")) {
+          currentParaTypesStr += inputs[i].value + ','
+        }
+      }
+
       // Remove any multiple or leading or trailing comma(s)
-      let noteTypes = noteTypesStr.replace(/,{2,}/g, ',').replace(/,$/, '').replace(/^,/, '')
+      let noteTypes = currentNoteTypesStr.replace(/,{2,}/g, ',').replace(/,$/, '').replace(/^,/, '')
       noteTypes = (noteTypes === 'notes,calendar') ? 'both' : noteTypes
-      let paraTypes = paraTypesStr.replace(/,{2,}/g, ',').replace(/,$/, '').replace(/^,/, '')
+      let paraTypes = currentParaTypesStr.replace(/,{2,}/g, ',').replace(/,$/, '').replace(/^,/, '')
 
       if (paraTypes === '' || noteTypes === '') {
         console.log("** cancel submit form as we don't have valid options set yet ... **")
@@ -323,14 +409,67 @@ const flexiSearchDialogPostBodyScripts = `
       window.webkit.messageHandlers.jsBridge.postMessage({
         code: ${JSStartSearchInPlugin}
           .replace('%%SEARCHTERMS%%', searchTerms)
-          .replace('%%SAVETYPE%%', saveType)
-          .replace('%%CASE%%', caseSensitiveSearching)
-          .replace('%%FULLWORD%%', fullWordSearching)
+          .replace('%%SAVETYPE%%', currentSaveType)
+          .replace('%%CASE%%', currentCaseSens)
+          .replace('%%FULLWORD%%', currentFullWord)
           .replace('%%NOTETYPES%%', noteTypes)
           .replace('%%PARATYPES%%', paraTypes),
         onHandle: "neededDummyFunc",
         id: "1"
       })
+    })
+
+    // Sliding help panel under the search-terms info icon
+    const infoHelpPanel = document.getElementById('infoHelpPanel')
+    const infoHelpToggle = document.getElementById('infoHelpToggle')
+    const infoHelpClose = document.getElementById('infoHelpClose')
+
+    function openInfoHelp() {
+      if (!infoHelpPanel || !infoHelpToggle) return
+      infoHelpPanel.classList.add('is-open')
+      infoHelpPanel.setAttribute('aria-hidden', 'false')
+      infoHelpToggle.setAttribute('aria-expanded', 'true')
+    }
+
+    function closeInfoHelp() {
+      if (!infoHelpPanel || !infoHelpToggle) return
+      infoHelpPanel.classList.remove('is-open')
+      infoHelpPanel.setAttribute('aria-hidden', 'true')
+      infoHelpToggle.setAttribute('aria-expanded', 'false')
+    }
+
+    function toggleInfoHelp(event) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!infoHelpPanel) return
+      if (infoHelpPanel.classList.contains('is-open')) {
+        closeInfoHelp()
+      } else {
+        openInfoHelp()
+      }
+    }
+
+    if (infoHelpToggle) {
+      infoHelpToggle.addEventListener('click', toggleInfoHelp)
+    }
+    if (infoHelpClose) {
+      infoHelpClose.addEventListener('click', (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        closeInfoHelp()
+      })
+    }
+    if (infoHelpPanel) {
+      infoHelpPanel.addEventListener('click', (event) => {
+        event.stopPropagation()
+      })
+    }
+    form.addEventListener('click', (event) => {
+      if (!infoHelpPanel || !infoHelpPanel.classList.contains('is-open')) return
+      const target = event.target
+      if (infoHelpToggle && (target === infoHelpToggle || infoHelpToggle.contains(target))) return
+      if (infoHelpPanel.contains(target)) return
+      closeInfoHelp()
     })
   })
 
@@ -367,17 +506,26 @@ export async function showFlexiSearchDialog(
   try {
     // Look up the 5 preferences from local store
     // Note: extra commas aren't typos
-    const saveType = String(DataStore.preference(`${pluginID}.saveType`)) ?? 'quick'
-    const caseSensitiveSearching = String(DataStore.preference(`${pluginID}.caseSensitiveSearching`) ?? false)
-    const fullWordSearching = String(DataStore.preference(`${pluginID}.fullWordSearching`) ?? false)
-    const noteTypesStr = String(DataStore.preference(`${pluginID}.noteTypesStr`)) ?? 'notes,calendar,'
-    const paraTypesStr = String(DataStore.preference(`${pluginID}.paraTypesStr`)) ?? 'open,done,checklistOpen,checklistDone,list,quote,title,text,'
+    const saveTypePref = DataStore.preference(`${pluginID}.saveType`)
+    const saveType = (saveTypePref != null) ? String(saveTypePref) : 'quick'
+    const caseSensitiveSearchingPref = DataStore.preference(`${pluginID}.caseSensitiveSearching`) ?? false
+    const fullWordSearchingPref = DataStore.preference(`${pluginID}.fullWordSearching`) ?? false
+    const noteTypesStrPref = DataStore.preference(`${pluginID}.noteTypesStr`)
+    const noteTypesStr = (noteTypesStrPref != null) ? String(noteTypesStrPref) : 'notes,calendar,'
+    const paraTypesStrPref = DataStore.preference(`${pluginID}.paraTypesStr`)
+    const paraTypesStr = normalizeParaTypesPref(
+      (paraTypesStrPref != null) ? String(paraTypesStrPref) : 'open,done,checklist,checklistDone,non-task,'
+    )
     const flexiSearchDialogPostBodyScriptsWithPrefValues = flexiSearchDialogPostBodyScripts
       .replace('%%SAVETYPEPREF%%', saveType)
-      .replace('%%CASESENSPREF%%', caseSensitiveSearching)
-      .replace('%%FULLWORDPREF%%', fullWordSearching)
+      .replace('%%CASESENSPREF%%', String(isTruthySearchFlagPref(caseSensitiveSearchingPref)))
+      .replace('%%FULLWORDPREF%%', String(isTruthySearchFlagPref(fullWordSearchingPref)))
       .replace('%%NOTETYPESSTRPREF%%', noteTypesStr)
       .replace('%%PARATYPESSTRPREF%%', paraTypesStr)
+
+    // Dialog-only: +2px on the theme/editor base so rem-based dialog CSS scales with it.
+    const editorFontSize = Number(DataStore.preference('fontSize'))
+    const dialogBaseFontSize = (Number.isFinite(editorFontSize) && editorFontSize > 0 ? editorFontSize : 14) + 2
 
     // write HTML to capture relevant search options
     const opts: HtmlWindowOptions = {
@@ -385,7 +533,11 @@ export async function showFlexiSearchDialog(
       customId: 'flexiSearchDialog',
       headerTags: resourceLinksInHeader,
       generalCSSIn: '', // i.e. generate from theme
-      specificCSS: '',
+      specificCSS: `
+html, body, .body {
+  font-size: ${String(dialogBaseFontSize)}px;
+}
+`,
       makeModal: false, // modal doesn't actually help us here
       postBodyScript: flexiSearchDialogPostBodyScriptsWithPrefValues,
       savedFilename: '../../jgclark.SearchExtensions/flexiSearchDialog.html',
@@ -395,7 +547,7 @@ export async function showFlexiSearchDialog(
       shouldFocus: true,
     }
     // show dialog as non-modal HTML window
-    await showHTMLV2(flexiSearchDialogHTML, opts)
+    await showHTMLV2(await flexiSearchDialogHTML(), opts)
   }
   catch (err) {
     logError(pluginJson, `showFlexiSearchDialog: ${err.message}`)
@@ -406,8 +558,8 @@ export async function showFlexiSearchDialog(
  * Handle search request from the flexiSearch dialog.
  * @param {string} searchTerms 
  * @param {string} saveType 
- * @param {string} caseSensitiveSearchingAsStr Note: string due to limit of bridge to plugin. either 'casesens' or ''
- * @param {string} fullWordSearchingAsStr Note: string due to limit of bridge to plugin. either 'fullword' or ''
+ * @param {string} caseSensitiveSearchingAsStr Note: string due to limit of bridge to plugin. 'true' or legacy 'casesens'
+ * @param {string} fullWordSearchingAsStr Note: string due to limit of bridge to plugin. 'true' or legacy 'fullword'
  * @param {string} noteType 'notes' | 'calendar' | 'both'
  * @param {string} paraTypes 
  * @returns {any} but in practice empty object
@@ -425,16 +577,16 @@ export async function flexiSearchHandler(
     // First close the window
     closeDialogWindow('flexiSearchDialog')
 
-    // Take saveType and noteType add create originatorCommand from it
+    // Take saveType and noteType add set originatorCommand from it
     const originatorCommand =
       (saveType === 'quick') ? 'quickSearch'
         : (noteType === 'notes') ? 'searchOverNotes'
           : (noteType === 'calendar') ? 'searchOverCalendar'
             : 'search' // which defaults to 'both'
 
-    // Then call main saveSearch function (no need to await for it)
-    const caseSensitiveSearching: boolean = getPluginPreference('caseSensitiveSearching') === 'casesens'
-    const fullWordSearching: boolean = getPluginPreference('fullWordSearching') === 'fullword'
+    // Set searchOptions
+    const caseSensitiveSearching: boolean = caseSensitiveSearchingAsStr === 'true' || caseSensitiveSearchingAsStr === 'casesens'
+    const fullWordSearching: boolean = fullWordSearchingAsStr === 'true' || fullWordSearchingAsStr === 'fullword'
     // saveSearch(searchTerms, noteType, originatorCommand, paraTypes, 'Searching', caseSensitiveSearching, fullWordSearching)
     const searchOptions: TSearchOptions = {
       noteTypesToInclude: getNoteTypesFromString(noteType),
@@ -443,7 +595,8 @@ export async function flexiSearchHandler(
       fullWordSearching,
       originatorCommand,
     }
-    await saveSearch(searchOptions, searchTerms) // Note: no need to await, but done for consistency
+    // Then call main saveSearch function. No need to await, but done for consistency
+    await saveSearch(searchOptions, searchTerms)
     return
   }
   catch (err) {
@@ -481,7 +634,11 @@ export function savePluginPreference(key: string, value: string): any {
   try {
     const prefName = `${pluginID}.${key}`
     logDebug(pluginJson, `savePluginPreference('${key}', '${value}') called for ${pluginID}`)
-    DataStore.setPreference(prefName, value)
+    if (key === 'caseSensitiveSearching' || key === 'fullWordSearching') {
+      DataStore.setPreference(prefName, value === 'true' || value === 'casesens' || value === 'fullword')
+    } else {
+      DataStore.setPreference(prefName, value)
+    }
     logDebug(pluginJson, `-> ${String(DataStore.preference(prefName))}`)
 
     return {} // apparently required to avoid error in log

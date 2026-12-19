@@ -2,6 +2,84 @@
 (And see the full [README](https://github.com/NotePlan/plugins/tree/main/jgclark.SearchExtensions).)
 <!-- Main description: Allows searches to be saved and re-run, to use more powerful search operators, and be done over specified time periods. -->
 
+## [3.0.0.b11] - 2026-12-19
+- now includes the fixes made in v2.0.1 to v2.0.3:
+  - search terms with underscore(s) are kept as a single word (when not using native search)
+  - **/replace** now stops if you press 'Cancel' in its "Are you sure you want to continue?" dialog
+  - ISO dates now work when limiting a search to a time period (when not using native search)
+- "Use native search?" is now treated as on if it hasn't been set yet (i.e. when updating from v2)
+- workaround to API problem in native searches where an operator such as `date:`, `is:` or `heading:`, but no `source:`, finds nothing in calendar notes
+- native searches with `date:` now only find lines in regular notes that are dated in that period (e.g. `>2026-12-19`), as NotePlan's own search does. Before, the date was ignored for regular notes
+- fix native searches with several terms, or any operators, leaving out lines that contain a URL
+- fix the check for which NotePlan versions on iOS support native search
+- dev: `extendedSearch()`, as used by the Dashboard plugin, now respects from/to dates and the `source:` and `sort:` operators when using native search
+- searches run from the Dashboard plugin now always use native search (from NotePlan v3.18.1), whatever "Use native search?" is set to, and no longer need this plugin to be installed. dev: uses new `getSearchSettingsForOtherPlugins()`
+- dev: new `hideProgress` search option, to not show the pop-up progress dialog
+
+## [3.0.0.b10] - 2026-08-31
+- fix full-word mode breaking `#hashtag` / `@mention` searches: do not wrap them in quotes for `DataStore.search` (API returned 0 for e.g. `"#watercolour"`)
+- specific search result notes: move full title (e.g. `[#watercolour] (Search Results)`) into frontmatter `title`, not body H1; remove blank line after frontmatter
+- fix "re-run search" hitting lots of different API fragility with stale data and race conditions
+- fix results note scrolled to bottom after re-run: 
+- fix: single #hashtags and @mentions now work OK again.
+
+## [3.0.0.b9] - 2026-08-31
+- fix flexiSearch case/full-word prefs: store booleans, init dialog from settings correctly, accept legacy `casesens`/`fullword` values.
+- improve layout in flexiSearch further
+
+## [3.0.0.b8] - 2026-08-31
+- fix flexiSearch paragraph type checkbox values to use real NotePlan `ParagraphType` strings
+- migrate legacy para-type preference tokens on dialog load (`taskScheduled` → `scheduled`, etc.)
+- expand `other` line-type token in `getParaTypesFromString` (alias for `non-task`)
+
+## [3.0.0.b7] - 2026-08-31
+- fix legacy search path to honour supplied period dates instead of always re-prompting
+- use `getDateRangeFromSearchOptions` when `fromDateStr`/`toDateStr` are already set
+
+## [3.0.0.b6] - 2026-08-31
+- fix `/searchOpenTasks` sync on native search path (blockIDs now added when using NotePlan result style)
+
+## [3.0.0.b5] - 2026-08-31
+- fix `resultStyle` and `sortOrder` defaults to match valid choice strings
+- normalise legacy settings values on load (`NotePlan-style`, short sort label)
+
+## [3.0.0.b4] - 2026-08-31
+- fix re-run/onOpen refresh: detect both "Re-run search" and "Refresh" button labels
+- fix x-callback URLs to use registered command names (`search`, `searchInPeriod`, etc.)
+- fix period re-run callback arg order (paraTypes before noteTypes)
+- await search commands in `refreshSavedSearch` so loading spinner stays until complete
+
+## [3.0.0.b3] - 2026-08-24
+- tweaks to flexi search layout window
+- fix certain fonts not being picked up from theme files
+
+## [3.0.0.b2] - 2025-09-31
+### Changes
+- '/replace' command now works with new search operators in the search string
+- removed '/replace over Calendar' and '/replace over Notes' commands, as they can be handled by starting with the search operator `source:calendar` or `source:notes` instead.
+- added '/replace over all notes' as an alias of the '/replace' command.
+- the `sort:asc` and `sort:desc` operators are now taken into account in the output
+- fix for iOS not using newer syntax
+
+## [3.0.0.b1] - 2025-09-29
+### Main Changes
+The Plugin now supports the significant [new native search capabilities](https://help.noteplan.co/article/269-advanced-search) available from NotePlan v3.18.1. Compared to v2 the plugin is now much faster for multi-term searches. Unless you turn off the new setting "Use native search?", the plugin's previous extended syntax for boolean operators is turned off, and all the new NP syntax is supported instead.  For example: 
+- the previous search terms  `+must may could -cannot` is now expressed as `must (may OR could) -cannot`.
+- `+meeting -work -meetup` is now `meeting -(work meetup)`
+
+To get this version out more quickly, some previous functionality is temporarily removed for users running v3.18.1+. So the following are _not available_:
+- the extended syntax `!term` which means the term cannot appear anywhere in the note, not just on the same line
+- applying new sort operators `sort:asc` or `sort:desc`
+- the **replace** command has only been tested on single terms.
+
+Note: The existing functionality is retained for users not able to run v3.18.1 or later.
+### Other changes
+- added 2 new options for sorting results
+- now adds 🔍 icon to result notes
+- the trigger has been changed to **automatically refresh** a saved search when opening its note. To enable this, run "/add trigger" on the saved search note, and select "🔎 Search Extensions: 'onOpen'" from the list.  To turn off this trigger, just remove the line starting `triggers: onOpen` from the frontmatter. (Existing set triggers should still work.)
+### Dev notes
+- runExtendedSearches() now forked to runPluginExtendedSyntaxSearches() and runNPExtendedSyntaxSearches().
+
 ## [2.0.3] - 2026-02-18
 ### Fixed
 - search terms with underscore(s) were being tokenized into two words, rather than being treated as a single word.
@@ -44,7 +122,7 @@ Under-the-hood changes, to support being called by other plugins:
 ### New
 - Adds a number of **replace** commands, that first search and then offer to replace with some new text. It always shows the number of occurrences found, and checks that you wish to proceed. **Note: Please use this carefully, as there is no way (with the current API) to easily undo a replace operation**. You would have to use the Versions menu item in each note to roll it back.
 -->
-
+<!-- 
 ## [1.4.0] - 2025-01-18
 ### New
 - Adds ability to search matching the case of words ("**case sensitively**"). This is different to NotePlan which only allows case-insensitive searching. There is a new setting to turn this on or off. There is a new control for this on the flexiSearch dialog.
@@ -192,4 +270,4 @@ First release, with commands from earlier Summaries plugin.
 ### Changes
 - speeded up the **/saveSearchResults** and **/saveSearchResultsInPeriod** commands significantly. (Under the hood the plugin now uses an API that takes advantage of caching.)
 - now trims the display of matching results in search output, but still highlights the matched terms
-
+ -->

@@ -78,7 +78,7 @@ export type NotePlanYearInfo = {
   endDate: Date,
 }
 
-export type TPeriodCode = 'today' | 'week' | 'month' | 'quarter' | 'year' | 'all' | 'lw' | 'last7d' | 'last2w' | 'last4w' | 'last3m' | 'wtd' | 'userwtd' | 'ow' | 'lm' | 'mtd' | 'om' | 'lq' | 'qtd' | 'oq' | 'ly' | 'ytd' | 'oy'
+export type TPeriodCode = 'today' | 'week' | 'month' | 'quarter' | 'year' | 'all' | 'lw' | 'last7d' | 'last2w' | 'last4w' | 'last3m' | 'wtd' | 'userwtd' | 'ow' | 'lm' | 'mtd' | 'om' | 'lq' | 'qtd' | 'oq' | 'ly' | 'ytd' | 'oy' | 'custom'
 
 //--------------------------------------------------------------------------------
 // Functions
@@ -311,12 +311,14 @@ export const periodTypesAndDescriptions = [
  * @param {string?} question to show user
  * @param {boolean?} excludeToday? (default true)
  * @param {TPeriodCode?} periodShortCodeArg? lm | mtd | om etc. | today | a YYYY-MM-DD date. If not provided ask user.
+ * @param {boolean?} offerCustomDateRange? (default false) also offer the user a custom date range, whose end can be in the future
  * @returns {[Date, Date, TPeriodCode, string, string, number]}
  */
 export async function getPeriodStartEndDates(
   question: string = 'Create stats for which period?',
   excludeToday: boolean = true /* currently only used when a date is passed through as periodShortCode */,
   periodShortCodeArg?: TPeriodCode,
+  offerCustomDateRange: boolean = false,
 ): Promise<[Date, Date, TPeriodCode, string, string, number]> {
   // Note: typed `string`, not TPeriodCode, because (as documented above) a YYYY-MM-DD date is also accepted here,
   // and the `default:` branch of the switch below relies on that.
@@ -327,7 +329,9 @@ export async function getPeriodStartEndDates(
     periodShortCode = trimAnyQuotes(periodShortCodeArg)
   } else {
     // Ask user what date interval to do tag counts for
-    periodShortCode = await chooseOption(question, periodTypesAndDescriptions, 'mtd')
+    const customOption = { label: 'Custom Date Range (YYYY-MM-DD to YYYY-MM-DD) …', value: 'custom' }
+    const options = offerCustomDateRange ? [customOption, ...periodTypesAndDescriptions] : periodTypesAndDescriptions
+    periodShortCode = await chooseOption(question, options, 'mtd')
   }
   let fromDateMom = new moment()
   let fromDate: Date = fromDateMom.toDate()
@@ -346,6 +350,24 @@ export async function getPeriodStartEndDates(
   const d = todaysDate.getDate()
 
   switch (periodShortCode) {
+    case 'custom': {
+      // Ask user for from date and to date
+      const fromReply = await getInput('Enter from date (YYYY-MM-DD)')
+      const toReply = fromReply ? await getInput('Enter to date (YYYY-MM-DD)') : false
+      const fromMom = moment(fromReply || '', 'YYYY-MM-DD', true)
+      const toMom = moment(toReply || '', 'YYYY-MM-DD', true)
+      if (!fromMom.isValid() || !toMom.isValid()) {
+        throw new Error('No valid date range given')
+      }
+      if (fromMom.isAfter(toMom)) {
+        throw new Error('From date is after to date')
+      }
+      fromDate = fromMom.toDate()
+      toDate = toMom.toDate()
+      periodString = `${fromMom.format('YYYY-MM-DD')} - ${toMom.format('YYYY-MM-DD')}`
+      periodAndPartStr = periodString
+      break
+    }
     case 'all': {
       // Find first calendar note date
       const firstCalendarNoteDate = getEarliestCalendarNoteDate()
@@ -598,7 +620,7 @@ export async function getPeriodStartEndDates(
   // Cap toDate at today so period stats (and similar callers) don't include future dates
   toDateMom = moment(toDate)
   const todayEnd = moment().endOf('day')
-  if (toDateMom.isAfter(todayEnd)) {
+  if (periodShortCode !== 'custom' && toDateMom.isAfter(todayEnd)) {
     logDebug('getPeriodStartEndDates', `- capping toDate to today (period end was in the future)`)
     toDateMom = moment().endOf('day')
     toDate = toDateMom.toDate()
