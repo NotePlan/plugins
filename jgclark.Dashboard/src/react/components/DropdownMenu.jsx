@@ -40,6 +40,8 @@ type DropdownMenuProps = {
   isOpen: boolean,
   toggleMenu: () => void,
   accessKey?: string,
+  /** Native tooltip for the menu's icon (not shown over the open menu's contents). */
+  title?: string,
 }
 
 //--------------------------------------------------------------------------
@@ -66,6 +68,7 @@ function DropdownMenu({
   isOpen,
   toggleMenu,
   accessKey = '',
+  title,
 }: DropdownMenuProps): Node {
   //----------------------------------------------------------------------
   // Refs
@@ -186,7 +189,7 @@ function DropdownMenu({
   //----------------------------------------------------------------------
   return (
     <div accessKey={accessKey} className={`button dropdown ${className}`} ref={dropdownRef}>
-      <i className={iconClass} onClick={toggleMenu}></i>
+      <i className={iconClass} onClick={toggleMenu} title={title}></i>
       <div className={`dropdown-content  ${isOpen ? 'show' : ''}`}>
         <div className="changes-pending">{changesMade ? `Changes pending. Will be applied when you close the menu.` : ''}</div>
         <div className="column">

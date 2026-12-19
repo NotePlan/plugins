@@ -412,6 +412,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
               handleSwitchChange={handleLocalSwitchChange}
               className={'feature-flags'}
               iconClass="fa-solid fa-flag"
+              title="Open Feature Flags menu"
               isOpen={openDropdownMenu === 'featureFlags'}
               toggleMenu={() => handleToggleDropdownMenu('featureFlags')}
               labelPosition="left"
@@ -428,6 +429,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
             handleSaveInput={handleLocalSaveInput}
             className={'filter'}
             iconClass="fa-solid fa-filter"
+            title="Open Filters menu"
             isOpen={openDropdownMenu === 'filter'}
             toggleMenu={() => handleToggleDropdownMenu('filter')}
             labelPosition="left"
