@@ -2,7 +2,7 @@
 // --------------------------------------------------------------------------
 // Dashboard React component to show the Header at the top of the Dashboard window.
 // Called by Dashboard component.
-// Last updated 2026-12-19 for v2.8.0.b1 by @jgclark + @Claude
+// Last updated 2026-12-19 for v2.8.0.b2 by @jgclark + @Claude
 // --------------------------------------------------------------------------
 
 // --------------------------------------------------------------------------
@@ -25,7 +25,6 @@ import { createFeatureFlagItems } from './featureFlagItems.js'
 import { createFilterDropdownItems } from './filterDropdownItems.js'
 import './Header.css'
 import PerspectiveSelector from './PerspectiveSelector.jsx'
-import SearchBar from './SearchBar.jsx'
 import SearchPanel from './SearchPanel.jsx'
 import useLastFullRefresh from './useLastFullRefresh.js'
 import { clo, logDebug, logInfo, logError } from '@helpers/dev'
@@ -251,20 +250,6 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
     }
 
   /**
-   * Handles the search event.
-   * @param {string} query - The search query.
-   */
-  const handleSearch = (query: string): void => {
-    console.log('Header: handleSearch', `Search query:${query}`) // not OK here
-    // Send request to plugin to start a search
-    const data = {
-      stringToEvaluate: query,
-      from: 'searchBar',
-    }
-    sendActionToPlugin('startSearch', data, 'Search button clicked', false)
-  }
-
-  /**
    * Handles the click event for the search icon.
    * If the panel is open (X is showing), it will close the panel.
    * If the panel is closed (search icon is showing), it will open the panel.
@@ -336,9 +321,6 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
   const showHardRefreshButton = dashboardSettings?.FFlag_HardRefreshButton && showRefreshButton
   const isNarrowWidth = window.innerWidth <= 700
 
-  // When this feature flag is on, the SearchPanel button replaces the simpler SearchBar
-  const isSearchPanelAvailable = dashboardSettings?.FFlag_ShowSearchPanel === true
-
   // Note: this is a hack on iOS and iPadOS in modal mode, to allow the modal close button to be visible
   // FIXME: not working yet on iOS and iPadOS, and not logging either!
   const isModal = (pluginData.platform === 'iOS' || pluginData.platform === 'iPadOS') && !pluginData.mainWindowModeSupported
@@ -350,7 +332,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
   const timeAgoText = isModal || isNarrowWidth ? timeAgo : timeAgo.replace(' mins', 'm').replace(' min', 'm').replace(' hours', 'h').replace(' hour', 'h')
   // logInfo('Header', `Rendering Header; isMobile:${String(isMobile)}, isNarrowWidth:${String(isNarrowWidth)}, showRefreshButton:${String(showRefreshButton)}, showHardRefreshButton:${String(showHardRefreshButton)}`)
   return (
-    <div className={`header-container${isSearchPanelAvailable && isSearchOpen ? ' search-panel-open' : ''}${dashboardSettings?.displayDensity === 'Compact' ? ' density-compact' : ''}`}>
+    <div className={`header-container${isSearchOpen ? ' search-panel-open' : ''}${dashboardSettings?.displayDensity === 'Compact' ? ' density-compact' : ''}`}>
       <header className="header">
         {/* Perspective selector */}
         {dashboardSettings.usePerspectives && (
@@ -392,16 +374,12 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
         </div>
 
         <div className="headerActionIconButtons">
-          {/* Search: either the SearchPanel toggle button, or the simple SearchBar */}
-          {isSearchPanelAvailable ? (
-            <div id="searchPanelButton">
-              <button className="BorderlessButton" onClick={handleSearchPanelIconClick} title={isSearchOpen ? 'Close search panel' : 'Open search panel'}>
-                <i className={`fa-solid ${isSearchOpen ? 'fa-xmark' : 'fa-search'}`}></i>
-              </button>
-            </div>
-          ) : (
-            <SearchBar onSearch={handleSearch} />
-          )}
+          {/* Toggle button for the SearchPanel */}
+          <div id="searchPanelButton">
+            <button className="BorderlessButton" onClick={handleSearchPanelIconClick} title={isSearchOpen ? 'Close search panel' : 'Open search panel'}>
+              <i className={`fa-solid ${isSearchOpen ? 'fa-xmark' : 'fa-search'}`}></i>
+            </button>
+          </div>
 
           {/* Add task, checklist, or reminder */}
           <AddToAnyNote sendActionToPlugin={sendActionToPlugin} />
@@ -450,12 +428,12 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
       </header>
 
       {/* Darken the rest of the window while the SearchPanel is open. Clicking on it closes the panel (see SearchPanel's handleClickOutside). */}
-      {isSearchPanelAvailable && isSearchOpen && <div className="search-panel-backdrop"></div>}
+      {isSearchOpen && <div className="search-panel-backdrop"></div>}
 
       {/* SearchPanel container with sliding animation */}
-      {isSearchPanelAvailable && (
-        <div className={`search-panel-container ${isSearchOpen ? 'open' : ''}`}>{(isSearchOpen || shouldRenderPanel) && <SearchPanel options={searchPanelOptions} onOptionsChange={setSearchPanelOptions} onClose={closeSearchPanel} />}</div>
-      )}
+      <div className={`search-panel-container ${isSearchOpen ? 'open' : ''}`}>
+        {(isSearchOpen || shouldRenderPanel) && <SearchPanel options={searchPanelOptions} onOptionsChange={setSearchPanelOptions} onClose={closeSearchPanel} />}
+      </div>
     </div>
   )
 }

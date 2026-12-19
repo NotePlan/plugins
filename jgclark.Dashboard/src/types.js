@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Types for Dashboard code
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-19 for v2.8.0.b2 by @Claude
 //-----------------------------------------------------------------------------
 
 // Types for Settings
@@ -41,7 +41,6 @@ export type TDashboardSettings = {
   showFeatureFlagMenu?: boolean, // hidden; when true, shows Feature Flags menu outside DEV logging mode
 
   /* FEATURE FLAGS ------------------------------------------------------ */
-  FFlag_ShowSearchPanel?: boolean,
   // DBW: TODO: Being more specific about "global" settings: save the searchSettings object to dashboardSettings
   FFlag_DebugPanel?: boolean, // to show debug pane
   FFlag_ShowTestingPanel?: boolean,

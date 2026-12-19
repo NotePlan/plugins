@@ -1,5 +1,5 @@
 // @flow
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-19 for v2.8.0.b2 by @Claude
 /* global describe, test, jest, expect, beforeEach */
 
 import React from 'react'
@@ -22,35 +22,28 @@ jest.mock('../../SettingsDialog.jsx', () => ({ __esModule: true, default: () => 
 const sendActionToPlugin = jest.fn<Array<any>, any>()
 const now = new Date()
 
-const mockContext = (flagValue?: boolean, pluginDataChanges: any = {}) => {
+const mockContext = (pluginDataChanges: any = {}) => {
   ;(useAppContext: any).mockReturnValue({
-    dashboardSettings: { FFlag_ShowSearchPanel: flagValue },
+    dashboardSettings: {},
     dispatchDashboardSettings: jest.fn(),
     sendActionToPlugin,
     pluginData: { sections: [], logSettings: { _logLevel: 'none' }, platform: 'macOS', searchPanelOptions: { ...DEFAULT_SEARCH_PANEL_OPTIONS, caseSensitiveSearching: true }, ...pluginDataChanges },
   })
 }
 
-const renderHeader = (flagValue?: boolean) => {
-  mockContext(flagValue)
+const renderHeader = () => {
+  mockContext()
   return render(<Header lastFullRefresh={now} />)
 }
 
-describe('Header: FFlag_ShowSearchPanel', () => {
+describe('Header: Search panel', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     sendActionToPlugin.mockReturnValue(true)
   })
 
-  test('flag off or unset: shows the simple search bar, not the panel button', () => {
-    renderHeader()
-    expect(screen.getByTitle('Search')).toBeInTheDocument()
-    expect(screen.queryByTitle('Open search panel')).not.toBeInTheDocument()
-  })
-
-  test('flag on: button opens the panel, and searching sends startSearch', () => {
-    const { container } = renderHeader(true)
-    expect(screen.queryByTitle('Search')).not.toBeInTheDocument()
+  test('button opens the panel, and searching sends startSearch', () => {
+    const { container } = renderHeader()
     fireEvent.click(screen.getByTitle('Open search panel'))
     expect(container.querySelector('.search-panel-container.open')).toBeInTheDocument()
 
@@ -77,7 +70,7 @@ describe('Header: FFlag_ShowSearchPanel', () => {
   })
 
   test('rest of the window is darkened only while the panel is open, and clicking there closes it', () => {
-    const { container } = renderHeader(true)
+    const { container } = renderHeader()
     const getBackdrop = (): any => container.querySelector('.search-panel-backdrop')
     expect(getBackdrop()).toBeNull()
     fireEvent.click(screen.getByTitle('Open search panel'))
@@ -88,12 +81,12 @@ describe('Header: FFlag_ShowSearchPanel', () => {
   })
 
   const startSearch = () => {
-    const result = renderHeader(true)
+    const result = renderHeader()
     fireEvent.click(screen.getByTitle('Open search panel'))
     fireEvent.change(screen.getByPlaceholderText('Search terms...'), { target: { value: 'budget' } })
     fireEvent.click(screen.getByText('Search'))
     const update = (pluginDataChanges: any) => {
-      mockContext(true, pluginDataChanges)
+      mockContext(pluginDataChanges)
       result.rerender(<Header lastFullRefresh={new Date()} />)
     }
     const isOpen = () => result.container.querySelector('.search-panel-container.open') !== null
@@ -131,7 +124,7 @@ describe('Header: FFlag_ShowSearchPanel', () => {
   })
 
   test('each switch changes its own option', () => {
-    renderHeader(true)
+    renderHeader()
     fireEvent.click(screen.getByTitle('Open search panel'))
     for (const label of ['Include Calendar notes', 'Apply Perspective filtering?', 'Include future items?', 'Case sensitive searching?', 'Match full words only?']) {
       fireEvent.click(screen.getByLabelText(label))
@@ -148,7 +141,7 @@ describe('Header: FFlag_ShowSearchPanel', () => {
   })
 
   test('switches keep their state when the panel is closed and reopened', () => {
-    renderHeader(true)
+    renderHeader()
     fireEvent.click(screen.getByTitle('Open search panel'))
     fireEvent.click(screen.getByLabelText('Match full words only?'))
     jest.useFakeTimers()
@@ -169,7 +162,7 @@ describe('Header: FFlag_ShowSearchPanel', () => {
   })
 
   test('will not search with no note types selected', () => {
-    renderHeader(true)
+    renderHeader()
     fireEvent.click(screen.getByTitle('Open search panel'))
     fireEvent.click(screen.getByLabelText('Include Regular notes'))
     fireEvent.click(screen.getByLabelText('Include Calendar notes'))
@@ -182,7 +175,7 @@ describe('Header: FFlag_ShowSearchPanel', () => {
   })
 
   test('tapping the help icon opens the help, and tapping it again or elsewhere closes it', () => {
-    renderHeader(true)
+    renderHeader()
     fireEvent.click(screen.getByTitle('Open search panel'))
     const helpButton = screen.getByLabelText('Search help')
     const tap = (element: any) => {
@@ -208,7 +201,7 @@ describe('Header: FFlag_ShowSearchPanel', () => {
   })
 
   test('has search syntax help straight after the search box', () => {
-    renderHeader(true)
+    renderHeader()
     fireEvent.click(screen.getByTitle('Open search panel'))
     const helpButton = screen.getByLabelText('Search help')
     expect((screen.getByPlaceholderText('Search terms...').nextElementSibling: any)).toContainElement((helpButton: any))

@@ -1,14 +1,14 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Generate search results for the Dashboard
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-19 for v2.8.0.b2 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
 import { extendedSearch } from '../../jgclark.SearchExtensions/src/externalSearch'
 import { getSearchSettingsForOtherPlugins, isInFolders } from '../../jgclark.SearchExtensions/src/searchHelpers'
 import type { noteAndLine, TSearchOptions } from '../../jgclark.SearchExtensions/src/searchHelpers'
-import { SIMPLE_SEARCH_FILTER_OPTIONS, WEBVIEW_WINDOW_ID } from './constants'
+import { XCALLBACK_SEARCH_FILTER_OPTIONS, WEBVIEW_WINDOW_ID } from './constants'
 import { savedSearch1 } from './demoData'
 import type { TDashboardSettings, TSearchFilterOptions, TSearchPanelOptions, TSection, TSectionItem } from './types'
 import {
@@ -93,7 +93,7 @@ export function buildDashboardSearchOptions(
 }
 
 /**
- * Run an ad-hoc search, using the choices made in the Search panel, or else SIMPLE_SEARCH_FILTER_OPTIONS and the Search Extensions settings.
+ * Run an ad-hoc search, using the choices made in the Search panel, or else XCALLBACK_SEARCH_FILTER_OPTIONS and the Search Extensions settings.
  * Shared by externallyStartSearch and SEARCH section refresh. The choices are kept on the returned section, so that a refresh can re-use them.
  * @param {string} searchTerms
  * @param {TDashboardSettings} config
@@ -112,8 +112,8 @@ export async function runDashboardSearch(
   toDateStr: string = '',
 ): Promise<Array<TSection>> {
   if (!panelOptions) {
-    const searchOptions = buildDashboardSearchOptions(config, SIMPLE_SEARCH_FILTER_OPTIONS, noteTypesToIncludeStr, fromDateStr, toDateStr)
-    return await getSearchResults(searchTerms, config, searchOptions, SIMPLE_SEARCH_FILTER_OPTIONS)
+    const searchOptions = buildDashboardSearchOptions(config, XCALLBACK_SEARCH_FILTER_OPTIONS, noteTypesToIncludeStr, fromDateStr, toDateStr)
+    return await getSearchResults(searchTerms, config, searchOptions, XCALLBACK_SEARCH_FILTER_OPTIONS)
   }
 
   const { noteTypesToInclude, applyCurrentFilteringToSearch, dontSearchFutureItems, caseSensitiveSearching, fullWordSearching } = panelOptions
@@ -145,7 +145,7 @@ export async function externallyStartSearch(
 ): Promise<void> {
   const config: TDashboardSettings = await getDashboardSettings()
   clo(config, 'externallyStartSearch: config:')
-  logInfo('externallyStartSearch', `- starting search with searchTermsArg: "${searchTermsArg}" ${(panelOptions ?? SIMPLE_SEARCH_FILTER_OPTIONS).applyCurrentFilteringToSearch ? 'WITH' : 'WITHOUT'} Perspective filtering`)
+  logInfo('externallyStartSearch', `- starting search with searchTermsArg: "${searchTermsArg}" ${(panelOptions ?? XCALLBACK_SEARCH_FILTER_OPTIONS).applyCurrentFilteringToSearch ? 'WITH' : 'WITHOUT'} Perspective filtering`)
 
   // Mark busy before the slow search so task clicks stay queued until results land.
   // Without this, the WebView lock expired after 30s and the click was sent into a still-running search and lost.

@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Search Panel.
 // Called by Header component.
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-19 for v2.8.0.b2 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -89,7 +89,7 @@ function SearchPanel({ options, onOptionsChange, onClose }: SearchPanelProps): N
    */
   const handleKeyDown = (event: SyntheticKeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
-      logDebug(`SearchBar: handleKeyDown: Enter key pressed, with query term currently '${query}'`) // OK here
+      logDebug(`SearchPanel: handleKeyDown: Enter key pressed, with query term currently '${query}'`) // OK here
       handleSearch(query)
     } else if (event.key === 'Escape') {
       setQuery('')
@@ -104,7 +104,7 @@ function SearchPanel({ options, onOptionsChange, onClose }: SearchPanelProps): N
   const handleSearch = (query: string): void => {
     if (!query.trim() || noNoteTypes || isSearching) return
 
-    console.log('Header: handleSearch', `Search query:${query}`) // not OK here
+    console.log('SearchPanel: handleSearch', `Search query:${query}`) // not OK here
     // Send request to plugin to start a search
     const data = {
       stringToEvaluate: query,

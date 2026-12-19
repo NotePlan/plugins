@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Constants for Dashboard code.
 // Check each of them when adding a new Section.
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-19 for v2.8.0.b2 by @Claude
 //-----------------------------------------------------------------------------
 import pluginJson from '../plugin.json'
 import type { TSearchFilterOptions, TSearchPanelOptions, TSectionDetails, TSectionCode } from './types'
@@ -74,7 +74,7 @@ export const INTERACTIVE_PROCESSING_POSSIBLE_SECTION_TYPES = ['DT', 'DY', 'DO', 
 // This ensures Wins / Priority / Overdue deduping stays correct.
 export const SECTIONS_TO_REFRESH_AFTER_CHANGE_OF_VISIBILITY_OF_CALENDAR_SECTIONS: Array<TSectionCode> = ['WINS', 'PRIORITY', 'OVERDUE']
 
-// Search panel switches, the first time it is used. Deliberately the widest search, unlike the simple search bar (below).
+// Search panel switches, the first time it is used. Deliberately the widest search, unlike x-callback searches (below).
 export const DEFAULT_SEARCH_PANEL_OPTIONS: TSearchPanelOptions = {
   noteTypesToInclude: ['notes', 'calendar'],
   applyCurrentFilteringToSearch: false,
@@ -83,8 +83,8 @@ export const DEFAULT_SEARCH_PANEL_OPTIONS: TSearchPanelOptions = {
   fullWordSearching: false,
 }
 
-// What the simple search bar and x-callback searches use. These were the defaults of 2 Dashboard settings, removed in v2.8.0.b1.
-export const SIMPLE_SEARCH_FILTER_OPTIONS: TSearchFilterOptions = {
+// What x-callback searches use, as they don't come from the Search panel. These were the defaults of 2 Dashboard settings, removed in v2.8.0.b1.
+export const XCALLBACK_SEARCH_FILTER_OPTIONS: TSearchFilterOptions = {
   applyCurrentFilteringToSearch: true,
   dontSearchFutureItems: true,
 }
@@ -114,7 +114,7 @@ export const ITEM_CONGRATS_FA_ICON_CLASS = 'fa-light fa-champagne-glasses'
  * Dashboard settings that no longer exist. Any stored values are removed, from both the live dashboardSettings and every
  * Perspective's copy, whenever settings are next saved (which includes plugin update). See dashboardSettingsClean.js.
  */
-export const RETIRED_DASHBOARD_SETTING_KEYS: Array<string> = ['applyCurrentFilteringToSearch', 'dontSearchFutureItems']
+export const RETIRED_DASHBOARD_SETTING_KEYS: Array<string> = ['applyCurrentFilteringToSearch', 'dontSearchFutureItems', 'FFlag_ShowSearchPanel']
 
 /**
  * Dashboard setting keys that can change without re-fetching section item lists.
@@ -150,7 +150,6 @@ export const DASHBOARD_SETTING_KEYS_NOT_REQUIRING_DISPLAY_OR_CONTENT_REFRESH: Se
   'parentChildMarkersEnabled',
   'preferredWindowType',
   'rescheduleNotMove',
-  'searchPanelPlaceholder',
   'settingsMigrated',
   'showFeatureFlagMenu',
   'showFolderName',

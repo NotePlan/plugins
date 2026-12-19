@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Settings for the dashboard - loaded/set in React Window
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-19 for v2.8.0.b2 by @Claude
 //-----------------------------------------------------------------------------
 
 import { DEFAULT_SECTION_DISPLAY_ORDER } from './constants.js'
@@ -45,16 +45,6 @@ export const dashboardFilterDefs: Array<TSettingItem> = [
     type: 'switch',
     default: false,
     description: 'Whether to stop display of open checklists that contain a time block',
-  },
-]
-
-export const searchPanelSettings: Array<TSettingItem> = [
-  // Placeholder definition to keep Flow happy until this is implemented.
-  {
-    key: 'searchPanelPlaceholder',
-    label: 'Search panel placeholder',
-    type: 'text',
-    default: '',
   },
 ]
 
