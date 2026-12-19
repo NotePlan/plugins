@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Settings for the dashboard - loaded/set in React Window
-// Last updated 2026-10-31 for v2.6.0.b6 by @jgclark + @CursorAI
+// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
 //-----------------------------------------------------------------------------
 
 import { DEFAULT_SECTION_DISPLAY_ORDER } from './constants.js'
@@ -449,23 +449,15 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
   {
     type: 'heading',
     iconClass: 'fa-regular fa-magnifying-glass',
-    label: 'Search settings',
+    label: 'Search Section',
   },
   {
-    key: 'applyCurrentFilteringToSearch',
-    label: 'Apply current filtering to Search?',
+    key: 'foldersToExcludeFromSearch',
+    label: 'Folders to exclude from searches',
     description:
-      'If set, then the search will use the "What to Include and Exclude?" settings above to filter the search results before displaying them. If not set, then the search will run over all open items.',
-    type: 'switch',
-    default: true,
-    compactDisplay: true,
-  },
-  {
-    key: 'dontSearchFutureItems',
-    label: "Don't return future items?",
-    description: "If set, don't return items dated in the future, or from future calendar notes.",
-    type: 'switch',
-    default: true,
+      "Comma-separated list of folder(s) to leave out of all Dashboard searches. This includes their sub-folders, but not other folders with similar names. It applies to all Perspectives (it is not saved per Perspective). If a search has Perspective filtering turned on, then that Perspective's 'Folders to Exclude' are left out as well.",
+    type: 'input',
+    default: '@Archive, @Meta, @Searches, @Templates, @Trash',
     compactDisplay: true,
   },
   {

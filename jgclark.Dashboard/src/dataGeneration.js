@@ -1,11 +1,11 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin main function to generate data
-// Last updated 2026-11-11 for v2.7.0.b7 by @CursorAI for @jgclark
+// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
-import type { TDashboardSettings, TParagraphForDashboard, TSectionCode, TSection } from './types'
+import type { TDashboardSettings, TParagraphForDashboard, TSearchPanelOptions, TSectionCode, TSection } from './types'
 import { ALL_SECTION_CODES } from './constants.js'
 import {
   getDashboardSettings,
@@ -27,7 +27,7 @@ import { getThisMonthSectionData, getThisQuarterSectionData, getThisYearSectionD
 import { getPrioritySectionData } from './dataGenerationPriority'
 import { getProjectReviewSectionData, getProjectActiveSectionData } from './dataGenerationProjects'
 import { getRemindersGeneratedData, type TRemindersGeneratedData } from './dataGenerationReminders'
-import { buildDashboardSearchOptions, getSavedSearchResults, getSearchResults } from './dataGenerationSearch'
+import { getSavedSearchResults, runDashboardSearch } from './dataGenerationSearch'
 import { getTaggedSectionData } from './dataGenerationTags'
 import { getLastWeekSectionData, getThisWeekSectionData, searchBangGtParagraphs, searchCalendarDueParagraphs } from './dataGenerationWeeks'
 import { getWhatsNewSectionData } from './dataGenerationWhatsNew'
@@ -151,6 +151,7 @@ export async function getAllSectionsData(
  * @param {?Array<string>} tagsToGenerate - when TAG is requested, optional subset of tag/mention names to generate (exact match to tagsToShow entries). Omit or empty = all enabled tags.
  * @param {?TRemindersGeneratedData} cachedRemindersData - when set (e.g. incremental startup prefetch), skips a repeat remindersByLists fetch for this batch
  * @param {?string} searchTerms - when SEARCH is requested, the ad-hoc query to re-run (from the open SEARCH section's `searchTerms`). Omit/empty = skip SEARCH (no query to run yet).
+ * @param {?TSearchPanelOptions} searchPanelOptions - choices made in the Search panel for that query (from the open SEARCH section's `searchPanelOptions`), if any
  * @returns {TSomeSectionsDataResult}
  */
 export async function getSomeSectionsData(
@@ -161,6 +162,7 @@ export async function getSomeSectionsData(
   tagsToGenerate?: ?Array<string>,
   cachedRemindersData?: ?TRemindersGeneratedData,
   searchTerms?: ?string,
+  searchPanelOptions?: ?TSearchPanelOptions,
 ): Promise<TSomeSectionsDataResult> {
   try {
     logDebug('getSomeSectionsData', `🔹 Starting with ${sectionCodesToGet.toString()}${tagsToGenerate && tagsToGenerate.length > 0 ? ` tagsToGenerate=[${tagsToGenerate.join(',')}]` : ''}${searchTerms ? ` searchTerms=[${searchTerms}]` : ''} ...`)
@@ -292,8 +294,7 @@ export async function getSomeSectionsData(
     if (sectionCodesToGet.includes('SEARCH')) {
       if (searchTerms) {
         logInfo('getSomeSectionsData', `- regenerating SEARCH for terms [${searchTerms}]`)
-        const searchOptions = await buildDashboardSearchOptions(config)
-        sections.push(...(await getSearchResults(searchTerms, config, searchOptions)))
+        sections.push(...(await runDashboardSearch(searchTerms, config, searchPanelOptions)))
       } else {
         logDebug('getSomeSectionsData', `- SEARCH requested but no searchTerms; skipping (ad-hoc search not open, or older section without searchTerms)`)
       }

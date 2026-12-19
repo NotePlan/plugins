@@ -3,7 +3,7 @@
 // clickHandlers.js
 // Handler functions for refresh-related dashboard clicks that come over the bridge.
 // The routing is in pluginToHTMLBridge.js/bridgeClickDashboardItem()
-// Last updated 2026-12-16 for v2.7.0.b9 by @Claude
+// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
 //-----------------------------------------------------------------------------
 
 import { SYNTHETIC_SECTION_CODES, WEBVIEW_WINDOW_ID } from './constants'
@@ -131,15 +131,14 @@ export async function incrementallyRefreshSomeSections(
     const liveDashboardSettings = seedPluginData?.dashboardSettings || dashContext?.dashboardSettings
     const config = await getDashboardSettingsForOpenWebView((liveDashboardSettings: any))
     const demoMode = dashContext?.demoMode === true || seedPluginData?.demoMode === true
-    const searchTermsFromSeed = Array.isArray(seedPluginData?.sections)
-      ? (seedPluginData.sections.find((section) => section.sectionCode === 'SEARCH')?.searchTerms ?? '')
-      : ''
+    const searchSectionFromSeed = Array.isArray(seedPluginData?.sections) ? seedPluginData.sections.find((section) => section.sectionCode === 'SEARCH') : null
     const sectionDataBase: MessageDataObject = {
       ...data,
       _dashContext: {
         demoMode,
         dashboardSettings: liveDashboardSettings,
-        searchTerms: dashContext?.searchTerms ?? searchTermsFromSeed,
+        searchTerms: dashContext?.searchTerms ?? searchSectionFromSeed?.searchTerms ?? '',
+        searchPanelOptions: dashContext?.searchPanelOptions ?? searchSectionFromSeed?.searchPanelOptions,
         themeName: dashContext?.themeName ?? '',
       },
     }
@@ -285,6 +284,7 @@ export async function batchReplaceSections(data: MessageDataObject): Promise<TBr
       data.tagsToGenerate,
       null,
       searchTermsForReplace,
+      dashContext?.searchPanelOptions,
     )
 
     // Replace the section list in the window. Do not read globalSharedData back first.
@@ -424,6 +424,7 @@ export async function refreshSomeSections(
       data.tagsToGenerate,
       cachedRemindersData,
       searchTermsForRefresh,
+      dashContext?.searchPanelOptions,
     )
 
     const updates: TAnyObject = {}

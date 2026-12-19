@@ -1,5 +1,5 @@
 /* globals describe, expect, test */
-// Last updated 2026-07-27 for v2.4.0.b55 by @CursorAI
+// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
 
 import { buildSanitizeReportLines, sanitizeDashboardPluginSettings } from '../dashboardPluginSettings.js'
 
@@ -60,6 +60,7 @@ describe(`${PLUGIN_NAME}`, () => {
           parsedStringDashboardSettings: false,
           parsedStringPerspectiveSettings: false,
           cleanedPerspectiveDefCount: 0,
+          removedRetiredSettingKeys: [],
         })
         expect(lines.some((l) => l.includes('0, 1'))).toBe(true)
       })
@@ -141,6 +142,25 @@ describe(`${PLUGIN_NAME}`, () => {
         expect(settings.perspectiveSettings[0].dashboardSettings.showFeatureFlagMenu).toBeUndefined()
         expect(settings.perspectiveSettings[0].dashboardSettings.FFlag_DebugPanel).toBeUndefined()
         expect(settings.perspectiveSettings[0].dashboardSettings.showTodaySection).toBe(true)
+      })
+
+      test('save-style sanitize removes retired settings from dashboardSettings and every perspective', () => {
+        const stale = { applyCurrentFilteringToSearch: true, dontSearchFutureItems: false, showTodaySection: true }
+        const raw = {
+          dashboardSettings: { ...stale },
+          perspectiveSettings: [
+            { name: '-', dashboardSettings: { ...stale }, isModified: false, isActive: true },
+            { name: 'Work', dashboardSettings: { ...stale }, isModified: false, isActive: false },
+          ],
+        }
+        const { settings, report, needsWrite } = sanitizeDashboardPluginSettings(raw, { cleanPerspectiveDefs: true })
+        expect(needsWrite).toBe(true)
+        expect(report.removedRetiredSettingKeys).toEqual(['applyCurrentFilteringToSearch', 'dontSearchFutureItems'])
+        expect(settings.dashboardSettings).toEqual({ showTodaySection: true })
+        expect(settings.perspectiveSettings.map((p) => p.dashboardSettings)).toEqual([{ showTodaySection: true }, { showTodaySection: true }])
+        expect(buildSanitizeReportLines(report).some((l) => l.includes('dontSearchFutureItems'))).toBe(true)
+        // and a second pass has nothing left to do
+        expect(sanitizeDashboardPluginSettings(settings, { cleanPerspectiveDefs: true }).needsWrite).toBe(false)
       })
 
       test('save-style sanitize can clean perspective dashboardSettings', () => {

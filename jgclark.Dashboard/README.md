@@ -12,7 +12,7 @@ This plugin provides a **dashboard window** for your NotePlan data that in one p
 - open items with an added priority
 - (from v2.4) **Wins** -- your top-priority "big rock" tasks from enabled calendar sections (optional)
 - the next Project notes ready to review (if you have the "Projects and Reviews" plugin installed)
-- plus a 'Search' field to show all open items that match a search.
+- plus a Search panel to show all open items that match a search.
 
 This avoids you having to keep _copying_ tasks into your Today note to see them, but instead you can _see_ them all in one place in the Dashboard window.  From there you can quickly edit, complete, cancel or move any of these items to be due on different days/week/months, with the pop-up Edit Dialog:
 <img src="task-dialog-2.7.0.png" width="600px" margin="8px" alt="dialog showing task + checklist action buttons" />
@@ -34,7 +34,7 @@ That's why Dashboard is as it is: don't keep *copying* things into Today, but *s
 From left to right these are:
 - the **Perspective menu**, showing the currently-active [Perspective](#perspectives) (see below for more details).
 - the **Refresh** button, which re-generates the whole display. If you [configure the setting](#configuration-settings) "Automatic Update interval" to any number > 0 minutes, then this should rarely be needed.
-- a **Search** button that opens up a Search bar. See [Search section](#search-section) below for more details.
+- a **Search** button that opens the Search panel. See [Search section](#search-section) below for more details.
 - an **Add** button, which opens a dialog where you can add a new **Task**, **Checklist**, or **Reminder** to any relevant date/note/space. (Shortcut key: <kbd>^⌥a</kbd>)
 - a **Filter menu** that allows quick access to what sections are shown, and some other display toggles:
     
@@ -224,17 +224,34 @@ On Reminder items, you can take the following actions, all of which are reflecte
   <img src="reminders-edit-dialog-2.7.0.png" width="600px" margin="8px" alt="reminder edit dialog" />
 
 ### Search section
-<img src="search-bar-2.2.0.gif" margin="8px" border="1px solid grey" alt="using Dashboard search" />
+<img src="search-panel-2.8.0.png" width="726px" margin="8px" border="1px solid grey" alt="Search panel" />
 
-Click on the search icon and a small search bar opens up in the Header, where you can type a term to search for open tasks and checklists in regular or calendar notes. This uses the extended syntax from my separate [Search Extensions plugin](https://noteplan.co/plugins/jgclark.SearchExtensions/) to allow more complex searches than NotePlan natively allows.
+Click on the search icon in the Header to open the **Search panel** (from v2.8). Here you can search for open tasks and checklists across your regular and calendar notes. Type your search terms, and press <kbd>Enter</kbd> or click `Search`. The button shows "Searching ..." while the search runs, and then the panel closes and the results appear in a Search section.
 
-The Search Section stays until either you manually refresh the dashboard, or you click the close `[x]` button. This means you can edit the items like any other section contents, and also use Interactive Processing.
+To close the panel without searching, click `Cancel` or the `X` icon, press <kbd>Esc</kbd>, or click outside the panel.
 
-There are 2 specific settings for this section:
-- Apply current filtering to Search? If set, then the search will use the "What to Include and Exclude?" settings above to filter the search results before displaying them. If not set, then the search will run over all open items.
-- Don't return future items? If set, don't return items dated in the future, or from future calendar notes.
+The switches control what is searched:
+- **Include Regular notes** and **Include Calendar notes**: at least one of these needs to be on.
+- **Apply Perspective filtering?**: if on, the results are filtered by the current Perspective's "Folders to Include", "Folders to Exclude" and "Exclude items containing term(s)" settings. ("Spaces to Include" and "Calendar note terms to include" aren't used in searches.) If off, the search ignores all of these.
+- **Include future items?**: if off, the search leaves out items dated in the future, and those from future calendar notes.
+- **Case sensitive searching?**: if on, search term `Budget` won't match `budget`.
+- **Match full words only?**: if on, search term `plan` won't match `planning`.
 
-_I plan to introduce more search options in later releases. In this release the searches are case-insensitive and match on part-words, which is the same as the NotePlan app. Unless, that is, you have the Search Extensions plugin installed, in which case it will use those settings._
+These setting switches are remembered between searches, and aren't saved into Perspective settings.
+
+Hover over (or tap) the `?` icon to see the **search syntax** you can use. From NotePlan v3.18.1 this is [NotePlan's own advanced search syntax](https://help.noteplan.co/article/269-advanced-search). (Earlier versions of NotePlan use a simpler syntax, without the operators such as `date:`.) For example:
+- `budget travel` finds items with both words
+- `(budget OR travel)` finds items with either word
+- `budget -travel` finds items with `budget` but not `travel`
+- `date:this-week budget` finds items in this week's calendar notes, and items in regular notes that are scheduled for this week.
+
+As the Dashboard only shows open tasks and checklists, operators such as `is:done` won't find anything here.
+
+Some folders are left out of all searches, whichever switches you use. You can change which ones in the "Folders to exclude from searches" setting (see [Search Section settings](#search-section-settings)).
+
+<!-- You don't need to have the Search Extensions plugin installed to search in the Dashboard. But if you do, these searches also use its settings for the maximum number of results, and for the sort order that decides which results are kept if there are more than the Dashboard's "Max number of items to show in a section". -->
+
+The Search section stays until either you manually refresh the dashboard, or you click the close `[x]` button. This means you can edit the items like any other section contents, and also use Interactive Processing.
 
 ### #tag/@mention sections
 The "#tag/@mention Section" will show all open tasks/checklists that include the #tag or @mention of interest. This is a good way of showing all `#next` actions, for example, or all which involve `@007`.
@@ -346,9 +363,8 @@ _The settings in the 'Moving/Scheduling Items' section are covered above_.
 - #tag/@mention(s) to show: If this is set as a #hashtag or @mention, then all open tasks that contain it are shown in a separate section. This is a good way to show all `#next` actions, for example. Further, this can be used to turn this into a 'deferred' section, by setting the tag to show here the same tag that is also set to be ignored in the calendar sections above. May also be more than one, separated by a comma. NOTE: These tasks will only show up in their separate section, unless you have the 'Hide Duplicates' option turned OFF.
 - Include #tag/@mention(s) scheduled to future dates? If set, then #tag/@mention(s) scheduled to future dates will be included in the Tag/Mention section. This is useful if you want to see all the #next actions, or items to discuss with `@Bob` for example.
 
-### Search settings
-- Apply current filtering to Search? If set, then the search will use the "What to Include and Exclude?" settings above to filter the search results before displaying them. If not set, then the search will run over all open items.
-- Don't return future items? If set, don't return items dated in the future, or from future calendar notes.
+### Search Section settings
+- **Folders to exclude from searches**: Comma-separated list of folder(s) to leave out of all Dashboard searches. This includes their sub-folders, but not other folders with similar names. (Default: `@Archive, @Meta, @Searches, @Templates, @Trash`.) This is a Dashboard-wide setting (the same for all Perspectives), not stored per Perspective. If a search has "Apply Perspective filtering?" turned on, then that Perspective's "Folders to Exclude" are left out as well.
 
 ### Overdue Tasks settings
 - Number of days to look back for Overdue tasks: If set to any number > 0, will restrict Overdue tasks to just this last number of days.
@@ -451,6 +467,7 @@ For the `setSetting` callbacks, the names of the possible settings (described ab
 | ignoreChecklistItems | true / false |
 | includedFolders | comma-separated values |
 | excludedFolders | comma-separated values |
+| foldersToExcludeFromSearch | comma-separated values |
 | includedReminderLists | comma-separated values |
 | showRemindersSection | true / false |
 | showUndatedOverdueReminders | true / false |

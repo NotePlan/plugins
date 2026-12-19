@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Types for Dashboard code
-// Last updated 2026-12-11 for v2.7.0.b7 by @jgclark & @CursorAI
+// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
 //-----------------------------------------------------------------------------
 
 // Types for Settings
@@ -70,11 +70,10 @@ export type TDashboardSettings = {
   // - the onUpdateOrInstall() function in index.js to handle most of the migration
   // - the dashboardSettingsDefaults object in dashboardSettings.js
   // - the cleanDashboardSettingsInAPerspective() function in perspectiveHelpers.js
-  applyCurrentFilteringToSearch: boolean,
+  // Note: if you remove a setting, add its key to RETIRED_DASHBOARD_SETTING_KEYS in constants.js, so that stored copies are cleaned up
   autoUpdateAfterIdleTime: number,
   dashboardTheme: string,
   displayDensity: string, // 'Normal' | 'Compact'
-  dontSearchFutureItems: boolean,
   displayDoneCounts: boolean,
   enableInteractiveProcessing: boolean,
   enableInteractiveProcessingTransitions: boolean,
@@ -82,6 +81,7 @@ export type TDashboardSettings = {
   excludedFolders: string, // Note: Run through stringListOrArrayToArray() before use
   excludeTasksWithTimeblocks: boolean,
   filterPriorityItems: boolean, // also kept in a DataStore.preference key
+  foldersToExcludeFromSearch: string, // Dashboard-wide, not per Perspective. Note: Run through stringListOrArrayToArray() before use
   moveOnlyShownItemsWhenFiltered: boolean, // from v2.3.0
   hideDuplicates: boolean,
   // When true: hide enabled sections that have no open items after refresh/initial load.
@@ -223,6 +223,21 @@ export type TSectionCodeOrLogical = TSectionCode | TLogicalSectionCode
 
 export type TSectionDetails = { sectionCode: TSectionCode, sectionName: string, showSettingName: string }
 
+/** Which results a Dashboard search leaves out, beyond what SearchExtensions does. */
+export type TSearchFilterOptions = {
+  applyCurrentFilteringToSearch: boolean,
+  dontSearchFutureItems: boolean,
+}
+
+/** Choices made in the header's Search panel. They apply to that one search (and its refreshes). */
+export type TSearchPanelOptions = {
+  noteTypesToInclude: Array<'notes' | 'calendar'>,
+  applyCurrentFilteringToSearch: boolean,
+  dontSearchFutureItems: boolean,
+  caseSensitiveSearching: boolean,
+  fullWordSearching: boolean,
+}
+
 // details for a section
 export type TSection = {
   ID: string,
@@ -241,6 +256,7 @@ export type TSection = {
   doneCounts?: TDoneCount, // number of tasks completed in the relevant calendar note (and potentially at a given priority)
   showColoredBackground?: boolean, // whether to show a colored background for the section
   searchTerms?: string, // SEARCH only: original query string so getSomeSectionsData can re-run this ad-hoc search on refresh.
+  searchPanelOptions?: TSearchPanelOptions, // SEARCH only: choices made in the Search panel (if used), so a refresh re-runs the same search.
 }
 
 export type TItemType = 'open' | 'checklist' | 'itemCongrats' | 'winsCongrats' | 'project' | 'projectCongrats' | 'filterIndicator' | 'offerToFilter' | 'timeblock' | 'noSearchResults' | 'info' | 'richMarkdown' | 'preLimitOverdues' | 'error' | 'reminder'
@@ -480,6 +496,7 @@ export type MessageDataObject = {
   perspectiveName?: string,
   switchToPerspectiveName?: string /* only used when actionType = 'savePerspectiveAndSwitchToPerspective': the perspective to switch to after saving */,
   stringToEvaluate?: string,
+  searchPanelOptions?: TSearchPanelOptions /* only used when actionType = 'startSearch' from the Search panel */,
   /**
    * When true (perspective switch): skip done-count recount at end of
    * incrementallyRefreshSomeSections, and clear firstRun/perspectiveChanging on the first section
@@ -501,6 +518,7 @@ export type MessageDataObject = {
     demoMode?: boolean,
     dashboardSettings?: TDashboardSettings,
     searchTerms?: string,
+    searchPanelOptions?: TSearchPanelOptions,
     themeName?: string,
   },
 }
@@ -611,6 +629,8 @@ export type TPluginData = {
   currentMaxPriorityFromAllVisibleSections: number, /* the highest priority seen in the current section (to help display filtering) */
   mainWindowModeSupported: boolean /* true if the current platform and version of NotePlan supports main window mode -- TODO(later): remove this when NP > 3.23 or so. */,
   appleAppCallbacksAvailable?: boolean /* true if NotePlan.openURL allows x-apple-reminderkit (NP >= 3.21.2 build 1524) */,
+  /** State of the Search panel's switches when the window opened: as last used, or the defaults */
+  searchPanelOptions?: TSearchPanelOptions,
   /** id -> { color, time } for @remind(UUID) markers in task rows; built when Reminders are fetched */
   reminderDisplayById?: TReminderDisplayById,
 }

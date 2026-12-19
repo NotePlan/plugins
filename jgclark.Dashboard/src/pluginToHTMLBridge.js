@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Bridging functions for Dashboard plugin -- both ways!
-// Last updated 2026-12-16 for v2.7.0.b10 by @Claude
+// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -79,6 +79,7 @@ import { syncTagSectionsWithSettings } from './dashboardSettingsClean'
 import { loadDashboardPluginSettings } from './dashboardPluginSettings'
 import { copyUpdatedSectionItemData } from './dataGeneration'
 import { externallyStartSearch } from './dataGenerationSearch'
+import { saveSearchPanelOptions } from './searchPanelOptions'
 // NB: REFRESH_ACTIONS_ALLOWED_ON_HANDLER_FAILURE is a runtime const (types.js:448), not a type,
 // but it was listed in the `import type` block below. Rollup flattens all modules into one scope
 // so the built plugin still resolved it - but the import was wrong, and any other consumer of
@@ -463,7 +464,8 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
       }
       case 'startSearch': {
         console.log(`pluginToHTMLBridge: startSearch: data:${JSP(data)}`)
-        await externallyStartSearch(data.stringToEvaluate ?? '')
+        if (data.searchPanelOptions) saveSearchPanelOptions(data.searchPanelOptions)
+        await externallyStartSearch(data.stringToEvaluate ?? '', undefined, undefined, undefined, data.searchPanelOptions)
         result = {
           success: true,
           sectionCodes: ['SEARCH'],

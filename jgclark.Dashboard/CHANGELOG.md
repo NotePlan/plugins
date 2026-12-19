@@ -3,6 +3,20 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.8.0.b1] 2026-12-19
+- Fix: The "Show Search Panel" feature flag now works, ready for testing. The switches in the Search panel now control the search: whether to include regular notes, calendar notes and future items, whether to apply Perspective filtering, and whether to match case or full words only. The panel remembers how you left the switches; they are set independent of Perspectives. dev: the choices are sent as `searchPanelOptions` with `startSearch`, and kept on the SEARCH section so that a refresh re-runs the same search. They are saved with each search in the local preference `jgclark.Dashboard.searchPanelOptions`.
+- ??? New: The "?" icon in the Search panel now shows help on the search syntax, when you hover over or tap it. It has moved to the right of the search box.
+- Improved: When a search of just Calendar notes or just Regular notes finds nothing, the "No results found" message now says which was searched.
+- Improved: The rest of the Dashboard window is now darkened while the Search panel is open, as it is for the edit dialogs. Clicking there just closes the panel.
+- Improved: The Search panel now slides down 30% faster, and slides back up when it closes, rather than just disappearing.
+- Improved: While a search from the Search panel is running, the panel now stays open with its button showing "Searching ...", instead of NotePlan's pop-up progress dialog appearing. It closes when the results arrive. dev: uses new `hideProgress` search option in Search Extensions.
+- New: Setting "Folders to exclude from searches", in a new "Search Section" of the Dashboard Settings dialog. These folders and their sub-folders are left out of all Dashboard searches. By default they are `@Archive`, `@Meta`, `@Searches`, `@Templates` and `@Trash`; previously it was always just `@Archive` and `@Templates`. It applies to all Perspectives. dev: setting key is `foldersToExcludeFromSearch`.
+- Fix: Searches using an operator such as `date:this-week` now find items in calendar notes, only find items in regular notes that are scheduled in that period, and no longer leave out items that contain a URL.
+- Fix: Perspective filtering in searches now matches part-names of folders, as it does in the rest of the Dashboard. For example, if "Folders to Include" was just `Home`, then a search found nothing in folders such as `Home Areas`. It also now respects `/` in "Folders to Exclude".
+- Improved: Dashboard searches now work without the Search Extensions plugin being installed. If it is installed, they still use some of its settings.
+- Changed: Dashboard searches now use the search code from v3 of the Search Extensions plugin. From NotePlan v3.18.1 this always uses NotePlan's own search syntax, including operators such as `source:` and `date:`. Note: this means `term` must now be found; use `(termA OR termB)` to find either.
+- Removed: The "Search settings" section of the Dashboard Settings dialog, and its 2 settings ("Apply current filtering to Search?" and "Don't return future items?"), as the Search panel now has switches for these. The simple search bar and x-callback searches always use what were the defaults: Perspective filtering on, and no future items. dev: stored copies of the 2 settings are removed from `dashboardSettings` and all Perspectives when settings are next saved (including on plugin update), using the new `RETIRED_DASHBOARD_SETTING_KEYS` list.
+
 ## [2.7.0.b12] 2026-12-18
 - Improved: The task edit dialog now offers a more useful set of "Move to" intervals, depending which Calendar period the task lives in.
 - Improved: On phones, the task dialog's "Move to" row now wraps onto a second line when needed, instead of squashing its buttons.

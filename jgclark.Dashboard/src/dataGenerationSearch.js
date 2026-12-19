@@ -1,16 +1,16 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Generate search results for the Dashboard
-// Last updated 2026-11-05 for v2.6.0.b10 by @CursorAI for @jgclark
+// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
 import { extendedSearch } from '../../jgclark.SearchExtensions/src/externalSearch'
-import { getSearchSettings } from '../../jgclark.SearchExtensions/src/searchHelpers'
+import { getSearchSettingsForOtherPlugins, isInFolders } from '../../jgclark.SearchExtensions/src/searchHelpers'
 import type { noteAndLine, TSearchOptions } from '../../jgclark.SearchExtensions/src/searchHelpers'
-import { WEBVIEW_WINDOW_ID } from './constants'
+import { SIMPLE_SEARCH_FILTER_OPTIONS, WEBVIEW_WINDOW_ID } from './constants'
 import { savedSearch1 } from './demoData'
-import type { TDashboardSettings, TSection, TSectionItem } from './types'
+import type { TDashboardSettings, TSearchFilterOptions, TSearchPanelOptions, TSection, TSectionItem } from './types'
 import {
   createSectionItemObject,
   getDashboardSettings,
@@ -20,10 +20,12 @@ import {
   setPluginData,
 } from './dashboardHelpers'
 import { getActivePerspectiveName, loadPerspectiveDefsFromPluginSettings } from './perspectiveHelpers'
+import { getCurrentlyAllowedFolders } from './perspectivesShared'
 import { withTemplatesFolderAlwaysExcluded } from './templateFolderExclusion'
 import { stringListOrArrayToArray } from '@helpers/dataManipulation'
 import { filenameIsInFuture, getTodaysDateHyphenated, includesScheduledFutureDate } from '@helpers/dateTime'
 import { JSP, clo, logDebug, logError, logInfo, logTimer, logWarn } from '@helpers/dev'
+import { getFolderFromFilename } from '@helpers/folders'
 import { getHeadingHierarchyForThisPara } from '@helpers/headings'
 import { getGlobalSharedData } from '@helpers/HTMLView'
 import { getNoteByFilename } from '@helpers/note'
@@ -31,66 +33,126 @@ import { getNoteByFilename } from '@helpers/note'
 //-----------------------------------------------------------------
 
 /**
- * Start a new search and open its section. For use by x-callbacks or other plugins.
- * @param {string} searchTerms space-separated search terms, using the extended syntax as if entered in a search box
- * @param {string?} noteTypesToIncludeStr (optional, default is 'notes, calendar')
- * @param {string?} fromDateStr start date for calendar notes as ISO string (optional, default is empty)
- * @param {string?} toDateStr end date for calendar notes as ISO string (optional, default is empty)
+ * Get the folders that all searches leave out, from the 'Folders to exclude from searches' setting.
+ * @param {TDashboardSettings} config
+ * @returns {Array<string>} without any trailing slashes
  */
+function getFoldersExcludedFromSearch(config: TDashboardSettings): Array<string> {
+  return stringListOrArrayToArray(config.foldersToExcludeFromSearch, ',')
+    .map((folder) => folder.replace(/\/+$/, ''))
+    .filter((folder) => folder !== '')
+}
+
+/**
+ * Get the folders to ask the search to leave out, so that it only covers the folders the current Perspective allows.
+ * Needed because DataStore.search() only matches whole folder names, whereas the Perspective settings are partial matches (e.g. 'Home' for 'Home Areas').
+ * A folder that isn't allowed, but has a subfolder that is, can't be left out here, and nor can the root folder. So getSearchResults() checks each result as well.
+ * @param {TDashboardSettings} config
+ * @returns {Array<string>} just the topmost folders, as their subfolders are left out with them
+ */
+function getFoldersNotInPerspective(config: TDashboardSettings): Array<string> {
+  const allowedFolders = getCurrentlyAllowedFolders(config)
+  const foldersToLeaveOut = DataStore.folders.filter((f) => f !== '/' && !allowedFolders.some((allowed) => allowed === f || allowed.startsWith(`${f}/`)))
+  return foldersToLeaveOut.filter((f) => !foldersToLeaveOut.some((other) => f.startsWith(`${other}/`)))
+}
+
 /**
  * Build SearchExtensions options from Dashboard settings (Perspective folders, checklist filter, etc.).
  * Shared by startSearch and SEARCH section refresh.
  * @param {TDashboardSettings} config
+ * @param {TSearchFilterOptions} filterOptions
  * @param {string} noteTypesToIncludeStr
  * @param {string} fromDateStr
  * @param {string} toDateStr
- * @returns {Promise<TSearchOptions>}
+ * @returns {TSearchOptions}
  */
-export async function buildDashboardSearchOptions(
+export function buildDashboardSearchOptions(
   config: TDashboardSettings,
+  filterOptions: TSearchFilterOptions,
   noteTypesToIncludeStr: string = 'notes, calendar',
   fromDateStr: string = '',
   toDateStr: string = '',
-): Promise<TSearchOptions> {
-  const foldersToExcludePlusArchive = config.applyCurrentFilteringToSearch && config.excludedFolders ? stringListOrArrayToArray(config.excludedFolders, ',') : []
-  foldersToExcludePlusArchive.push('@Archive')
-  // @Templates is always ignored, same as tag sections. @Archive was already always added here.
-  const foldersToExclude = withTemplatesFolderAlwaysExcluded(foldersToExcludePlusArchive)
+): TSearchOptions {
+  const perspectiveFoldersToExclude = filterOptions.applyCurrentFilteringToSearch ? getFoldersNotInPerspective(config) : []
+  const foldersToExclude = [...new Set([...perspectiveFoldersToExclude, ...getFoldersExcludedFromSearch(config)])]
   const noteTypesToIncludeArr: Array<string> = noteTypesToIncludeStr === 'both' ? ['notes', 'calendar'] : stringListOrArrayToArray(noteTypesToIncludeStr, ',')
-  const SEConfig = await getSearchSettings()
+  const SEConfig = getSearchSettingsForOtherPlugins()
   const caseSensitiveSearching = SEConfig?.caseSensitiveSearching ?? false
   const fullWordSearching = SEConfig?.fullWordSearching ?? false
   logInfo('buildDashboardSearchOptions', `- from SearchExtensions config: caseSensitiveSearching: ${String(caseSensitiveSearching)}, fullWordSearching: ${String(fullWordSearching)}`)
   return {
     noteTypesToInclude: noteTypesToIncludeArr,
     paraTypesToInclude: config.ignoreChecklistItems ? ['open', 'scheduled'] : ['open', 'scheduled', 'checklist', 'checklistScheduled'],
-    foldersToInclude: config.applyCurrentFilteringToSearch && config.includedFolders ? stringListOrArrayToArray(config.includedFolders, ',') : [],
+    foldersToInclude: [], // as foldersToExclude covers this
     foldersToExclude: foldersToExclude,
     caseSensitiveSearching: caseSensitiveSearching,
     fullWordSearching: fullWordSearching,
     fromDateStr: fromDateStr,
-    toDateStr: toDateStr ? toDateStr : config.dontSearchFutureItems ? getTodaysDateHyphenated() : '',
+    toDateStr: toDateStr ? toDateStr : filterOptions.dontSearchFutureItems ? getTodaysDateHyphenated() : '',
   }
 }
 
+/**
+ * Run an ad-hoc search, using the choices made in the Search panel, or else SIMPLE_SEARCH_FILTER_OPTIONS and the Search Extensions settings.
+ * Shared by externallyStartSearch and SEARCH section refresh. The choices are kept on the returned section, so that a refresh can re-use them.
+ * @param {string} searchTerms
+ * @param {TDashboardSettings} config
+ * @param {?TSearchPanelOptions} panelOptions - null/undefined when the search didn't come from the Search panel
+ * @param {string?} noteTypesToIncludeStr - ignored if panelOptions given
+ * @param {string?} fromDateStr
+ * @param {string?} toDateStr
+ * @returns {Promise<Array<TSection>>}
+ */
+export async function runDashboardSearch(
+  searchTerms: string,
+  config: TDashboardSettings,
+  panelOptions?: ?TSearchPanelOptions,
+  noteTypesToIncludeStr: string = 'notes, calendar',
+  fromDateStr: string = '',
+  toDateStr: string = '',
+): Promise<Array<TSection>> {
+  if (!panelOptions) {
+    const searchOptions = buildDashboardSearchOptions(config, SIMPLE_SEARCH_FILTER_OPTIONS, noteTypesToIncludeStr, fromDateStr, toDateStr)
+    return await getSearchResults(searchTerms, config, searchOptions, SIMPLE_SEARCH_FILTER_OPTIONS)
+  }
+
+  const { noteTypesToInclude, applyCurrentFilteringToSearch, dontSearchFutureItems, caseSensitiveSearching, fullWordSearching } = panelOptions
+  const filterOptions: TSearchFilterOptions = { applyCurrentFilteringToSearch, dontSearchFutureItems }
+  const searchOptions: TSearchOptions = {
+    ...buildDashboardSearchOptions(config, filterOptions, noteTypesToInclude.join(','), fromDateStr, toDateStr),
+    caseSensitiveSearching,
+    fullWordSearching,
+    hideProgress: true, // the Search panel shows progress itself
+  }
+  const sections = await getSearchResults(searchTerms, config, searchOptions, filterOptions)
+  return sections.map((section) => ({ ...section, searchPanelOptions: panelOptions }))
+}
+
+/**
+ * Start a new search and open its section. For use by the Dashboard window, x-callbacks or other plugins.
+ * @param {string} searchTermsArg space-separated search terms, using the extended syntax as if entered in a search box
+ * @param {string?} noteTypesToIncludeStr (optional, default is 'notes, calendar')
+ * @param {string?} fromDateStr start date for calendar notes as ISO string (optional, default is empty)
+ * @param {string?} toDateStr end date for calendar notes as ISO string (optional, default is empty)
+ * @param {?TSearchPanelOptions} panelOptions choices from the Search panel (internal use only: not available to x-callbacks)
+ */
 export async function externallyStartSearch(
   searchTermsArg: string,
   noteTypesToIncludeStr: string = 'notes, calendar',
   fromDateStr: string = '',
   toDateStr: string = '',
+  panelOptions?: ?TSearchPanelOptions,
 ): Promise<void> {
   const config: TDashboardSettings = await getDashboardSettings()
   clo(config, 'externallyStartSearch: config:')
-  logInfo('externallyStartSearch', `- starting search with searchTermsArg: "${searchTermsArg}" ${config.applyCurrentFilteringToSearch ? 'WITH' : 'WITHOUT'} Perspective filtering`)
+  logInfo('externallyStartSearch', `- starting search with searchTermsArg: "${searchTermsArg}" ${(panelOptions ?? SIMPLE_SEARCH_FILTER_OPTIONS).applyCurrentFilteringToSearch ? 'WITH' : 'WITHOUT'} Perspective filtering`)
 
   // Mark busy before the slow search so task clicks stay queued until results land.
   // Without this, the WebView lock expired after 30s and the click was sent into a still-running search and lost.
   await setPluginData({ refreshing: ['SEARCH'] }, `Starting search for [${String(searchTermsArg)}]`)
   try {
-    const searchOptions: TSearchOptions = await buildDashboardSearchOptions(config, noteTypesToIncludeStr, fromDateStr, toDateStr)
-
     // Start a search
-    const newSections = await getSearchResults(searchTermsArg, config, searchOptions)
+    const newSections = await runDashboardSearch(searchTermsArg, config, panelOptions, noteTypesToIncludeStr, fromDateStr, toDateStr)
 
     // Add the new section(s) to the existing sections
     const reactWindowData = await getGlobalSharedData(WEBVIEW_WINDOW_ID)
@@ -110,45 +172,65 @@ export async function externallyStartSearch(
  * Note: this is not quite the same as getting saved search results -- see below for that.
  * @param {string} searchTermsStr
  * @param {TDashboardSettings} config
- * @param {SearchOptions} searchOptionsArg
+ * @param {SearchOptions} searchOptions
+ * @param {TSearchFilterOptions} filterOptions
  * @returns {Array<TSection>} new section(s) for search results
  */
-export async function getSearchResults(searchTermsStr: string, config: TDashboardSettings, searchOptions: TSearchOptions): Promise<Array<TSection>> {
+export async function getSearchResults(
+  searchTermsStr: string,
+  config: TDashboardSettings,
+  searchOptions: TSearchOptions,
+  filterOptions: TSearchFilterOptions,
+): Promise<Array<TSection>> {
   try {
     const thisSectionCode = 'SEARCH'
     const sections: Array<TSection> = []
     logInfo('getSearchResults', `---------- Getting (non-saved) Search results for section ${thisSectionCode} ------------`)
-    logInfo('getSearchResults', `- setting basic searchOptions ${config.applyCurrentFilteringToSearch ? 'WITH' : 'WITHOUT'} Perspective filtering'}`)
+    logInfo('getSearchResults', `- setting basic searchOptions ${filterOptions.applyCurrentFilteringToSearch ? 'WITH' : 'WITHOUT'} Perspective filtering'}`)
     // clo(searchOptions, 'getSearchResults: searchOptions:')
     const startTime = new Date() // for timing only
     const maxInSection = config.maxItemsToShowInSection
 
     // Main search call to jgclark.SearchExtensions, that includes Perspective folder-level filtering, and item-defeating, but it doesn't cover ignoring certain sections within a note.
-    // Note: Handle both V2 (searchTermsRepArr) and V3 (searchTermsStr) return types. TEST: Works for v2.
-    const searchResultSet: any = await extendedSearch(searchTermsStr, searchOptions)
+    const searchResultSet = await extendedSearch(searchTermsStr, searchOptions)
     if (!searchResultSet) {
       logError('getSearchResults', 'extendedSearch returned null/undefined')
       return []
     }
-    // V3 uses searchTermsStr (string), V2 uses searchTermsRepArr (Array<string>)
-    const searchTermsRep = searchResultSet.searchTermsStr ?? (searchResultSet.searchTermsRepArr ? searchResultSet.searchTermsRepArr.join(' ') : searchTermsStr)
-    const resultNALs: Array<noteAndLine> = searchResultSet.resultNoteAndLineArr ?? []
+    const searchTermsRep = searchResultSet.searchTermsStr
+    const excludedFolders = getFoldersExcludedFromSearch(config)
+    const resultNALs: Array<noteAndLine> = (searchResultSet.resultNoteAndLineArr ?? [])
+      // The search was asked to leave these folders out, but NotePlan's API doesn't say whether that covers subfolders
+      .filter((r) => !isInFolders(r.noteFilename, excludedFolders))
     logDebug('getSearchResults', `- found ${resultNALs.length} items from [${searchTermsRep}]`)
     logTimer('getSearchResults', startTime, `- finished search for [${searchTermsRep}]`)
 
     logInfo('getSearchResults', `- ignoreItemsWithTerms: [${config.ignoreItemsWithTerms}]`)
 
     // Iterate and write items for the section
+    const allowedFolders = filterOptions.applyCurrentFilteringToSearch ? getCurrentlyAllowedFolders(config) : []
     let itemCount = 0
     const items: Array<TSectionItem> = []
     for (const rnal of resultNALs) {
       const thisID = `${thisSectionCode}-${itemCount}`
       // resultNALs is an array of noteAndLine objects, not paragraphs. We need to go and find the paragraph from the noteAndLine object
-      const thisPara = getParagraphFromSearchResult(rnal)
+      let thisPara: TParagraph
+      try {
+        thisPara = getParagraphFromSearchResult(rnal)
+      } catch (error) {
+        // e.g. calendar events and reminders (which 'source:' can ask for) don't have a note
+        logWarn('getSearchResults', `- skipping result: ${error.message}`)
+        continue
+      }
       let keepItem = true
 
+      // If wanted, check regular notes are in a folder the Perspective allows (see getFoldersNotInPerspective() for why this is needed)
+      if (filterOptions.applyCurrentFilteringToSearch && thisPara.note?.type === 'Notes' && !allowedFolders.includes(getFolderFromFilename(rnal.noteFilename))) {
+        keepItem = false
+      }
+
       // If wanted, now apply rest of Perpsective filtering: is paragraph in a disallowed section header?
-      if (config.applyCurrentFilteringToSearch && config.applyCurrentFilteringToSearch && config.ignoreItemsWithTerms !== '') {
+      if (filterOptions.applyCurrentFilteringToSearch && config.ignoreItemsWithTerms !== '') {
         logInfo('getSearchResults', `- applying Perspective filtering to item {${thisPara.content}}`)
         if (isLineDisallowedByIgnoreTerms(thisPara.content, config.ignoreItemsWithTerms)) {
           logInfo('getSearchResults', `- ignoring item {${thisPara.content}} as it  because it contains a disallowed term`)
@@ -168,7 +250,7 @@ export async function getSearchResults(searchTermsStr: string, config: TDashboar
       }
 
       // If wanted, filter out future items from the search results, to catch items from regular notes as well as calendar notes
-      if (config.dontSearchFutureItems) {
+      if (filterOptions.dontSearchFutureItems) {
         // First ignore items that contain a future date
         if (includesScheduledFutureDate(thisPara.content)) {
           // logDebug('getSearchResults', `- skipping future item {${thisPara.content}}`)
@@ -204,19 +286,22 @@ export async function getSearchResults(searchTermsStr: string, config: TDashboar
     // If there are no items, then we need to show a message instead of an empty section
     if (items.length === 0) {
       let message = `No results found for search [${searchTermsStr}]`
-      let settingsDialogAnchor = ''
-      if (config.usePerspectives && config.applyCurrentFilteringToSearch) {
+      // Say so if only one type of note was searched
+      const noteTypes = searchOptions.noteTypesToInclude ?? []
+      if (noteTypes.length === 1) {
+        if (noteTypes[0] === 'calendar') message += ' in Calendar notes'
+        if (noteTypes[0] === 'notes') message += ' in Regular notes'
+      }
+      if (config.usePerspectives && filterOptions.applyCurrentFilteringToSearch) {
         const perspectiveSettings = await loadPerspectiveDefsFromPluginSettings()
         const perspectiveName = getActivePerspectiveName(perspectiveSettings)
-        message += ` using '${perspectiveName}' Perspective filtering. You can turn off Perspective filtering in the Dashboard settings:`
-        settingsDialogAnchor = 'searchSection'
+        message += ` filtered by '${perspectiveName}' Perspective`
       }
       items.push({
         ID: `${thisSectionCode}-Empty`,
         sectionCode: thisSectionCode,
         itemType: 'noSearchResults',
         message: message,
-        settingsDialogAnchor: settingsDialogAnchor,
       })
     }
 
@@ -364,22 +449,17 @@ export async function getSavedSearchResults(
     // If there are no items, then we need to show a message instead of an empty section
     if (items.length === 0) {
       let message = `No results found for search [${searchTermsStr}]`
-      let settingsDialogAnchor = ''
-      if (config.usePerspectives && config.applyCurrentFilteringToSearch) {
+      if (config.usePerspectives) {
         const perspectiveSettings = await loadPerspectiveDefsFromPluginSettings()
         const perspectiveName = getActivePerspectiveName(perspectiveSettings)
         const perspectiveDisplayName = (perspectiveName === '-') ? 'default' : `'${perspectiveName}'`
-        message += ` using ${perspectiveDisplayName} Perspective filtering. You can turn off Perspective filtering in the Dashboard settings:`
-        settingsDialogAnchor = 'applyCurrentFilteringToSearch'
-
+        message += ` filtered by ${perspectiveDisplayName} Perspective`
       }
-      // Add a link to the section offering to open settings
       items.push({
         ID: `${thisSectionCode}-Empty`,
         sectionCode: thisSectionCode,
         itemType: 'noSearchResults',
         message: message,
-        settingsDialogAnchor: settingsDialogAnchor,
       })
     }
 

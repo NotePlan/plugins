@@ -228,9 +228,11 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload
     const sections = pluginData?.sections
     let searchTerms = ''
+    let searchPanelOptions
     if (Array.isArray(sections)) {
       const searchSection = sections.find((section) => section && section.sectionCode === 'SEARCH')
       if (searchSection && typeof searchSection.searchTerms === 'string') searchTerms = searchSection.searchTerms
+      searchPanelOptions = searchSection?.searchPanelOptions
     }
     return {
       ...payload,
@@ -238,6 +240,7 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
         demoMode: pluginData?.demoMode === true,
         dashboardSettings: pluginData?.dashboardSettings,
         searchTerms,
+        searchPanelOptions,
         themeName: typeof pluginData?.themeName === 'string' ? pluginData.themeName : '',
       },
     }
