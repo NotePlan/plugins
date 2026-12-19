@@ -96,7 +96,7 @@ export async function updateItemChildren(params: TUpdateParams, pluginJson: any)
     const plan = planChildBlockWrite(oldBlock.map((p) => p.rawContent), newLines)
 
     // 1. Rewrite changed lines in place. rawContent is read-only, and updateParagraph drops .indents on list and quote
-    //    lines (#803), so (as doAddComment does) write each as a 'text' line whose content is the whole raw line,
+    //    lines (#803), so write each as a 'text' line whose content is the whole raw line,
     //    tabs and markdown included, and let NotePlan parse it into its real type.
     if (plan.rewrite.length > 0) {
       const toUpdate = plan.rewrite.map(({ offset, raw }) => {
@@ -106,7 +106,7 @@ export async function updateItemChildren(params: TUpdateParams, pluginJson: any)
         p.content = raw
         return p
       })
-      // Typed as void, but (like insertParagraphAfterParagraph in doAddComment) these finish asynchronously in the app
+      // Typed as void, but these finish asynchronously in the app
       await note.updateParagraphs(toUpdate)
     }
     // 2. Add or remove the difference, after the lines kept. Surplus lines are the original objects, not a re-read.

@@ -3,6 +3,12 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.0.b13] 2026-12-19
+- Improved: In the Project dialog, picking a specific next review date is now part of the 'Skip' group of buttons, and is labelled 'Pick date' to match the Task dialog.
+- Improved: The 'New Interval' button in the Project dialog has a clearer icon.
+- Improved: Clearer tooltips on the '•••' markers that show an item has indented children, or is itself a child.
+- Dev: Removed the unused code for the 'Add text note' button, which the 'Children' textarea replaced.
+
 ## [2.7.0.b12] 2026-12-18
 - Improved: The task edit dialog now offers a more useful set of "Move to" intervals, depending which Calendar period the task lives in.
 - Improved: On phones, the task dialog's "Move to" row now wraps onto a second line when needed, instead of squashing its buttons.

@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Types for Dashboard code
-// Last updated 2026-12-11 for v2.7.0.b7 by @jgclark & @CursorAI
+// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
 //-----------------------------------------------------------------------------
 
 // Types for Settings
@@ -348,7 +348,6 @@ export type TActionButton = {
 
 export type TActionType =
   | 'addChecklist'
-  | 'addTextNote'
   | 'addProgress'
   | 'addReminder'
   | 'addTask'

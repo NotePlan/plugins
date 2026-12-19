@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Bridging functions for Dashboard plugin -- both ways!
-// Last updated 2026-12-16 for v2.7.0.b10 by @Claude
+// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -31,7 +31,6 @@ import {
   doShowNoteInEditorFromFilename,
   doShowNoteInEditorFromTitle,
   doShowLineInEditorFromFilename,
-  doAddComment,
   doChangeParagraphType,
   doUnscheduleItem,
   doWindowResized,
@@ -253,10 +252,6 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
       }
       case 'changeParagraphType': {
         result = await doChangeParagraphType(data)
-        break
-      }
-      case 'addTextNote': {
-        result = await doAddComment(data)
         break
       }
       case 'cyclePriorityStateUp': {

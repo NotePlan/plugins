@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Dashboard React component to show the main item content in a TaskItem in a ItemRow.
-// Last updated 2026-12-06 for v2.7.1 by @dwertheimer & Claude (clickable ••• opens the dialog with Notes/Children shown)
+// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
 //--------------------------------------------------------------------------
 import React from 'react'
 import { applyDashboardSettingsToDisplayedItemHtml, makeParaContentToLookLikeNPDisplayInReact } from '../dashboardLineToNPDisplayHTML.js'
@@ -84,7 +84,7 @@ function ItemContent({ item /*, children */, thisSection, orphanChild }: Props):
     dashboardSettings.parentChildMarkersEnabled && item.para?.hasChild ? (
       <span
         className="parentMarkerEllipsis clickable"
-        title="Has lines underneath: click to see and edit them"
+        title="This line has indented child(ren) lines. Click edit to see and edit them."
         role="button"
         onClick={(e) => handleClickToOpenEditDialog(e, true)}
       >
@@ -95,7 +95,7 @@ function ItemContent({ item /*, children */, thisSection, orphanChild }: Props):
     )
   // Separate from the parent ellipsis: this row is a sub-task and its parent is not in the list.
   const possChildMarker = orphanChild ? (
-    <span className="orphanChildMarkerEllipsis" title="Sub-task; its parent is not currently shown in this section">•••</span>
+    <span className="orphanChildMarkerEllipsis" title="This item is a child of a parent">•••</span>
   ) : (
     ''
   )
