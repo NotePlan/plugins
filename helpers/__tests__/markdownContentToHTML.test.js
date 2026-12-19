@@ -5,6 +5,7 @@
 
 import {
   markdownStringToHtml,
+  normalizeListIndentation,
   prepareMermaidFences,
   rewritePluginRelativeImageSrcs,
   renderMarkdownContentToHTML,
@@ -64,6 +65,43 @@ describe('markdownStringToHtml', () => {
     expect(html).toContain('<pre>')
     expect(html).toContain('<code>')
     expect(html).not.toContain('<span class="code">')
+  })
+})
+
+describe('normalizeListIndentation', () => {
+  test('widens 2-space nesting to 4 spaces per level', () => {
+    expect(normalizeListIndentation('- a\n  - b\n    - c\n  - d\n- e')).toBe('- a\n    - b\n        - c\n    - d\n- e')
+  })
+
+  test('leaves 4-space nesting alone', () => {
+    const md = '- a\n    - b\n        - c\n- d'
+    expect(normalizeListIndentation(md)).toBe(md)
+  })
+
+  test('shifts indented lines that belong to a nested item', () => {
+    expect(normalizeListIndentation('- a\n  - b\n    ![x](y.png)\n- c')).toBe('- a\n    - b\n      ![x](y.png)\n- c')
+  })
+
+  test('does not touch code blocks outside a list', () => {
+    const md = '- a\n\n```\n- x\n  - y\n```\n\nText\n\n    - code'
+    expect(normalizeListIndentation(md)).toBe(md)
+  })
+})
+
+describe('markdownStringToHtml nested lists', () => {
+  test('nests three levels of 2-space lists', () => {
+    const html = markdownStringToHtml('- a\n  - b\n    - c\n- d', false).replace(/\n/g, '')
+    expect(html).toBe('<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li><li>d</li></ul>')
+  })
+
+  test('nests bullets under a numbered item', () => {
+    const html = markdownStringToHtml('1. a\n   - b\n2. c', false).replace(/\n/g, '')
+    expect(html).toBe('<ol><li>a<ul><li>b</li></ul></li><li>c</li></ol>')
+  })
+
+  test('keeps an image inside its nested item', () => {
+    const html = markdownStringToHtml('- a\n  - b\n    <img src="https://x.com/y.png" width="450px">\n  - c', false).replace(/\n/g, '')
+    expect(html).toBe('<ul><li>a<ul><li>b<br /><img src="https://x.com/y.png" width="450px"></li><li>c</li></ul></li></ul>')
   })
 })
 

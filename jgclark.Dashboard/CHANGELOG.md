@@ -4,9 +4,9 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
 ## [2.7.0.b12] 2026-12-18
-- New: The task dialog's "Move to" row now has a separate group of week buttons: "this week" and "+1w", or just "next week" for tasks in the This Week section. These options are no longer in the "Later" dropdown.
+- Improved: The task edit dialog now offers a more useful set of "Move to" intervals, depending which Calendar period the task lives in.
 - Improved: On phones, the task dialog's "Move to" row now wraps onto a second line when needed, instead of squashing its buttons.
-- Fix: In the task dialog's "Later" dropdown, tasks in the Month section no longer show "next month" twice, and tasks in the Quarter section no longer show the redundant "this quarter" (and get "next month" back).
+- Fix: Second-level and deeper bullets in the What's New section now show as nested, not all at the first level.
 - Improved: The Filter and Feature Flags buttons in the header now have tooltips.
 
 ## [2.7.0.b11] 2026-12-16

@@ -3,7 +3,7 @@
 // Shared Markdown -> HTML helpers for Preview, Dashboard, and others.
 // Mermaid fence prep + boot scripts lifted from np.Preview; conversion via showdown
 // (same options as getNoteContentAsHTML) or full note path when a TNote is available.
-// Last updated 2026-12-11 for Dashboard What's New / shared Preview path
+// Last updated 2026-12-18 for Dashboard v2.7.0.b12 by @jgclark + @Claude
 //--------------------------------------------------------------
 
 import showdown from 'showdown'
@@ -151,9 +151,50 @@ function addClassToOpenTag(openTag: string, attrs: string, className: string): s
   return `<${name} class="${className}"${attrs}>`
 }
 
+/**
+ * Re-indent nested list items to 4 spaces per level, which showdown needs to nest them.
+ * Markdown often uses 2 spaces, and showdown then flattens the sub-items into their parent list.
+ * (Showdown's `disableForced4SpacesIndentedSublists` option is not enough: it flattens the third level into the second.)
+ * Other indented lines under an item (wrapped text, images, code) shift along with it.
+ * @param {string} markdown
+ * @returns {string}
+ */
+export function normalizeListIndentation(markdown: string): string {
+  const SPACES_PER_LEVEL = 4
+  let openItemIndents: Array<number> = [] // original indent of the current list item and each of its parents
+  let shift = 0 // spaces to add to (or remove from) lines belonging to the current item
+  let inFence = false
+  let previousLineBlank = true
+
+  const lines = markdown.split('\n').map((line) => {
+    const text = line.trimStart()
+    if (text === '') {
+      previousLineBlank = true
+      return line
+    }
+    const indent = line.slice(0, line.length - text.length).replace(/\t/g, '    ').length
+    const isFenceMarker = /^(```|~~~)/.test(text)
+    const isListItem = !inFence && /^([-*+]|\d+[.)])\s/.test(text)
+
+    if (isListItem && (openItemIndents.length > 0 || indent < SPACES_PER_LEVEL)) {
+      while (openItemIndents.length > 1 && indent < openItemIndents[openItemIndents.length - 1]) openItemIndents.pop()
+      if (openItemIndents.length === 0 || indent >= openItemIndents[openItemIndents.length - 1] + 2) openItemIndents.push(indent)
+      shift = (openItemIndents.length - 1) * SPACES_PER_LEVEL - indent
+    } else if (!inFence && indent === 0 && (previousLineBlank || isFenceMarker || /^#{1,6}\s/.test(text))) {
+      // Unindented text after a blank line, a heading, or a code fence ends the list
+      openItemIndents = []
+      shift = 0
+    }
+    if (isFenceMarker) inFence = !inFence
+    previousLineBlank = false
+    return shift === 0 || (indent === 0 && !isListItem) ? line : ' '.repeat(Math.max(0, indent + shift)) + text
+  })
+  return lines.join('\n')
+}
+
 export function markdownStringToHtml(markdown: string, includeImgStyle: boolean = true): string {
   const converter = new showdown.Converter(SHOWDOWN_CONVERTER_OPTIONS)
-  let body = applyThemeClassesToMarkdownHtml(converter.makeHtml(markdown))
+  let body = applyThemeClassesToMarkdownHtml(converter.makeHtml(normalizeListIndentation(markdown)))
   if (includeImgStyle) {
     body = `<style>img { background: white; max-width: 100%; max-height: 100%; }</style>${body}`
   }
