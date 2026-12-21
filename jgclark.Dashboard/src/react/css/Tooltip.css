@@ -1,26 +1,49 @@
-/* Last updated @jgclark 2026-01-01 */
+/* CSS for the single tooltip shown by TooltipLayer.jsx */
+/* Last updated 2026-12-21 for v2.8.0.b6 by @Claude */
+
+/* Invisible line at the cursor, as tall as the hovered item, which the tooltip is placed against */
+.tooltipAnchor {
+  position: fixed;
+  width: 0;
+  pointer-events: none;
+}
 
 .tooltipMain {
   position: fixed;
-  background-color: var(--bg-main-color);
-  color: var(--fg-main-color);
+  /* Clear the browser's default popover placement */
+  inset: auto;
+  margin: 0;
+  overflow: visible;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 8px));
   padding: 0.15rem 0.25rem;
+  white-space: pre-line; /* keep any line breaks in the text */
+  overflow-wrap: anywhere; /* for long filenames */
   font-size: 0.85rem;
+  line-height: 1.1rem;
+  color: var(--fg-main-color);
+  background-color: var(--bg-sidebar-color); /* same as the header bar */
   border: 1px solid var(--tint-color);
   border-radius: 6px;
-  white-space: nowrap;
-  /* TEST: Hopefully not needed now that portal is at document.body level (outside Dashboard container) */
-  /* z-index: 1001; */
+  pointer-events: none;
+  /* Only matters before Safari 17, which doesn't have popovers */
+  z-index: 1001;
 }
 
-.tooltipArrow {
-  position: absolute;
-  left: 1px;
-  bottom: -10px;
-  content: "";
-  border-width: 10px 8px 0 8px;
-  border-style: solid;
-  border-color: var(--tint-color) transparent transparent transparent;
-  /* TEST: Hopefully not needed now that portal is at document.body level (outside Dashboard container) */
-  /* z-index: 1001; */
+/* Safari 26+. Otherwise calcTooltipPosition() sets left and top.
+   Keep this test the same as supportsAnchorPositioning() */
+@supports (anchor-name: --a) and (position-area: top) {
+  .tooltipAnchor {
+    anchor-name: --dashboard-tooltip;
+  }
+
+  .tooltipMain {
+    position-anchor: --dashboard-tooltip;
+    /* below, starting at the cursor. Flips above, or to end at the cursor, if there isn't room. */
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    /* same as TOOLTIP_GAP_PX */
+    margin-block: 4px;
+  }
 }

@@ -48,7 +48,5 @@ graph TD
     Dashboard --> Section
     Section --> ItemGrid
     ItemGrid --> ItemRow
-    Section --> AddButtons
     Header --> Button
-    AddButtons --> Button
   ```

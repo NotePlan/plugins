@@ -3,7 +3,7 @@
 // PerspectivesTable Component
 // Displays a table of settings for multiple perspectives.
 // Users can edit settings for each perspective.
-// Last updated 2026-12-13 for v2.7.0.b7 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //------------------------------------------------------------------------------
 
 // TODO: Something really strange happens if you "Apply" a perspective that has been modified but then click "Cancel".
@@ -183,7 +183,7 @@ const PerspectivesTable = ({ perspectives, settingDefs, onSave, onCancel, labelP
                         // className="PCButton apply-button"
                         className="HAButton apply-button"
                         onClick={() => handleApplyModifications(index, true)}
-                        title={`Apply the unsaved modifications to '${perspective.name}'`}
+                        data-tooltip={`Apply the unsaved modifications to '${perspective.name}'`}
                       >
                         {`< Save`}
                       </button>
@@ -191,7 +191,7 @@ const PerspectivesTable = ({ perspectives, settingDefs, onSave, onCancel, labelP
                         // className="PCButton revert-button"
                         className="HAButton revert-button"
                         onClick={() => handleApplyModifications(index, false)}
-                        title={`Revert to original (non-modified) settings for '${perspective.name}'`}
+                        data-tooltip={`Revert to original (non-modified) settings for '${perspective.name}'`}
                       >
                         {`Revert`}
                       </button>
@@ -228,7 +228,7 @@ const PerspectivesTable = ({ perspectives, settingDefs, onSave, onCancel, labelP
                 }
                 // For each setting, render a row with that setting in the first column and inputs for each perspective
                 return (
-                  <tr key={`setting-${settingIndex}`} title={settingDef.description || ''}>
+                  <tr key={`setting-${settingIndex}`} data-tooltip={settingDef.description || undefined}>
                     <td className="sticky-column setting-label">
                       <div className="setting-label-text">{settingDef.label}</div>
                     </td>

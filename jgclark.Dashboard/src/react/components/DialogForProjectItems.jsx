@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for Projects
 // Called by Dialog component. Supports Interactive Processing for PROJACT / PROJREVIEW.
-// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 import React, { useRef, useLayoutEffect, useState, useCallback } from 'react'
@@ -14,7 +14,7 @@ import ItemNoteLink from './ItemNoteLink.jsx'
 import { buildReactSettingsAfterIPAdvance, buildReactSettingsForIPBackNavigate, canNavigateBackInIP } from './interactiveProcessingHelpers.js'
 import { DASHBOARD_BUSY_TOAST, getTopAfterDialogGrows, releaseNarrowDialogPosition } from './taskDialogHelpers.js'
 import SmallCircularProgressIndicator from './SmallCircularProgressIndicator.jsx'
-import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
+import { labelledTooltip } from './tooltipHelpers.js'
 import { hyphenatedDateString, relativeDateFromNumber } from '@helpers/dateTime'
 import { clo, logDebug, logInfo, logWarn } from '@helpers/dev'
 import { extractModifierKeys } from '@helpers/react/reactMouseKeyboard.js'
@@ -240,7 +240,7 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
     logWarn('DialogForProjectItems', `No valid details to render (${error.message}); bailing.`)
     return null
   }
-  const { ID, itemType, filename, title, modifierKey } = validated
+  const { ID, itemType, filename, modifierKey } = validated
   if (!thisItem) {
     logWarn('DialogForProjectItems', 'Cannot find item; bailing.')
     return null
@@ -303,7 +303,8 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
     <button
       key={button.controlStr}
       className={`PCButton ${extraClassName}`}
-      title={button.description ?? ''}
+      data-tooltip={button.description}
+      aria-label={button.label === '' ? button.description : undefined}
       onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction ?? '')}
     >
       {button.icons
@@ -339,11 +340,7 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
             />
           </div>
 
-          <TooltipOnKeyPress
-            altKey={{ text: 'Open in Split View' }}
-            metaKey={{ text: 'Open in Floating Window' }}
-            label={`Project Item Dialog for ${title}`}
-          >
+          <span className="projectTitleAndReview">
             <span className="dialogItemNote">
               {thisSection != null && (
                 <ItemNoteLink
@@ -356,25 +353,25 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
               )}
             </span>
             <span className="reviewDetailsText">{reviewDetails}</span>
-          </TooltipOnKeyPress>
+          </span>
 
           <div className="dialog-top-right">
             {showIPStatus && (
               <span className="interactive-processing-status">
                 {showBackNavigate && (
-                  <button className="skip-button" onClick={handleBackNavigateClick} title="Go back to previous project">
+                  <button className="skip-button" onClick={handleBackNavigateClick} {...labelledTooltip('Go back to previous project')}>
                     <i className="fa-solid fa-backward"></i>
                   </button>
                 )}
                 <span className="ipCount">
                   <b>{ipPosition}</b> of {totalTasks}
                 </span>
-                <button className="skip-button" onClick={() => handleSkipClick(true)} title="Skip this project">
+                <button className="skip-button" onClick={() => handleSkipClick(true)} {...labelledTooltip('Skip this project')}>
                   <i className="fa-solid fa-forward"></i>
                 </button>
               </span>
             )}
-            <button className="closeButton" onClick={() => closeDialog(true)} title="Close">
+            <button className="closeButton" onClick={() => closeDialog(true)} {...labelledTooltip('Close')}>
               <i className="fa-solid fa-circle-xmark"></i>
             </button>
           </div>

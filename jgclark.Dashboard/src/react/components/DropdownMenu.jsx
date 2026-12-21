@@ -5,7 +5,7 @@
 // Note: the changes-pending message and logic was added late in 2.1.0 beta by @DBW
 // "because there were massive race conditions which would happen when you made a change and it started a refresh and then made another change and it would start another refresh, etc."
 //
-// Last updated 2026-05-25 for v2.4.0.b44 by @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -14,6 +14,7 @@
 import React, { useEffect, useRef, useState, useCallback, type Node } from 'react'
 import type { TSettingItem } from '../../types'
 import { renderItem } from '../support/uiElementRenderHelpers'
+import { labelledTooltip } from './tooltipHelpers.js'
 import '../css/DropdownMenu.css' // Import the CSS file
 import { logDebug } from '@helpers/dev'
 
@@ -40,8 +41,8 @@ type DropdownMenuProps = {
   isOpen: boolean,
   toggleMenu: () => void,
   accessKey?: string,
-  /** Native tooltip for the menu's icon (not shown over the open menu's contents). */
-  title?: string,
+  /** Tooltip for the menu's icon (not shown over the open menu's contents). */
+  tooltip?: string,
 }
 
 //--------------------------------------------------------------------------
@@ -68,7 +69,7 @@ function DropdownMenu({
   isOpen,
   toggleMenu,
   accessKey = '',
-  title,
+  tooltip,
 }: DropdownMenuProps): Node {
   //----------------------------------------------------------------------
   // Refs
@@ -189,7 +190,7 @@ function DropdownMenu({
   //----------------------------------------------------------------------
   return (
     <div accessKey={accessKey} className={`button dropdown ${className}`} ref={dropdownRef}>
-      <i className={iconClass} onClick={toggleMenu} title={title}></i>
+      <i className={iconClass} onClick={toggleMenu} {...labelledTooltip(tooltip)}></i>
       <div className={`dropdown-content  ${isOpen ? 'show' : ''}`}>
         <div className="changes-pending">{changesMade ? `Changes pending. Will be applied when you close the menu.` : ''}</div>
         <div className="column">

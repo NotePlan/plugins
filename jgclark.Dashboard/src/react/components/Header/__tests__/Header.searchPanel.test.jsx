@@ -44,7 +44,7 @@ describe('Header: Search panel', () => {
 
   test('button opens the panel, and searching sends startSearch', () => {
     const { container } = renderHeader()
-    fireEvent.click(screen.getByTitle('Open search panel'))
+    fireEvent.click(screen.getByLabelText('Open search panel'))
     expect(container.querySelector('.search-panel-container.open')).toBeInTheDocument()
 
     const input = screen.getByPlaceholderText('Search terms...')
@@ -73,7 +73,7 @@ describe('Header: Search panel', () => {
     const { container } = renderHeader()
     const getBackdrop = (): any => container.querySelector('.search-panel-backdrop')
     expect(getBackdrop()).toBeNull()
-    fireEvent.click(screen.getByTitle('Open search panel'))
+    fireEvent.click(screen.getByLabelText('Open search panel'))
     expect(getBackdrop()).toBeInTheDocument()
     fireEvent.mouseUp(getBackdrop())
     expect(getBackdrop()).toBeNull()
@@ -82,7 +82,7 @@ describe('Header: Search panel', () => {
 
   const startSearch = () => {
     const result = renderHeader()
-    fireEvent.click(screen.getByTitle('Open search panel'))
+    fireEvent.click(screen.getByLabelText('Open search panel'))
     fireEvent.change(screen.getByPlaceholderText('Search terms...'), { target: { value: 'budget' } })
     fireEvent.click(screen.getByText('Search'))
     const update = (pluginDataChanges: any) => {
@@ -125,7 +125,7 @@ describe('Header: Search panel', () => {
 
   test('each switch changes its own option', () => {
     renderHeader()
-    fireEvent.click(screen.getByTitle('Open search panel'))
+    fireEvent.click(screen.getByLabelText('Open search panel'))
     for (const label of ['Include Calendar notes', 'Apply Perspective filtering?', 'Include future items?', 'Case sensitive searching?', 'Match full words only?']) {
       fireEvent.click(screen.getByLabelText(label))
     }
@@ -142,7 +142,7 @@ describe('Header: Search panel', () => {
 
   test('switches keep their state when the panel is closed and reopened', () => {
     renderHeader()
-    fireEvent.click(screen.getByTitle('Open search panel'))
+    fireEvent.click(screen.getByLabelText('Open search panel'))
     fireEvent.click(screen.getByLabelText('Match full words only?'))
     jest.useFakeTimers()
     fireEvent.click(screen.getByText('Cancel'))
@@ -156,14 +156,14 @@ describe('Header: Search panel', () => {
     jest.useRealTimers()
     expect(screen.queryByLabelText('Match full words only?')).not.toBeInTheDocument()
     const dateSpy = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000) // get past the button's double-click guard
-    fireEvent.click(screen.getByTitle('Open search panel'))
+    fireEvent.click(screen.getByLabelText('Open search panel'))
     dateSpy.mockRestore()
     expect((screen.getByLabelText('Match full words only?'): any).checked).toBe(true)
   })
 
   test('will not search with no note types selected', () => {
     renderHeader()
-    fireEvent.click(screen.getByTitle('Open search panel'))
+    fireEvent.click(screen.getByLabelText('Open search panel'))
     fireEvent.click(screen.getByLabelText('Include Regular notes'))
     fireEvent.click(screen.getByLabelText('Include Calendar notes'))
     const input = screen.getByPlaceholderText('Search terms...')
@@ -176,7 +176,7 @@ describe('Header: Search panel', () => {
 
   test('tapping the help icon opens the help, and tapping it again or elsewhere closes it', () => {
     renderHeader()
-    fireEvent.click(screen.getByTitle('Open search panel'))
+    fireEvent.click(screen.getByLabelText('Open search panel'))
     const helpButton = screen.getByLabelText('Search help')
     const tap = (element: any) => {
       fireEvent.pointerDown(element)
@@ -202,7 +202,7 @@ describe('Header: Search panel', () => {
 
   test('has search syntax help straight after the search box', () => {
     renderHeader()
-    fireEvent.click(screen.getByTitle('Open search panel'))
+    fireEvent.click(screen.getByLabelText('Open search panel'))
     const helpButton = screen.getByLabelText('Search help')
     expect((screen.getByPlaceholderText('Search terms...').nextElementSibling: any)).toContainElement((helpButton: any))
     expect(screen.getByRole('tooltip')).toHaveTextContent(/May find in same line: termA OR termB/)

@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Small button + popup menu used inside the item dialogs (e.g. 'Later' reschedule options, 'Change type').
 // CSS is in DashboardDialog.css (.dialogMenu*)
-// Last updated 2026-11-19 for v2.6.x by @dwertheimer & @Claude
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -10,7 +10,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 export type TDialogMenuItem = {
   key: string,
   label: string,
-  title?: string,
+  tooltip?: string,
   icon?: React.Node,
   onSelect: (event: MouseEvent) => void,
 }
@@ -18,14 +18,14 @@ export type TDialogMenuItem = {
 type Props = {
   label: React.Node,
   ariaLabel: string,
-  title?: string,
+  tooltip?: string,
   items: Array<TDialogMenuItem>,
   className?: string,
   /** Which edge of the button the menu lines up with. Use 'end' for buttons near the right edge. */
   align?: 'start' | 'end',
 }
 
-const DialogMenuButton = ({ label, ariaLabel, title, items, className = '', align = 'start' }: Props): React.Node => {
+const DialogMenuButton = ({ label, ariaLabel, tooltip, items, className = '', align = 'start' }: Props): React.Node => {
   const [open, setOpen] = useState(false)
   const [openUpward, setOpenUpward] = useState(false)
   const rootRef: React$RefObject<?HTMLDivElement> = useRef <? HTMLDivElement > (null)
@@ -81,7 +81,7 @@ const DialogMenuButton = ({ label, ariaLabel, title, items, className = '', alig
         aria-label={ariaLabel}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={title ?? ''}
+        data-tooltip={tooltip}
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
         <span className="buttonLabel">{label}</span>
@@ -94,7 +94,7 @@ const DialogMenuButton = ({ label, ariaLabel, title, items, className = '', alig
               key={item.key}
               role="menuitem"
               className="dialogMenuItem"
-              title={item.title ?? ''}
+              data-tooltip={item.tooltip}
               onClick={(event) => {
                 setOpen(false)
                 item.onSelect(event)

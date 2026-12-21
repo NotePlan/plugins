@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to aggregate data and layout for the dashboard
 // Called by WebView component.
-// Last updated 2026-12-21 for v2.8.0.b4 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -29,6 +29,7 @@ import '../css/Dashboard.css'
 // JS import, not a CSS @import: rollup-plugin-postcss inlines this file. A CSS @import is left as a URL the webview cannot load.
 import '../../../../np.Shared/requiredFiles/apple-switch.css'
 import PerspectivesTable from './PerspectivesTable.jsx'
+import TooltipLayer from './TooltipLayer.jsx'
 import { clo, clof, JSP, logDebug, logError, logInfo, logWarn } from '@helpers/dev'
 import { refreshRelativeDatesISOCache } from '@helpers/NPdateTime'
 export const standardSections: Array<TSettingItem> = showSectionSettingItems
@@ -465,8 +466,8 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
         />
       </div>
       </div>
-      {/* Note: the Tooltip Portal is deliberately outside the Dashboard Container, not that it seems to have any effect on the tooltip z-index issue. */}
-      <div id="tooltip-portal"></div>
+      {/* Plain hover tooltips are for macOS only */}
+      <TooltipLayer showHoverTooltips={pluginData.platform === 'macOS'} />
     </>
   )
 }

@@ -2,13 +2,12 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Icon before an item
 // Called by TaskItem component.
-// Last updated 2026-07-29 for v2.4.0.b55, @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 import React, { useState, useEffect } from 'react'
 import type { Node } from 'react'
 import type { TActionType, TSectionItem, MessageDataObject } from '../../types.js'
 import { useAppContext } from './AppContext.jsx'
-import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
 import { extractModifierKeys } from '@helpers/react/reactMouseKeyboard.js'
 import { clo, JSP, logDebug, logInfo, logWarn } from '@helpers/dev'
 
@@ -16,15 +15,12 @@ type Props = {
   item: TSectionItem,
   respondToClicks: boolean,
   onIconClick?: (item: TSectionItem, actionType: string) => void,
-  location?: string, /* where being called from so we can make decisions (currently only #"dialog" to show/not show things) */
   iconColor?: string, /* optional CSS color override for the icon (e.g. Reminders section color) */
 }
 
-const StatusIcon = ({ item, respondToClicks, onIconClick, location, iconColor }: Props): Node => {
-  const { sendActionToPlugin, reactSettings } = useAppContext()
+const StatusIcon = ({ item, respondToClicks, onIconClick, iconColor }: Props): Node => {
+  const { sendActionToPlugin } = useAppContext()
 
-  const dialogIsOpen = reactSettings?.dialogData?.isOpen
-  const shouldShowTooltips = !dialogIsOpen || location === 'dialog'
   const isReminder = item.itemType === 'reminder'
 
   // Initial state setup for iconClassName based on the item type
@@ -152,17 +148,11 @@ const StatusIcon = ({ item, respondToClicks, onIconClick, location, iconColor }:
     </div>
   )
 
-  // TEST: trying TooltipOnKeyPress as a span item, and an equivalent empty one if there's no tooltip
-  return shouldShowTooltips ? (
-    <TooltipOnKeyPress
-      ctrlKey={{ text: isReminder ? 'Delete reminder' : 'Delete Item' }}
-      metaKey={{ text: isReminder ? 'Delete reminder' : 'Cancel Item' }}
-      label={`${item.itemType}_${item.ID}_Icon`}
-    >
+  // The tooltips for modifier keys are shown by TooltipLayer
+  return (
+    <span data-tooltip-ctrl={isReminder ? 'Delete reminder' : 'Delete Item'} data-tooltip-meta={isReminder ? 'Delete reminder' : 'Cancel Item'}>
       {renderedIcon}
-    </TooltipOnKeyPress>
-  ) : (
-    <span>{renderedIcon}</span>
+    </span>
   )
 }
 

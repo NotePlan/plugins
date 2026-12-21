@@ -7,7 +7,7 @@
 // In the raw text: Tab / Shift-Tab change indent, Return keeps the indent, Cmd/Ctrl-Return saves.
 // Indents are relative to the task, so its direct children start at the left edge.
 // Created 2026-12-06 by @dwertheimer & Claude (POC)
-// Last updated 2026-12-08 by @jgclark & Cursor (first keystroke keeps the caret in the child textarea)
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 import * as React from 'react'
@@ -18,6 +18,7 @@ import { useAppContext } from './AppContext.jsx'
 import { mapRenderedOffsetToRaw } from './taskDialogHelpers.js'
 import { getTextOffsetAtPoint } from './textOffsetAtPoint.js'
 import { usePluginRequest } from './usePluginRequest.js'
+import { labelledTooltip } from './tooltipHelpers.js'
 import { logDebug, logWarn } from '@helpers/dev'
 
 type Props = {
@@ -269,7 +270,7 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
         <button
           className="PCButton"
           aria-expanded={false}
-          title={noChildLines ? 'Add lines indented under this item' : 'Show the indented lines under this item, to add or edit them'}
+          data-tooltip={noChildLines ? 'Add lines indented under this item' : 'Show the indented lines under this item, to add or edit them'}
           onClick={() => onRequestOpen(noChildLines)}
         >
           <i className={noChildLines ? 'fa-regular fa-plus' : 'fa-regular fa-pen'}></i>
@@ -308,35 +309,35 @@ function TaskChildrenEditor({ filename, content, lineIndex, isDesktop, editReque
       />
     )
   } else {
-    body = <div className="taskEditorRendered taskChildrenRendered" title="Click to edit the raw text" onClick={handleRenderedClick} dangerouslySetInnerHTML={{ __html: renderedHtml }} />
+    body = <div className="taskEditorRendered taskChildrenRendered" data-tooltip="Click to edit the raw text" onClick={handleRenderedClick} dangerouslySetInnerHTML={{ __html: renderedHtml }} />
   }
 
   return (
     <div className={`taskEditor taskChildrenEditor ${isDirty ? 'isDirty' : ''}`}>
       {body}
       <div className="taskEditorFooter">
-        <button className="PCButton taskChildrenCloseButton" title="Hide the lines under this item" hidden={isDirty} onPointerDown={(e) => e.preventDefault()} onClick={onRequestClose}>
+        <button className="PCButton taskChildrenCloseButton" data-tooltip="Hide the lines under this item" hidden={isDirty} onPointerDown={(e) => e.preventDefault()} onClick={onRequestClose}>
           Close
         </button>
-        {/* <span className={`taskEditorStatus ${error ? 'isUrgent' : ''}`} title={error ?? ''}>
+        {/* <span className={`taskEditorStatus ${error ? 'isUrgent' : ''}`} data-tooltip={error ?? ''}>
           {error ?? (saving ? 'Saving…' : loading ? '' : lineCountLabel(draft))}
         </span> */}
         {/* Pushes Close left, and Revert / Save / the shortcut to the right-hand edge. */}
         <span className="taskEditorHint"></span>
         {/* Revert / Save / the eye stay mounted. Mounting them on the first keystroke blurred the textarea. */}
-        <button className="PCButton taskChildrenRevertButton" title="Discard your edits" hidden={!isDirty} onPointerDown={(e) => e.preventDefault()} onClick={revert}>
+        <button className="PCButton taskChildrenRevertButton" data-tooltip="Discard your edits" hidden={!isDirty} onPointerDown={(e) => e.preventDefault()} onClick={revert}>
           Revert
         </button>
-        <button className="PCButton updateItemContentButton" title="Write these lines to the note, under the item" hidden={!isDirty} disabled={saving} onPointerDown={(e) => e.preventDefault()} onClick={save}>
+        <button className="PCButton updateItemContentButton" data-tooltip="Write these lines to the note, under the item" hidden={!isDirty} disabled={saving} onPointerDown={(e) => e.preventDefault()} onClick={save}>
           Save
         </button>
         <span className="taskChildrenSaveHint" hidden={!isDirty || !isDesktop}><kbd>⌘↩</kbd> save</span>
-        <button className="PCButton" title="Read the lines from the note again" hidden={!error || isDirty} onClick={load}>
+        <button className="PCButton" data-tooltip="Read the lines from the note again" hidden={!error || isDirty} onClick={load}>
           Reload
         </button>
         <button
           className="PCButton taskRawToggleButton"
-          title={showEditor ? 'Show the text formatted' : 'Show the raw text, to edit it'}
+          {...labelledTooltip(showEditor ? 'Show the text formatted' : 'Show the raw text, to edit it')}
           hidden={isDirty || renderedHtml === '' || loading}
           onPointerDown={(e) => e.preventDefault()}
           onClick={handleRawToggleClick}

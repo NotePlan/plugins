@@ -1,7 +1,7 @@
 // @flow
 // --------------------------------------------------------------------------
 // AddToAnyNote Component - One dialog to add a task, checklist, or reminder
-// Last updated: 2026-12-13 by @jgclark & @CursorAI (Add dialog is portaled out of the compact header)
+// Last updated: 2026-12-21 for v2.8.0.b6 by @Claude
 // --------------------------------------------------------------------------
 
 import React, { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
@@ -11,6 +11,7 @@ import { useAppContext } from '../AppContext'
 import type { TSectionCode } from '../../../types'
 import { playDialogEnterAnimation } from '../dialogTransitions.js'
 import { registerOpenAddDialog, type TOpenAddDialogOptions } from './openAddDialog'
+import { labelledTooltip } from '../tooltipHelpers.js'
 import { logDebug, logError } from '@helpers/dev'
 import { pluginEnvelopeFromResponsePayload, unwrapPluginRequestData } from '@helpers/react/pluginRequestEnvelope'
 import { getElementCoordinates } from '@helpers/react/reactUtils.js'
@@ -941,7 +942,7 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
     return (
       <>
         {/* Button to open the dialog */}
-        <button ref={buttonRef} accessKey="a" className="BorderlessButton add-to-any-note-button" title="Add task, checklist, or reminder" onClick={handleOpenDialog}>
+        <button ref={buttonRef} accessKey="a" className="BorderlessButton add-to-any-note-button" {...labelledTooltip('Add task, checklist, or reminder')} onClick={handleOpenDialog}>
           <i className="fa-solid fa-circle-plus"></i>
         </button>
 

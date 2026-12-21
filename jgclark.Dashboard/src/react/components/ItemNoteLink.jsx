@@ -2,14 +2,14 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show Note Titles as clickable links. Handles Teamspace indicators and folder names.
 // Used by ItemContent and DialogFor*Items components.
-// Last updated 2026-12-04 for v2.7.0 by @jgclark
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 import React from 'react'
 import type { TSection, TSectionItem } from '../../types.js'
 import { useAppContext } from './AppContext.jsx'
-import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
 import NoteTitleLink from './NoteTitleLink.jsx'
+import { OPEN_NOTE_TOOLTIPS } from './tooltipHelpers.js'
 import { logDebug, logInfo } from '@helpers/dev'
 import { parseTeamspaceFilename, TEAMSPACE_FA_ICON } from '@helpers/teamspace'
 
@@ -42,7 +42,7 @@ function ItemNoteLink({
   suppressFolderName = false,
   normalSize = true,
 }: Props): React.Node {
-  const { reactSettings, dashboardSettings } = useAppContext()
+  const { dashboardSettings } = useAppContext()
 
   // ------ COMPUTED VALUES --------------------------------
 
@@ -86,26 +86,19 @@ function ItemNoteLink({
     return null
   }
 
+  // Single lozenge wrapping teamspace + folder + note title (icons/colors kept on children)
   return (
-    <TooltipOnKeyPress
-      altKey={{ text: 'Open in Split View' }}
-      metaKey={{ text: 'Open in Floating Window' }}
-      label={`${item.itemType}_${item.ID}_Open Note Link`}
-      enabled={!reactSettings?.dialogData?.isOpen}
-    >
-      {/* Single lozenge wrapping teamspace + folder + note title (icons/colors kept on children) */}
-      <span className={normalSize ? 'itemNoteLink' : 'itemNoteLinkSmaller'}>
-        {isFromTeamspace && teamspaceName}
-        {folderNamePart && <span className="folderName">{folderNamePart}</span>}
-        <NoteTitleLink
-          item={item}
-          noteData={noteData}
-          actionType="showNoteInEditorFromFilename"
-          iconClassName="pad-left-small margin-right"
-          showTitle={showNoteTitle}
-        />
-      </span>
-    </TooltipOnKeyPress>
+    <span className={normalSize ? 'itemNoteLink' : 'itemNoteLinkSmaller'} {...OPEN_NOTE_TOOLTIPS}>
+      {isFromTeamspace && teamspaceName}
+      {folderNamePart && <span className="folderName">{folderNamePart}</span>}
+      <NoteTitleLink
+        item={item}
+        noteData={noteData}
+        actionType="showNoteInEditorFromFilename"
+        iconClassName="pad-left-small margin-right"
+        showTitle={showNoteTitle}
+      />
+    </span>
   )
 }
 

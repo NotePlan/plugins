@@ -2,7 +2,7 @@
 //----------------------------------------------------------
 // Calendar Picker component.
 // Used in DialogFor*Items components.
-// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //----------------------------------------------------------
 import React, { useState, useEffect } from 'react'
 import { DayPicker } from 'react-day-picker'
@@ -63,7 +63,7 @@ const CalendarPicker = ({
   //----------------------------------------------------------
 
   const triggerButton = (
-    <button className="PCButton" title="Open calendar to pick a specific day" onClick={toggleDatePicker}>
+    <button className="PCButton" data-tooltip="Open calendar to pick a specific day" aria-label={buttonText === '' ? 'Pick a day' : undefined} onClick={toggleDatePicker}>
       <i className={iconClassName}></i>
       {buttonText !== '' ? <span className="buttonLabel">{buttonText}</span> : null}
     </button>

@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React dialog for Apple Reminder items (Interactive Processing + actions).
 // Edit title/notes/time, reschedule, complete / convert to today / delete / open in Reminders.
-// Last updated 2026-12-05 for v2.7.0 by @jgclark & @CursorAI (Add item opens the header Add dialog)
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 import React, { useRef, useLayoutEffect, useState, useCallback } from 'react'
@@ -14,6 +14,7 @@ import { playDialogEnterAnimation, playDialogExitAnimation } from './dialogTrans
 import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
 import { buildReactSettingsAfterIPAdvance, buildReactSettingsForIPBackNavigate, canNavigateBackInIP } from './interactiveProcessingHelpers.js'
 import { DASHBOARD_BUSY_TOAST, daysFromToday, getDueStatus, getTopAfterDialogGrows, releaseNarrowDialogPosition } from './taskDialogHelpers.js'
+import { labelledTooltip } from './tooltipHelpers.js'
 import { getAppleRemindersOpenURL } from '@helpers/NPReminders'
 import { getDateObjFromDateString, getTodaysDateHyphenated, hyphenatedDateString } from '@helpers/dateTime'
 import { logDebug, logWarn } from '@helpers/dev'
@@ -498,7 +499,8 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
     <button
       key={button.controlStr}
       className={`PCButton ${extraClassName}`}
-      title={button.description ?? ''}
+      data-tooltip={button.description}
+      aria-label={button.label === '' ? button.description : undefined}
       onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction, button.sectionCodesToRefresh ?? [])}
     >
       {button.icons
@@ -530,19 +532,19 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
           {showIPStatus && (
             <span className="interactive-processing-status">
               {showBackNavigate && (
-                <button className="skip-button" onClick={handleBackNavigateClick} title="Go back to previous item">
+                <button className="skip-button" onClick={handleBackNavigateClick} {...labelledTooltip('Go back to previous item')}>
                   <i className="fa-solid fa-backward"></i>
                 </button>
               )}
               <span className="ipCount">
                 <b>{ipPosition}</b> of {totalTasks}
               </span>
-              <button className="skip-button" onClick={() => handleSkipClick(true)} title="Skip this item">
+              <button className="skip-button" onClick={() => handleSkipClick(true)} {...labelledTooltip('Skip this item')}>
                 <i className="fa-solid fa-forward"></i>
               </button>
             </span>
           )}
-          <button className="closeButton" onClick={() => closeDialog(true)} title="Close">
+          <button className="closeButton" onClick={() => closeDialog(true)} {...labelledTooltip('Close')}>
             <i className="fa-solid fa-circle-xmark"></i>
           </button>
         </div>
@@ -585,7 +587,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
             />
           </div>
           <div className="taskEditorFooter">
-            <label className="reminderTimeField" title="Due time (optional)">
+            <label className="reminderTimeField" data-tooltip="Due time (optional)">
               <i className="fa-regular fa-clock"></i>
               <input
                 key={`time-${inputsKey}`}
@@ -611,12 +613,12 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
                     </>
                   ) : null}
                 </span>
-                <button className="PCButton taskRevertButton" title="Discard your edits" onPointerDown={(e) => e.preventDefault()} onClick={handleRevert}>
+                <button className="PCButton taskRevertButton" data-tooltip="Discard your edits" onPointerDown={(e) => e.preventDefault()} onClick={handleRevert}>
                   Revert
                 </button>
                 <button
                   className="updateItemContentButton PCButton"
-                  title="Save the text, notes and time, and keep this dialog open to make other changes"
+                  data-tooltip="Save the text, notes and time, and keep this dialog open to make other changes"
                   onPointerDown={(e) => e.preventDefault()}
                   onClick={handleSaveAndStay}
                 >
@@ -638,7 +640,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
                 <button
                   key={button.controlStr}
                   className="PCButton"
-                  title={button.description ?? ''}
+                  data-tooltip={button.description ?? ''}
                   onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction, button.sectionCodesToRefresh ?? [])}
                 >
                   <span className="buttonLabel">{button.label}</span>
@@ -659,7 +661,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
             <button
               key="unsched"
               className="PCButton"
-              title="Remove the due date from this reminder"
+              data-tooltip="Remove the due date from this reminder"
               onClick={(e) => handleButtonClick(e, 'unsched', 'rescheduleReminder', ['ITEM_ORIG_SECTION', 'REM'])}>
               <span className="buttonLabel">Unschedule</span>
             </button>
@@ -682,7 +684,7 @@ const DialogForReminderItems = ({ details: detailsMessageObject, onClose, positi
         <div className="taskDialogSection">
           <div className="taskDialogLabel">Add</div>
           <div className="taskDialogControls">
-            <button className="PCButton" title="Add task, checklist, or reminder" onClick={openAddDialogForAddItem}>
+            <button className="PCButton" data-tooltip="Add task, checklist, or reminder" onClick={openAddDialogForAddItem}>
               <i className="fa-solid fa-circle-plus"></i>
               <span className="buttonLabel">Add item</span>
             </button>

@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for tasks
 // Called by TaskItem component
-// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 // Notes:
 // - onClose & detailsMessageObject are passed down from Dashboard.jsx::handleDialogClose
@@ -20,10 +20,10 @@ import { buildReactSettingsAfterIPAdvance, ipItemsHaveBeenSkipped, withUpdatedIt
 import { DASHBOARD_BUSY_TOAST, findLatestLineContent, getCompleteThenLabel, getDueStatus, getTopAfterDialogGrows, isSkipSwipe, itemHasWeekDate, mapRenderedOffsetToRaw, releaseNarrowDialogPosition } from './taskDialogHelpers.js'
 import { canOpenAddDialog, requestOpenAddDialog } from './Header/openAddDialog'
 import { playDialogEnterAnimation as playIPEnterAnimation, playDialogExitAnimation as playIPExitAnimation } from './dialogTransitions.js'
-import TooltipOnKeyPress from './ToolTipOnModifierPress.jsx'
 import MoveToNoteDialog from './MoveToNoteDialog.jsx'
 import TaskChildrenEditor from './TaskChildrenEditor.jsx'
 import { getTextOffsetAtPoint } from './textOffsetAtPoint.js'
+import { labelledTooltip } from './tooltipHelpers.js'
 import { getTodaysDateHyphenated, hyphenatedDateString } from '@helpers/dateTime'
 import { daysBeforeDueDate } from '@helpers/dueStartDates'
 import { clo, clof, JSP, logDebug, logInfo, logWarn } from '@helpers/dev'
@@ -296,7 +296,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     logWarn('DialogForTaskItems', `No valid details to render (${error.message}); bailing.`)
     return null
   }
-  const { ID, item, itemType, para, filename, title, content, noteType, sectionCodes, modifierKey } = validated
+  const { ID, item, itemType, para, filename, content, noteType, sectionCodes, modifierKey } = validated
   if (!detailsMessageObject?.item || !item) {
     logWarn('DialogForTaskItems', 'No valid details to render; bailing.')
     return null
@@ -989,7 +989,8 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     <button
       key={button.controlStr}
       className={`PCButton ${extraClassName}`}
-      title={button.description ?? ''}
+      data-tooltip={button.description}
+      aria-label={button.label === '' ? button.description : undefined}
       onClick={(e) => handleButtonClick(e, button.controlStr, button.handlingFunction ?? '', button.sectionCodesToRefresh ?? [])}
     >
       {button.icons
@@ -1010,7 +1011,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
     <button
       key={button.controlStr}
       className="PCButton"
-      title={button.description ?? ''}
+      data-tooltip={button.description ?? ''}
       onClick={(e) => handleButtonClick(e, button.controlStr, dateChangeFunctionToUse, button.sectionCodesToRefresh ?? [])}
     >
       <span className="buttonLabel">{button.label}</span>
@@ -1049,37 +1050,31 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       >
         <div className="dialogTitle">
           <div className="preText">From:</div>
-          <TooltipOnKeyPress
-            altKey={{ text: 'Open in Split View' }}
-            metaKey={{ text: 'Open in Floating Window' }}
-            label={`Task Item Dialog for ${title}`}
-          >
-            <div className="dialogItemNote">
-              <ItemNoteLink
-                item={item}
-                thisSection={sectionCodes}
-                alwaysShowNoteTitle={true}
-                suppressTeamspaceName={false}
-              />
-            </div>
-          </TooltipOnKeyPress>
+          <div className="dialogItemNote">
+            <ItemNoteLink
+              item={item}
+              thisSection={sectionCodes}
+              alwaysShowNoteTitle={true}
+              suppressTeamspaceName={false}
+            />
+          </div>
           <div className="dialog-top-right">
             {showIPStatus && (
               <span className="interactive-processing-status">
                 {itemsHaveBeenSkipped() && (
-                  <button className="skip-button" onClick={() => handleSkipClick(false)} title="Back to skipped item">
+                  <button className="skip-button" onClick={() => handleSkipClick(false)} {...labelledTooltip('Back to skipped item')}>
                     <i className="fa-solid fa-backward"></i>
                   </button>
                 )}
                 <span className="ipCount">
                   <b>{ipPosition}</b> of {totalTasks}
                 </span>
-                <button className="skip-button" onClick={() => handleSkipClick(true)} title="Skip this item">
+                <button className="skip-button" onClick={() => handleSkipClick(true)} {...labelledTooltip('Skip this item')}>
                   <i className="fa-solid fa-forward"></i>
                 </button>
               </span>
             )}
-            <button className="closeButton" onClick={() => closeDialog(true)} title="Close">
+            <button className="closeButton" onClick={() => closeDialog(true)} {...labelledTooltip('Close')}>
               <i className="fa-solid fa-circle-xmark"></i>
             </button>
           </div>
@@ -1113,7 +1108,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
             ) : (
               <div
                 className="taskEditorRendered"
-                title="Click to edit the raw text"
+                data-tooltip="Click to edit the raw text"
                 onClick={handleRenderedTextClick}
                 dangerouslySetInnerHTML={{ __html: renderedHtml }}
               />
@@ -1124,12 +1119,12 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
               {contentHasChanged ? (
                 <>
                   <span className="taskEditorHint">{isDesktop ? <><kbd>↩</kbd> save &amp; {interactiveProcessing ? 'next' : 'close'}</> : null}</span>
-                  <button className="PCButton taskRevertButton" title="Discard your edits" onPointerDown={(e) => e.preventDefault()} onClick={handleRevert}>
+                  <button className="PCButton taskRevertButton" data-tooltip="Discard your edits" onPointerDown={(e) => e.preventDefault()} onClick={handleRevert}>
                     Revert
                   </button>
                   <button
                     className="updateItemContentButton PCButton"
-                    title={'Save the text and keep this dialog open, to make other changes'}
+                    data-tooltip={'Save the text and keep this dialog open, to make other changes'}
                     onPointerDown={(e) => e.preventDefault()}
                     onClick={handleSaveTextAndStay}
                   >
@@ -1143,7 +1138,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                   {renderedHtml !== '' ? (
                     <button
                       className="PCButton taskRawToggleButton"
-                      title={showEditor ? 'Show the text formatted' : 'Show the raw text, to edit it'}
+                      {...labelledTooltip(showEditor ? 'Show the text formatted' : 'Show the raw text, to edit it')}
                       onPointerDown={(e) => e.preventDefault()}
                       onClick={handleRawToggleClick}
                     >
@@ -1160,7 +1155,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
             <div className="taskQuickStrip">
               {completeButton ? renderActionButton(completeButton, 'quickComplete') : null}
               {visibleDateButtons.slice(0, 2).map(renderDateButton)}
-              <button className="PCButton keyboardButton" title="Hide the keyboard and show all actions" aria-label="Hide keyboard and show all actions" onClick={dismissKeyboard}>
+              <button className="PCButton keyboardButton" data-tooltip="Hide the keyboard and show all actions" aria-label="Hide keyboard and show all actions" onClick={dismissKeyboard}>
                 <i className="fa-regular fa-keyboard-down"></i>
               </button>
             </div>
@@ -1178,12 +1173,12 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                   className="laterMenu"
                   label="Later"
                   ariaLabel="Later dates"
-                  title="Re-schedule to a later week, month or quarter"
+                  tooltip="Re-schedule to a later week, month or quarter"
                   align="end"
                   items={laterButtons.map((button) => ({
                     key: button.controlStr,
                     label: button.label,
-                    title: button.description,
+                    tooltip: button.description,
                     onSelect: (e) => handleButtonClick(e, button.controlStr, dateChangeFunctionToUse, button.sectionCodesToRefresh ?? []),
                   }))}
                 />
@@ -1219,7 +1214,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                   className="changeTypeControl"
                   label="Line Type"
                   ariaLabel="Change line type"
-                  title="Change the line type of this item"
+                  tooltip="Change the line type of this item"
                   items={PARAGRAPH_TYPE_CHOICES.map((choice) => ({
                     key: choice.value,
                     label: choice.label,

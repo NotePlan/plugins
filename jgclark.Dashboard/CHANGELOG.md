@@ -3,6 +3,12 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.8.0.b6] 2026-12-21
+- Improved: All tooltips in the Dashboard and its dialogs now have the same style, instead of a mixture of our own and the standard macOS ones. And finally they don't clip at the top or sides of the window. 
+  - dev: One new `TooltipLayer` component now shows all of these tooltips, from `data-tooltip` and `data-tooltip-meta/shift/ctrl/alt` attributes. It uses CSS Anchor Positioning where available (Safari 26+), with a JS fallback. It also converts any native `title` tooltips from the shared `helpers/react` components. It replaces the `TooltipOnKeyPress` wrapper, which added 3 window listeners for every row, and re-rendered on every mouse move. 
+  - Also removed the unused `AddButtons` component.
+- Improved: Icon-only buttons now have names for VoiceOver to read out.
+
 ## [2.8.0.b5] 2026-12-21
 - Removed: The "Use Priority Cache" feature flag, as the Priority section now always uses its cache. If you had turned the flag off, the cache is now used again. A full scan of your notes is still made when there is no valid cache yet (e.g. after first install). dev: `FFlag_UsePriorityCache` is added to `RETIRED_DASHBOARD_SETTING_KEYS`, so that stored copies are removed.
 

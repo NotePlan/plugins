@@ -2,7 +2,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Renders UI elements based on their type for the dropdown menu or settings dialog.
-// Last updated 2026-10-10 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -96,7 +96,6 @@ export function renderItem({
               }
             }}
             labelPosition={labelPosition}
-            description={showDescAsTooltips ? item.description || '' : ''} // Only send the description if showDescAsTooltips is true, to show as a tooltip
             className={className}
             layout={controlEndRow ? 'control-end' : 'inline'}
           />
@@ -233,7 +232,7 @@ export function renderItem({
 
   // data-settings-key is used by SettingsDialog to scroll to the element when the gear icon is clicked
   return (
-    <div className={`ui-item ${classNameToUse}`} key={`item${index}`} title={item.description || ''} data-settings-key={item.key || ''}>
+    <div className={`ui-item ${classNameToUse}`} key={`item${index}`} data-tooltip={showDescAsTooltips && item.description ? item.description : undefined} data-settings-key={item.key || ''}>
       {element()}
       {!showDescAsTooltips && item.type !== 'hidden' && !item.handleDescriptionItself && item.description && <div className="item-description">{item.description}</div>}
     </div>

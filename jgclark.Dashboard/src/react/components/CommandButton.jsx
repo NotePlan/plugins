@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Buttons on the UI, including adding tasks and checklists to today's note
-// Last updated 2026-12-16 for v2.7.0.b10 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 import React from 'react'
@@ -86,7 +86,7 @@ function CommandButton(inputObj: ButtonProps): React.Node {
   return (
     <>
       {/* {' '} */}
-      <button className={`${className} tooltip`} data-tooltip={button.tooltip} onClick={handleButtonClick} dangerouslySetInnerHTML={{ __html: button.display }}></button>
+      <button className={className} data-tooltip={button.tooltip} onClick={handleButtonClick} dangerouslySetInnerHTML={{ __html: button.display }}></button>
     </>
   )
 }

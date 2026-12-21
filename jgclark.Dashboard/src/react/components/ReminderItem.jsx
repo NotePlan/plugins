@@ -9,13 +9,14 @@
 // Edit icon opens DialogForReminderItems (non-IP): complete / delete / open.
 // See also ARCHITECTURE-How_Stuff_Works.md -> "Reminders section".
 //
-// Last updated 2026-08-21 for v2.4.1 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 // @flow
 import React, { type Node, useCallback, useState } from 'react'
 import type { MessageDataObject, TSection, TSectionItem } from '../../types'
 import { useAppContext } from './AppContext.jsx'
 import StatusIcon from './StatusIcon.jsx'
+import { labelledTooltip } from './tooltipHelpers.js'
 import './ItemContent.css'
 import './ReminderItem.css'
 import { colorToModernSpecWithOpacity } from '@helpers/colors'
@@ -160,7 +161,7 @@ function ReminderItem({ item, thisSection }: Props): Node {
       <span className="itemNoteLinkEnd">
         <span
           className="reminderContext"
-          title={`List: ${reminder.listname}`}
+          data-tooltip={`List: ${reminder.listname}`}
           style={{ borderColor: listnameBorderColor, backgroundColor: listnameBackgroundColor }}
         >
           <i className="fa-regular fa-list pad-right" />
@@ -172,7 +173,7 @@ function ReminderItem({ item, thisSection }: Props): Node {
 
   const contentClassName = canOpenInReminders ? 'content clickTarget reminderContent' : 'content reminderContent'
   const contentEl = canOpenInReminders ? (
-    <a className={contentClassName} onClick={handleContentClick} title="Open in Reminders">
+    <a className={contentClassName} onClick={handleContentClick} data-tooltip="Open in Reminders">
       {contentParts}
     </a>
   ) : (
@@ -193,7 +194,7 @@ function ReminderItem({ item, thisSection }: Props): Node {
         <span className="taskItemMainText">
           {contentEl}
           <a className="dialogTriggerIcon">
-            <i className="fa-light fa-edit" onClick={handleClickToOpenEditDialog} title="Reminder actions"></i>
+            <i className="fa-light fa-edit" onClick={handleClickToOpenEditDialog} {...labelledTooltip('Reminder actions')}></i>
           </a>
         </span>
         {listnameEl}

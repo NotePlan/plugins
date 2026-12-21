@@ -529,14 +529,23 @@ However, in most cases it is more portable to check for screen height or width a
 ```
 
 ### Z-index CSS values for window elements
-<!-- - StatusIcon rollover MetaTooltips: 101 -->
 - modal-backdrop > div: 101
 - modal-backdrop: 100
 - sticky banner (from css.plugins.css): 100
 - Dialog: 50
-- Tooltips (::after on buttons with tooltips): 20
 - Header: 10
 - Date Picker (.rdp): 10
 - combobox-dropdown: 10
 - Dropdown Menus (e.g. filter): 5
+
+Tooltips aren't in this list, as they are shown as a popover, which is above everything else. (They only use a z-index, 1001, before Safari 17, which doesn't have popovers.)
+
+### Tooltips
+`TooltipLayer.jsx` is rendered once, and shows all the fancy tooltips. To add a tooltip, just add attributes to an element:
+- `data-tooltip`: shown on hover (macOS only)
+- `data-tooltip-meta`, `-shift`, `-ctrl` or `-alt`: shown on hover while that modifier key is held.
+
+For an icon-only control use `{...labelledTooltip('...')}` instead, which also names it for VoiceOver. Don't use native `title` tooltips. (Components in `helpers/react` still do, as they're shared with other plugins. `TooltipLayer` converts those on hover, on macOS.)
+
+It is placed by CSS Anchor Positioning (Safari 26+), or otherwise by `calcTooltipPosition()` in `tooltipHelpers.js`.
 

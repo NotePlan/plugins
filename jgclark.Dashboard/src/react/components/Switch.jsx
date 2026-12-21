@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Dashboard React component to show a simple Switch control (based on <input>, with various possible settings.
-// Last updated 2026-10-03 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 import React from 'react'
@@ -21,7 +21,6 @@ type SwitchProps = {
 
 const Switch = ({ label, checked, onChange, disabled = false, labelPosition = 'right', description = '', className = '', layout = 'inline' }: SwitchProps): React.Node => {
   // logDebug('Switch', `${disabled ? 'DISABLED ' : ''}${checked ? '' : ' NOT'} checked: '${label}'`)
-  // FIXME: Why is a tooltip still appearing when description is null?
   const input = (
     <input
       id={label}
@@ -48,7 +47,7 @@ const Switch = ({ label, checked, onChange, disabled = false, labelPosition = 'r
   }
 
   return (
-    <div className={`switch-line ${className} ${disabled ? 'disabled' : ''} ${labelPosition === 'right' ? 'label-right' : 'label-left'}`} title={description || null}>
+    <div className={`switch-line ${className} ${disabled ? 'disabled' : ''} ${labelPosition === 'right' ? 'label-right' : 'label-left'}`} data-tooltip={description || undefined}>
       {labelPosition === 'left' && labelEl}
       {input}
       {labelPosition === 'right' && labelEl}

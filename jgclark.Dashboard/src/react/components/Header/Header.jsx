@@ -2,7 +2,7 @@
 // --------------------------------------------------------------------------
 // Dashboard React component to show the Header at the top of the Dashboard window.
 // Called by Dashboard component.
-// Last updated 2026-12-19 for v2.8.0.b2 by @jgclark + @Claude
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 // --------------------------------------------------------------------------
 
 // --------------------------------------------------------------------------
@@ -27,6 +27,7 @@ import './Header.css'
 import PerspectiveSelector from './PerspectiveSelector.jsx'
 import SearchPanel from './SearchPanel.jsx'
 import useLastFullRefresh from './useLastFullRefresh.js'
+import { labelledTooltip } from '../tooltipHelpers.js'
 import { clo, logDebug, logInfo, logError } from '@helpers/dev'
 import { createRunPluginCallbackUrl } from '@helpers/general'
 
@@ -354,7 +355,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
                 onClick={handleRefreshClick(true)}
                 className={hardRefreshing ? 'HAButton hardRefreshButton hardRefreshButton--busy' : 'HAButton hardRefreshButton'}
                 aria-disabled={hardRefreshing ? 'true' : 'false'}
-                title={hardRefreshing ? 'Hard refreshing…' : 'Hard Refresh (restart whole Dashboard)'}
+                data-tooltip={hardRefreshing ? 'Hard refreshing…' : 'Hard Refresh (restart whole Dashboard)'}
               >
                 <span className="hardRefreshButtonIcon">
                   <i className="fa-regular fa-arrows-retweet"></i>
@@ -376,7 +377,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
         <div className="headerActionIconButtons">
           {/* Toggle button for the SearchPanel */}
           <div id="searchPanelButton">
-            <button className="BorderlessButton" onClick={handleSearchPanelIconClick} title={isSearchOpen ? 'Close search panel' : 'Open search panel'}>
+            <button className="BorderlessButton" onClick={handleSearchPanelIconClick} {...labelledTooltip(isSearchOpen ? 'Close search panel' : 'Open search panel')}>
               <i className={`fa-solid ${isSearchOpen ? 'fa-xmark' : 'fa-search'}`}></i>
             </button>
           </div>
@@ -392,7 +393,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
               handleSwitchChange={handleLocalSwitchChange}
               className={'feature-flags'}
               iconClass="fa-solid fa-flag"
-              title="Open Feature Flags menu"
+              tooltip="Open Feature Flags menu"
               isOpen={openDropdownMenu === 'featureFlags'}
               toggleMenu={() => handleToggleDropdownMenu('featureFlags')}
               labelPosition="left"
@@ -409,13 +410,13 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
             handleSaveInput={handleLocalSaveInput}
             className={'filter'}
             iconClass="fa-solid fa-filter"
-            title="Open Filters menu"
+            tooltip="Open Filters menu"
             isOpen={openDropdownMenu === 'filter'}
             toggleMenu={() => handleToggleDropdownMenu('filter')}
             labelPosition="left"
           />
           {/* Cog Icon for opening the settings dialog */}
-          <button accessKey="," className="dropdown BorderlessButton" onClick={() => openDialog()} title="Open Dashboard Settings dialog">
+          <button accessKey="," className="dropdown BorderlessButton" onClick={() => openDialog()} {...labelledTooltip('Open Dashboard Settings dialog')}>
             <i className="fa-solid fa-gear"></i>
           </button>
 
