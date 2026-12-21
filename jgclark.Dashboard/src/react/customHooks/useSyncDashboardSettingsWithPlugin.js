@@ -1,7 +1,9 @@
 // @flow
+// Last updated 2026-12-21 for v2.7.1 by @Claude
 
 import { useEffect, useRef } from 'react'
 import isEqual from 'lodash/isEqual'
+import { getLatestPluginData } from '../latestPluginData.js'
 import { DASHBOARD_ACTIONS } from '../reducers/actionTypes'
 import { type TPluginData } from '../../types'
 import { compareObjects, getDiff } from '@helpers/dev'
@@ -85,7 +87,9 @@ export const useSyncDashboardSettingsWithPlugin = (
         logDebug(`useSyncDashboardSettingsWithPlugin`, `NOT SENDING because perspectiveChanging=${String(pluginData.perspectiveChanging)}`,)
       } else if (pluginData?.pushFromServer?.dashboardSettings) {
         logDebug(`useSyncDashboardSettingsWithPlugin pluginData changed; pushFromServer=${JSON.stringify(pluginData.pushFromServer)} changing pushFromServer.dashboardSettings to false; not sending to server`)
-        const newPluginData = { ...pluginData, pushFromServer: { ...pluginData.pushFromServer, dashboardSettings: false } }
+        // This can run during a refresh, when React's copy can be older than what the plugin has just patched
+        const latestPluginData = getLatestPluginData(pluginData)
+        const newPluginData = { ...latestPluginData, pushFromServer: { ...latestPluginData.pushFromServer, dashboardSettings: false } }
         updatePluginData(newPluginData, `acknowledging server push`)
         // was a server push so don't need to send to server
       } else {

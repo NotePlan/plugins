@@ -2,13 +2,14 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to aggregate data and layout for the dashboard
 // Called by WebView component.
-// Last updated 2026-12-16 for v2.7.0.b11, @Claude
+// Last updated 2026-12-21 for v2.7.1 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
 // Imports
 //--------------------------------------------------------------------------
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { getLatestPluginData } from '../latestPluginData.js'
 import useRefreshTimer from '../customHooks/useRefreshTimer.jsx'
 import useWatchForResizes from '../customHooks/useWatchForResizes.jsx'
 import useDashboardRefreshScheduler from '../customHooks/useDashboardRefreshScheduler.js'
@@ -347,7 +348,8 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
     })
     if (newMaxPriority !== pluginData.currentMaxPriorityFromAllVisibleSections) {
       logDebug('Dashboard', `New max priority after sections/dashboardSettings change: ${newMaxPriority}`)
-      updatePluginData({ ...pluginData, currentMaxPriorityFromAllVisibleSections: newMaxPriority }, `Recalculated max priority: ${newMaxPriority}`)
+      // Not `...pluginData`: this runs during a refresh, when React's copy can be older than what the plugin has just patched
+      updatePluginData({ ...getLatestPluginData(pluginData), currentMaxPriorityFromAllVisibleSections: newMaxPriority }, `Recalculated max priority: ${newMaxPriority}`)
     }
   }, [sections, pluginSectionsShapeKey, dashboardSettings, pluginData.currentMaxPriorityFromAllVisibleSections])
 

@@ -3,6 +3,10 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.7.1] 2026-12-21
+### Fixed
+- After switching Perspective, a "no items to show" banner could appear before the new sections had been generated.
+
 ## [2.7.0] 2026-12-19
 ### New
 - Redesigned Edit / Interactive Processing dialogs for Tasks, Projects and Reminders, with clearer button labels and a layout that works better on smaller devices. (Thanks for the code, @dwertheimer.)
