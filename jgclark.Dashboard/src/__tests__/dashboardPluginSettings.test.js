@@ -1,5 +1,5 @@
 /* globals describe, expect, test */
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b4 by @Claude
 
 import { buildSanitizeReportLines, sanitizeDashboardPluginSettings } from '../dashboardPluginSettings.js'
 
@@ -130,7 +130,7 @@ describe(`${PLUGIN_NAME}`, () => {
           perspectiveSettings: [
             {
               name: 'Work',
-              dashboardSettings: { showFeatureFlagMenu: true, FFlag_DebugPanel: true, showTodaySection: true },
+              dashboardSettings: { showFeatureFlagMenu: true, FFlag_ShowSectionTimings: true, showTodaySection: true },
               isModified: false,
               isActive: true,
             },
@@ -140,7 +140,7 @@ describe(`${PLUGIN_NAME}`, () => {
         expect(needsWrite).toBe(true)
         expect(report.cleanedPerspectiveDefCount).toBe(1)
         expect(settings.perspectiveSettings[0].dashboardSettings.showFeatureFlagMenu).toBeUndefined()
-        expect(settings.perspectiveSettings[0].dashboardSettings.FFlag_DebugPanel).toBeUndefined()
+        expect(settings.perspectiveSettings[0].dashboardSettings.FFlag_ShowSectionTimings).toBeUndefined()
         expect(settings.perspectiveSettings[0].dashboardSettings.showTodaySection).toBe(true)
       })
 

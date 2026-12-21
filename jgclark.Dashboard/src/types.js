@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Types for Dashboard code
-// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b4 by @Claude
 //-----------------------------------------------------------------------------
 
 // Types for Settings
@@ -42,8 +42,6 @@ export type TDashboardSettings = {
 
   /* FEATURE FLAGS ------------------------------------------------------ */
   // DBW: TODO: Being more specific about "global" settings: save the searchSettings object to dashboardSettings
-  FFlag_DebugPanel?: boolean, // to show debug pane
-  FFlag_ShowTestingPanel?: boolean,
   FFlag_ForceInitialLoadForBrowserDebugging?: boolean, // to force full load in browser
   FFlag_HardRefreshButton?: boolean,
   FFlag_ShowSectionTimings?: boolean,
@@ -431,7 +429,6 @@ export type TActionType =
   | 'savePerspectiveAndSwitch'
   | 'savePerspectiveAs'
   | 'switchToPerspective'
-  | 'evaluateString'
   | 'windowReload' // Used by 'Hard Refresh' button for devs
   | 'windowResized'
   | '(not yet set)'

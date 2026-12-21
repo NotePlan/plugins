@@ -232,7 +232,7 @@ Bracket access with a general `string` on an object that has no indexer is an er
 const formats: { [string]: string } = { withDay: ' (EEE, yyyy-MM-dd)' }
 ```
 
-`console[methodName]` needs a cast. `console`'s methods are declared read-only and the object has no indexer. `PatchableConsole` in `helpers/react/DebugPanel.jsx` is the type used for that cast.
+`console[methodName]` needs a cast. `console`'s methods are declared read-only and the object has no indexer. Cast it to a type with an indexer, e.g. `(console: any): { [methodName: string]: (...args: Array<any>) => void }`.
 
 ### Parser
 

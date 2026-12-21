@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Bridging functions for Dashboard plugin -- both ways!
-// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b4 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -23,7 +23,6 @@ import {
   doCyclePriorityStateUp,
   doDeleteItem,
   doDeleteReminder,
-  doEvaluateString,
   doRescheduleReminder,
   doUpdateReminderContent,
   applyDashboardThemeToWebView,
@@ -297,10 +296,6 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
       }
       case 'addProgress': {
         result = await doAddProgressUpdate(data)
-        break
-      }
-      case 'evaluateString': {
-        result = await doEvaluateString(data)
         break
       }
       case 'windowResized': {
