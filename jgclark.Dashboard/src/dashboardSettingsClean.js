@@ -3,7 +3,7 @@
 // Clean dashboard settings objects (per-perspective strip list).
 // Extracted from perspectiveHelpers.js to avoid circular imports with
 // dashboardPluginSettings.js / dashboardHelpers.js.
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b5 by @Claude
 //-----------------------------------------------------------------------------
 
 import { RETIRED_DASHBOARD_SETTING_KEYS } from './constants'
@@ -13,12 +13,6 @@ import { normalizePreferredWindowType } from './preferredWindowType'
 import { getTagSectionDetails } from './react/components/Section/sectionHelpers'
 import type { TDashboardSettings, TDashboardSettingsIn, TSection, TPerspectiveSettings } from './types'
 import { logDebug, logError } from '@helpers/dev'
-
-/** Priority note-index cache is used unless FFlag_UsePriorityCache is explicitly false in dashboardSettings. */
-export function isPriorityCacheEnabled(dashboardSettings: TDashboardSettingsIn): boolean {
-  return dashboardSettings?.FFlag_UsePriorityCache !== false
-}
-
 
 /**
  * Build strip patterns for keys that belong in top-level dashboardSettings only (not in perspective defs), or no longer belong anywhere.

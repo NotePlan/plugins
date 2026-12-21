@@ -327,7 +327,7 @@ Additionally, synthetic sections (e.g. `WINS`) are stripped from pluginData in t
 
 The Priority section has no NotePlan API equivalent of `DataStore.listOverdueTasks()`, so discovery historically walked every non-special project note plus past calendar notes (~11s on a large vault for a few dozen hits). From 2.5.0.b2, Dashboard keeps a **plugin-local filename index** of notes that contain at least one **open, unscheduled, priority>0** paragraph (same membership rule as `getOpenPriorityItems` in `dataGenerationPriority.js`).
 
-Implementation: `src/priorityNoteIndexCache.js`. Consumed by `getRelevantPriorityTasks()` when Priority cache is enabled (default -- **on** unless `FFlag_UsePriorityCache: false` in top-level `dashboardSettings`).
+Implementation: `src/priorityNoteIndexCache.js`. Always used by `getRelevantPriorityTasks()`. (Before 2.8.0.b5 it could be turned off with `FFlag_UsePriorityCache`.)
 
 ### Cache file
 

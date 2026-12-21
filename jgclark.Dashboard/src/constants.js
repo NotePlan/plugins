@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Constants for Dashboard code.
 // Check each of them when adding a new Section.
-// Last updated 2026-12-21 for v2.8.0.b4 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b5 by @Claude
 //-----------------------------------------------------------------------------
 import pluginJson from '../plugin.json'
 import type { TSearchFilterOptions, TSearchPanelOptions, TSectionDetails, TSectionCode } from './types'
@@ -114,7 +114,7 @@ export const ITEM_CONGRATS_FA_ICON_CLASS = 'fa-light fa-champagne-glasses'
  * Dashboard settings that no longer exist. Any stored values are removed, from both the live dashboardSettings and every
  * Perspective's copy, whenever settings are next saved (which includes plugin update). See dashboardSettingsClean.js.
  */
-export const RETIRED_DASHBOARD_SETTING_KEYS: Array<string> = ['applyCurrentFilteringToSearch', 'dontSearchFutureItems', 'FFlag_DebugPanel', 'FFlag_ShowSearchPanel', 'FFlag_ShowTestingPanel', 'showInfoSection']
+export const RETIRED_DASHBOARD_SETTING_KEYS: Array<string> = ['applyCurrentFilteringToSearch', 'dontSearchFutureItems', 'FFlag_DebugPanel', 'FFlag_ShowSearchPanel', 'FFlag_ShowTestingPanel', 'FFlag_UsePriorityCache', 'showInfoSection']
 
 /**
  * Dashboard setting keys that can change without re-fetching section item lists.

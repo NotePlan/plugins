@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Types for Dashboard code
-// Last updated 2026-12-21 for v2.8.0.b4 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b5 by @Claude
 //-----------------------------------------------------------------------------
 
 // Types for Settings
@@ -45,7 +45,6 @@ export type TDashboardSettings = {
   FFlag_ForceInitialLoadForBrowserDebugging?: boolean, // to force full load in browser
   FFlag_HardRefreshButton?: boolean,
   FFlag_ShowSectionTimings?: boolean,
-  FFlag_UsePriorityCache?: boolean, // Priority note-index cache; on unless explicitly false
 
   /* SETTINGS THAT ARE CALCULATED AND PASSED BY THE PLUGIN ------------- */
   defaultFileExtension?: string,

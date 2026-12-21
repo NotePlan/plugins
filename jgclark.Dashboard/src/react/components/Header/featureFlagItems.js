@@ -1,5 +1,5 @@
 // @flow
-// Last updated 2026-12-21 for v2.8.0.b4 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b5 by @Claude
 
 import type { TSettingItem, TDashboardSettings } from '../../../types.js'
 
@@ -14,7 +14,6 @@ const featureFlagSettingDefs: $ReadOnlyArray<{|
     description: 'Rather than incremental section loading, force full initial load. Mostly useful for testing full data in a browser.',
   },
   { key: 'FFlag_HardRefreshButton', label: 'Show Hard Refresh Button', description: 'Show button that does a full window reload with changed React components and data' },
-  { key: 'FFlag_UsePriorityCache', label: 'Use Priority Cache', description: 'Use Priority note-index cache to speed up the Priority section (avoids full vault scan)' },
   { key: 'FFlag_ShowSectionTimings', label: 'Show Section Timings', description: 'Show timings for how long it took to generate sections' },
 ]
 
@@ -23,10 +22,7 @@ export const createFeatureFlagItems = (dashboardSettings: TDashboardSettings): A
     label: setting.label,
     key: setting.key,
     type: 'switch',
-    checked:
-      setting.key === 'FFlag_UsePriorityCache'
-        ? dashboardSettings[setting.key] !== false
-        : Boolean(dashboardSettings[setting.key]),
+    checked: Boolean(dashboardSettings[setting.key]),
     description: setting.description,
   }))
 }

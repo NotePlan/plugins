@@ -3,6 +3,9 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.8.0.b5] 2026-12-21
+- Removed: The "Use Priority Cache" feature flag, as the Priority section now always uses its cache. If you had turned the flag off, the cache is now used again. A full scan of your notes is still made when there is no valid cache yet (e.g. after first install). dev: `FFlag_UsePriorityCache` is added to `RETIRED_DASHBOARD_SETTING_KEYS`, so that stored copies are removed.
+
 ## [2.8.0.b4] 2026-12-21
 - Removed: The "Show Debug Panel" and "Show Testing Pane" feature flags, and the Debug Panel they controlled. dev: also removed its in-window test suite, the `evaluateString` bridge action that ran JS sent by those tests, and the shared components in `helpers/react` and `helpers/testing` that nothing else used. `FFlag_DebugPanel` and `FFlag_ShowTestingPanel` are added to `RETIRED_DASHBOARD_SETTING_KEYS`, so that stored copies are removed.
 
