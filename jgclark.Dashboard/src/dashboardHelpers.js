@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions
-// Last updated 2026-12-16 for v2.7.0.b10 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -1057,7 +1057,7 @@ export function getListOfEnabledSections(config: TDashboardSettings): Array<TSec
   if (hasAnyEnabledTagToShow(config)) sectionsToShow.push('TAG')
   if (config.showOverdueSection) sectionsToShow.push('OVERDUE')
   if (config.showPrioritySection) sectionsToShow.push('PRIORITY')
-  if (config.showInfoSection) sectionsToShow.push('INFO')
+  if (config.showNotesSection) sectionsToShow.push('NOTES')
   sectionsToShow.push('SEARCH')
   logDebug('getListOfEnabledSections', `sectionsToShow: ${String(sectionsToShow)}`)
   return sectionsToShow
@@ -1100,7 +1100,7 @@ export function rereadParagraph(para: TParagraph): TParagraph {
  * @param {TNote} note
  * @returns {TLinkedNoteIconInfo}
  */
-function getLinkedNoteIconInfoFromNote(note: TNote): TLinkedNoteIconInfo {
+export function getLinkedNoteIconInfoFromNote(note: TNote): TLinkedNoteIconInfo {
   const info: TLinkedNoteIconInfo = { filename: note.filename }
   try {
     const FMAttributes: { [key: string]: string } = getFrontmatterAttributes(note)

@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Settings for the dashboard - loaded/set in React Window
-// Last updated 2026-12-19 for v2.8.0.b2 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //-----------------------------------------------------------------------------
 
 import { DEFAULT_SECTION_DISPLAY_ORDER } from './constants.js'
@@ -490,6 +490,24 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
     description: 'If enabled, only projects that have at least one next action will be shown in the Active Projects section. This includes any "Sequential" Projects with open tasks.',
     type: 'switch',
     default: false,
+  },
+  {
+    type: 'separator',
+  },
+  {
+    type: 'heading',
+    iconClass: 'fa-regular fa-file-lines',
+    label: 'Notes Section',
+    description: "This will show the content of a specified note. Only the body of the note is shown, not its title or any frontmatter."
+  },
+  {
+    key: 'notesSectionFilename',
+    label: 'Filename of note to show',
+    description:
+      "The filename of the note to show, including any folders and the file extension, e.g. 'Work/Current focus.md'. If left blank, there is no note to show, and so no Notes section. (You also need to turn on 'Show Notes' in the Filter menu.)",
+    type: 'input',
+    default: '',
+    compactDisplay: true,
   },
   {
     type: 'separator',

@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Constants for Dashboard code.
 // Check each of them when adding a new Section.
-// Last updated 2026-12-19 for v2.8.0.b2 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //-----------------------------------------------------------------------------
 import pluginJson from '../plugin.json'
 import type { TSearchFilterOptions, TSearchPanelOptions, TSectionDetails, TSectionCode } from './types'
@@ -33,8 +33,8 @@ export const ALL_SECTION_DETAILS: Array<TSectionDetails> = [
   { sectionCode: 'PRIORITY', sectionName: 'Priority', showSettingName: 'showPrioritySection' },
   { sectionCode: 'OVERDUE', sectionName: 'Overdue', showSettingName: 'showOverdueSection' },
   { sectionCode: 'SEARCH', sectionName: 'Search', showSettingName: '' },
+  { sectionCode: 'NOTES', sectionName: 'Notes', showSettingName: 'showNotesSection' }, // off by default
   // For possible future use:
-  // { sectionCode: 'INFO', sectionName: 'Info', showSettingName: 'showInfoSection' },
   // { sectionCode: 'SAVEDSEARCH', sectionName: 'Saved Search', showSettingName: 'showSavedSearchSection' },
 ]
 
@@ -45,7 +45,7 @@ export const SECTION_CODES_FROM_ALL_PROJECTS_JSON: Array<TSectionCode> = ['PROJA
 
 export const ALL_CALENDAR_SECTION_CODES: Array<TSectionCode> = ['DT', 'DY', 'DO', 'LW', 'W', 'M', 'Q', 'Y']
 
-export const DEFAULT_SECTION_DISPLAY_ORDER = ['WHATSNEW', 'SEARCH', 'SAVEDSEARCH', 'WINS', 'TB', 'DT', 'DY', 'DO', 'LW', 'W', 'M', 'Q', 'Y', 'REM', 'TAG', 'OVERDUE', 'PRIORITY', 'PROJACT', 'PROJREVIEW', 'INFO']
+export const DEFAULT_SECTION_DISPLAY_ORDER = ['WHATSNEW', 'SEARCH', 'SAVEDSEARCH', 'NOTES', 'WINS', 'TB', 'DT', 'DY', 'DO', 'LW', 'W', 'M', 'Q', 'Y', 'REM', 'TAG', 'OVERDUE', 'PRIORITY', 'PROJACT', 'PROJREVIEW']
 
 // change this order to change which duplicate items get kept - the first on the list. Should not include 'DONT_DEDUPE_SECTION_CODES' below.
 // TB before REM/DT so timed reminders (due now) kept in Current time blocks are stripped from later sections when hideDuplicates is on.
@@ -61,10 +61,10 @@ export const SECTIONS_PRIORITY_BEFORE_TAG_WHEN_CALENDAR_FOCUS: Array<TSectionCod
 
 // Those sections we can't or shouldn't attempt to dedupe:
 // - PROJREVIEW and PROJACT as they aren't about paragraphs, but notes
-export const DONT_DEDUPE_SECTION_CODES = ['INFO', 'WHATSNEW', 'PROJACT', 'PROJREVIEW', 'SEARCH', 'SAVEDSEARCH']
+export const DONT_DEDUPE_SECTION_CODES = ['NOTES', 'WHATSNEW', 'PROJACT', 'PROJREVIEW', 'SEARCH', 'SAVEDSEARCH']
 
 // Sections whose items always flow in one column (a single prose body reads badly split across columns).
-export const SINGLE_COLUMN_SECTION_CODES: Array<TSectionCode> = ['WHATSNEW']
+export const SINGLE_COLUMN_SECTION_CODES: Array<TSectionCode> = ['NOTES', 'WHATSNEW']
 
 // Enable interactive processing for these section codes.
 // TB is Time Blocks / Timed Items / Timed Reminders (timed reminders live here).
@@ -114,7 +114,7 @@ export const ITEM_CONGRATS_FA_ICON_CLASS = 'fa-light fa-champagne-glasses'
  * Dashboard settings that no longer exist. Any stored values are removed, from both the live dashboardSettings and every
  * Perspective's copy, whenever settings are next saved (which includes plugin update). See dashboardSettingsClean.js.
  */
-export const RETIRED_DASHBOARD_SETTING_KEYS: Array<string> = ['applyCurrentFilteringToSearch', 'dontSearchFutureItems', 'FFlag_ShowSearchPanel']
+export const RETIRED_DASHBOARD_SETTING_KEYS: Array<string> = ['applyCurrentFilteringToSearch', 'dontSearchFutureItems', 'FFlag_ShowSearchPanel', 'showInfoSection']
 
 /**
  * Dashboard setting keys that can change without re-fetching section item lists.
@@ -190,6 +190,7 @@ export const DASHBOARD_SETTING_KEY_SECTION_CODES: { [string]: Array<TSectionCode
   overdueSortOrder: ['OVERDUE', 'TAG'],
   includeFutureTagMentions: ['TAG'],
   tagsToShow: ['TAG'],
+  notesSectionFilename: ['NOTES'],
   showProjectActiveOnlyWithNextActions: ['PROJACT'],
   separateSectionForReferencedNotes: ALL_CALENDAR_SECTION_CODES,
   applyIgnoreTermsToCalendarHeadingSections: ALL_CALENDAR_SECTION_CODES,
@@ -210,7 +211,7 @@ export const DASHBOARD_VISIBILITY_SETTING_TO_SECTION_CODE: { [string]: TSectionC
   showTimeBlockSection: 'TB',
   showPrioritySection: 'PRIORITY',
   showOverdueSection: 'OVERDUE',
-  showInfoSection: 'INFO',
+  showNotesSection: 'NOTES',
   showSavedSearchSection: 'SAVEDSEARCH',
   showProjectActiveSection: 'PROJACT',
   showProjectReviewSection: 'PROJREVIEW',

@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Types for Dashboard code
-// Last updated 2026-12-19 for v2.8.0.b2 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //-----------------------------------------------------------------------------
 
 // Types for Settings
@@ -106,6 +106,7 @@ export type TDashboardSettings = {
   moveSubItems: boolean,
   newTaskSectionHeading: string,
   newTaskSectionHeadingLevel: number,
+  notesSectionFilename: string, // filename of the note to show in the NOTES section. Blank = none.
   overdueSortOrder: string, // 'priority' | 'earliest' | 'most recent'
   parentChildMarkersEnabled: boolean,
   rescheduleNotMove: boolean,
@@ -133,7 +134,7 @@ export type TDashboardSettings = {
   showTomorrowSection: boolean,
   showWeekSection: boolean,
   showYesterdaySection: boolean,
-  showInfoSection: boolean,
+  showNotesSection: boolean,
   showWinsSection: boolean,
   showRemindersSection: boolean, // Filter master: Show Reminders - gates all reminder display
   showCurrentReminders: boolean, // hidden for now; inject reminders into Timed / Today / Yesterday / Tomorrow (requires showRemindersSection)
@@ -204,8 +205,8 @@ export type TDashboardPluginSettings = {
 //-----------------------------------------------------------------------------
 // Other types
 
-export type TSectionCode = 'DT' | 'DY' | 'DO' | 'W' | 'LW' | 'M' | 'Q' | 'Y' | 'WINS' | 'TAG' | 'PRIORITY' | 'OVERDUE' | 'PROJACT' | 'PROJREVIEW' | 'TB' | 'SEARCH' | 'SAVEDSEARCH' | 'INFO' | 'REM' | 'WHATSNEW'
-// Note: INFO is a new section code for v2.3.0 for testing.
+export type TSectionCode = 'DT' | 'DY' | 'DO' | 'W' | 'LW' | 'M' | 'Q' | 'Y' | 'WINS' | 'TAG' | 'PRIORITY' | 'OVERDUE' | 'PROJACT' | 'PROJREVIEW' | 'TB' | 'SEARCH' | 'SAVEDSEARCH' | 'NOTES' | 'REM' | 'WHATSNEW'
+// Note: NOTES added v2.8.0.b3 -- body of a note chosen per Perspective (replaced INFO, which was only for testing)
 // Note: WINS added v2.4.0 (TEST:) as a synthetic section built from priority-4 items in current calendar sections.
 // Note: REM added v2.5.0 from Apple Reminders
 // Note: WHATSNEW added v2.7.0.b6 -- auto-shown release notes until dismissed
@@ -248,7 +249,8 @@ export type TSection = {
   sectionItems: Array<TSectionItem>,
   FAIconClass?: string, // CSS class to show FA Icons
   sectionTitleColorPart?: string, // `sidebarX` string to use in `var(--fg-...)` color, or if not given, will default to `var(--item-icon-color)`
-  sectionFilename?: string, // filename for relevant calendar (or not given if a non-calendar section). Note: will not be a full Teamspace filepath
+  note?: TNoteForDashboard, // NOTES only: the note shown, for the link in the section heading
+  sectionFilename?: string, // filename for relevant calendar note, or the NOTES section's note (or not given for other sections). Note: will not be a full Teamspace filepath
   actionButtons?: Array<TActionButton>,
   generatedDate?: Date, // note different from lastFullRefresh on whole project
   totalCount?: number, // for when not all possible items are passed in pluginData
@@ -260,7 +262,7 @@ export type TSection = {
 
 export type TItemType = 'open' | 'checklist' | 'itemCongrats' | 'winsCongrats' | 'project' | 'projectCongrats' | 'filterIndicator' | 'offerToFilter' | 'timeblock' | 'noSearchResults' | 'info' | 'richMarkdown' | 'preLimitOverdues' | 'error' | 'reminder'
 // Note: If you add a new item type, make sure to update the ItemRow.jsx and StatusIcon.jsx components to display it properly
-// Note: richMarkdown (v2.7.0.b6) holds pre-rendered HTML for INFO / WHATSNEW
+// Note: richMarkdown (v2.7.0.b6) holds pre-rendered HTML for NOTES / WHATSNEW
 
 // an item within a section, with optional TParagraphForDashboard
 export type TSectionItem = {
@@ -271,7 +273,7 @@ export type TSectionItem = {
   project?: TProjectForDashboard,
   reminder?: TReminderForDashboard,
   message?: string, // for items that don't have a para or project or reminder
-  html?: string, // pre-rendered HTML for richMarkdown items (INFO / WHATSNEW)
+  html?: string, // pre-rendered HTML for richMarkdown items (NOTES / WHATSNEW)
   includesMermaid?: boolean, // when true, React should run Mermaid after paint
   updated?: boolean, // used to keep deletes from confusing the dialog which is waiting for updates to the same line
   // updated will be set by the copyUpdatedSectionItemData function when content is modified

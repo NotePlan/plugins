@@ -3,6 +3,12 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.8.0.b3] 2026-12-21
+- New: A Notes section, which shows the contents of a note of your choice, with its Markdown formatting. Set which note in the new "Filename of note to show" setting, which can be different for each Perspective. Then turn on "Show Notes" in the Filter menu. Both are off/blank by default. Only the body of the note is shown, not its title or any frontmatter. The note's title is shown under the section heading: click on it to open the note. By default it comes near the top, after any Search section; you can change this in "Reorder Sections".
+- Improved: If you have saved your own section order, then a section added in a later release now appears in its default position, rather than always at the end.
+- Fix: After changing a setting that affects what a section shows, that section could be refreshed using the previous value of the setting.
+- dev: The `NOTES` section replaces the unused `INFO` test section. New settings are `notesSectionFilename` and `showNotesSection`; `showInfoSection` is now in `RETIRED_DASHBOARD_SETTING_KEYS`.
+
 ## [2.8.0.b2] 2026-12-19
 - New: The Search panel now replaces the simple search bar for everyone, when you click on the search icon in the header. dev: The "Show Search Panel" feature flag is now removed, as the panel is now always available. Searches started by x-callback are unchanged. dev: also removed the `SearchBar` component, and added `FFlag_ShowSearchPanel` to `RETIRED_DASHBOARD_SETTING_KEYS`, so that stored copies are removed.
 

@@ -2,7 +2,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin main file (for React v2.0.0+)
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -93,7 +93,7 @@ function getSettableDashboardSettingDefs(): Array<TSettingItem> {
       label: `Show ${s.sectionName}`,
       key: s.showSettingName,
       type: 'switch',
-      default: s.sectionCode !== 'INFO',
+      default: s.sectionCode !== 'NOTES',
     }))
   // SEARCH has no showSettingName in ALL_SECTION_DETAILS but uses this key
   showSectionDefs.push({ label: 'Show Search', key: 'showSearchSection', type: 'switch', default: true })

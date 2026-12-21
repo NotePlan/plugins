@@ -3,7 +3,7 @@
 // Shared Markdown -> HTML helpers for Preview, Dashboard, and others.
 // Mermaid fence prep + boot scripts lifted from np.Preview; conversion via showdown
 // (same options as getNoteContentAsHTML) or full note path when a TNote is available.
-// Last updated 2026-12-18 for Dashboard v2.7.0.b12 by @jgclark + @Claude
+// Last updated 2026-12-21 for Dashboard v2.8.0.b3 by @Claude
 //--------------------------------------------------------------
 
 import showdown from 'showdown'
@@ -36,7 +36,7 @@ export type TRenderMarkdownContentOptions = {
   pluginId?: string,
   /** Extra Markdown appended after content (e.g. README footer). */
   appendFooterMarkdown?: string,
-  /** When true, prepend showdown img max-size style (default true for string path). */
+  /** When true, prepend showdown img max-size style (default true). When false, the note path's copy of that style is removed. */
   includeImgStyle?: boolean,
 }
 
@@ -257,6 +257,8 @@ export async function renderMarkdownContentToHTML(
   let html: string
   if (note) {
     html = applyThemeClassesToMarkdownHtml((await getNoteContentAsHTML(working, note)) ?? '')
+    // This style applies to every image in the window, not just this content
+    if (options.includeImgStyle === false) html = html.replace(/^<style>[^<]*<\/style>/, '')
   } else {
     html = markdownStringToHtml(working, options.includeImgStyle !== false)
     if (options.pluginId) {

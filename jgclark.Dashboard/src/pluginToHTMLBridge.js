@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Bridging functions for Dashboard plugin -- both ways!
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -497,7 +497,11 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
     }
     logTimer('bridgeClickDashboardItem', startTime, `for bridgeClickDashboardItem: "${data.actionType}" before processActionOnReturn()`, 1000)
     if (result) {
-      await processActionOnReturn(result, data) // process all actions based on result of handler
+      // The WebView's settings snapshot is from *before* the save, and would override what was just saved.
+      // So drop it, and then any section refresh reads the saved settings.
+      const dataForReturn: MessageDataObject =
+        actionType === 'dashboardSettingsChanged' && data._dashContext ? { ...data, _dashContext: { ...data._dashContext, dashboardSettings: undefined } } : data
+      await processActionOnReturn(result, dataForReturn) // process all actions based on result of handler
     } else {
       logWarn('bridgeClickDashboardItem', `false result from call`)
     }

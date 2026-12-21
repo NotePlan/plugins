@@ -1,4 +1,4 @@
-/* Layout for a Markdown body (What's New and Info share this; neither has its own stylesheet).
+/* Layout for a Markdown body (What's New and Notes share this; neither has its own stylesheet).
    Colour comes from the theme CSS already used by other sections:
    h1–h4, code/.code, b/strong, and .externalLink in Dashboard.css.
    Those rules do not set document spacing, image size, or a fenced-code box
@@ -20,7 +20,8 @@
 .richMarkdownContent {
   max-width: 100%;
   overflow-wrap: anywhere;
-  padding: 0.25rem 0.15rem 0.5rem;
+  /* padding: 0.25rem 0.15rem 0.5rem; */
+  padding: 0rem;
 }
 
 /* Headings otherwise inherit the body's line-height, which is in rem, so it is too tight for their larger text.
@@ -49,6 +50,36 @@
 
 .richMarkdownContent li {
   margin: 0.15rem 0;
+}
+
+/* Tasks and checklists in a note (Notes section). HTMLView.js puts the task icon and text in as two children. */
+.richMarkdownContent ul.task-list {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.richMarkdownContent li.task-list-item {
+  align-items: baseline;
+  column-gap: 0.5rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.richMarkdownContent li.task-list-item > ul,
+.richMarkdownContent li.task-list-item > ol {
+  grid-column: 1 / -1;
+  padding-inline-start: 1.4rem;
+}
+
+.richMarkdownContent table {
+  border-collapse: collapse;
+}
+
+.richMarkdownContent th,
+.richMarkdownContent td {
+  border: 1px solid var(--divider-color);
+  padding: 0.2rem 0.4rem;
+  text-align: left;
 }
 
 /* Release-note screenshots are wide and often sit on a white canvas. Theme CSS has no img rule.

@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Default dashboard settings (no I/O or save-path dependencies).
 // Extracted from dashboardHelpers.js to break circular imports with dashboardSettingsClean.
-// Last updated 2026-08-01 for v2.4.0.b59 by @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //-----------------------------------------------------------------------------
 
 import { ALL_SECTION_DETAILS } from './constants'
@@ -28,12 +28,12 @@ export function getDashboardSettingsDefaults(): TDashboardSettings {
   }, {})
 
   // Add section show settings from ALL_SECTION_DETAILS
-  // Most sections default to true (including REM / showRemindersSection), except INFO which defaults to false,
+  // Most sections default to true (including REM / showRemindersSection), except NOTES which defaults to false,
   // and TAG sections are handled specially (one for each tag a user wants to see).
   // Annotated accumulator: the keys are showSettingName values, which are only known at runtime.
   const sectionDefaults = ALL_SECTION_DETAILS.reduce((acc: { [string]: boolean }, section) => {
     if (section.showSettingName && section.showSettingName !== '') {
-      acc[section.showSettingName] = section.sectionCode !== 'INFO'
+      acc[section.showSettingName] = section.sectionCode !== 'NOTES'
     }
     return acc
   }, ({}: { [string]: boolean }))

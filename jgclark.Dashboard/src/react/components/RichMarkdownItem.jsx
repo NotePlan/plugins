@@ -1,9 +1,9 @@
 // @flow
 //--------------------------------------------------------------------------
-// Dashboard React component: render pre-converted Markdown HTML (INFO / WHATSNEW).
+// Dashboard React component: render pre-converted Markdown HTML (NOTES / WHATSNEW).
 // Optionally runs Mermaid after paint when the HTML includes .mermaid blocks.
 // Shows images at their 1x (Retina) width at most.
-// Last updated 2026-12-15 for v2.7.0.b8 by @jgclark + @Claude
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //--------------------------------------------------------------------------
 
 import React, { useEffect, useRef, type Node } from 'react'
@@ -65,7 +65,7 @@ function loadMermaidLibrary(): Promise<any> {
 }
 
 /**
- * Rich HTML body for INFO / What's New rows.
+ * Rich HTML body for NOTES / What's New rows.
  */
 const RichMarkdownItem = ({ html, includesMermaid = false, contentClassName = '' }: Props): Node => {
   const containerRef = useRef<?HTMLDivElement>(null)

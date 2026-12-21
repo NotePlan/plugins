@@ -12,6 +12,7 @@ This plugin provides a **dashboard window** for your NotePlan data that in one p
 - open items with an added priority
 - (from v2.4) **Wins** -- your top-priority "big rock" tasks from enabled calendar sections (optional)
 - the next Project notes ready to review (if you have the "Projects and Reviews" plugin installed)
+- (from v2.8) the contents of a note of your choice (optional)
 - plus a Search panel to show all open items that match a search.
 
 This avoids you having to keep _copying_ tasks into your Today note to see them, but instead you can _see_ them all in one place in the Dashboard window.  From there you can quickly edit, complete, cancel or move any of these items to be due on different days/week/months, with the pop-up Edit Dialog:
@@ -298,6 +299,17 @@ This finds all **unscheduled** open items with a priority set (with `>>`, `!!!`,
 
 David's advice is: "Priority tasks float to the tops of their individual sections already. And I go through all overdue tasks and handle them so that section stays small after you bite the bullet and do it once."
 
+### Notes section
+(From v2.8) This optional section shows the contents of one note, with its Markdown formatting. For example, you could use it to keep your current goals in view. Each Perspective can show a different note.
+
+To use it:
+1. set "Filename of note to show" in the Dashboard's settings (see [Notes Section settings](#notes-section-settings))
+2. turn on "Show Notes" in the Filter menu. (It is off by default.)
+
+Only the **body** of the note is shown, not its title or any frontmatter. The section is for reading only: to change the note, click on its title under the section heading to open it. Changes to the note are shown the next time the Dashboard refreshes.
+
+By default it comes near the top of the Dashboard, after any Search section. You can move it using "Reorder Sections" in the settings.
+
 ### Hide Duplicates
 When **Hide duplicates?** is on (Filter menu), the same open item is shown in only one section. Matching is by note filename + task content (or sync block ID / reminder id when present). Which section keeps the item is controlled by a fixed priority order (not necessarily the on-screen section order):
 
@@ -375,6 +387,9 @@ _The settings in the 'Moving/Scheduling Items' section are covered above_.
 - **Hide timed reminders until their due time?**: When on (default), timed reminders due later today are hidden until that time. When off, they appear in Timed Items immediately.
 - **Show Undated/Overdue Reminders?**: Show undated reminders in the Reminders section, and past-dated reminders in Overdue (and related fallbacks). Requires Filters **Show Reminders** to be on.
 
+### Notes Section settings
+- **Filename of note to show**: The note to show in the [Notes section](#notes-section) for this Perspective. Give its full filename, including any folders and the file extension, e.g. `Work/Current focus.md`. Only the body of the note is shown, not its title or any frontmatter. If left blank (the default), there is no note to show, and so no Notes section.
+
 ### Interactive Processing settings
 - Enable interactive processing for each section? If enabled, the Dashboard will display a button that will loop through all the open items in a given section and prompt you to act on them.
 - Open note and highlight task when processing? If enabled, the Dashboard will open the note in the Editor and highlight the task in the note when it is processed. If this is turned, off, you can always open the note by clicking the task title in the dialog window
@@ -443,7 +458,7 @@ Use `arg0=` followed by a comma-separated list of one or more of the following s
 | Month | `M` | Quarter | `Q` |
 | Projects | `PROJ` | Overdue | `OVERDUE` |
 | Items with Priority | `PRIORITY` | Reminders | `REM` |
-| tags / mentions from your settings | `#tag` / `@mention` | | |
+| tags / mentions from your settings | `#tag` / `@mention` | Notes | `NOTES` |
 
 You can also **set a particular setting** using `setSetting` command:
 ```
@@ -489,6 +504,8 @@ For the `setSetting` callbacks, the names of the possible settings (described ab
 | showPrioritySection | true / false |
 | showProjectActiveSection | true / false |
 | showProjectReviewSection | true / false |
+| showNotesSection | true / false |
+| notesSectionFilename | string |
 | maxItemsToShowInSection | number |
 | hideEmptySections | true / false |
 | overdueSortOrder | string |

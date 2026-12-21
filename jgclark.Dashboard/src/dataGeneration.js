@@ -1,10 +1,9 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin main function to generate data
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //-----------------------------------------------------------------------------
 
-import pluginJson from '../plugin.json'
 import type { TDashboardSettings, TParagraphForDashboard, TSearchPanelOptions, TSectionCode, TSection } from './types'
 import { ALL_SECTION_CODES } from './constants.js'
 import {
@@ -22,6 +21,7 @@ import {
   getYesterdayOpenItemParas,
   getYesterdaySectionData,
 } from './dataGenerationDays'
+import { getNotesSectionData } from './dataGenerationNotes'
 import { getOverdueSectionData } from './dataGenerationOverdue'
 import { getThisMonthSectionData, getThisQuarterSectionData, getThisYearSectionData } from './dataGenerationPeriods'
 import { getPrioritySectionData } from './dataGenerationPriority'
@@ -36,8 +36,6 @@ import { getTagSectionDetails, selectTagSectionsToGenerate } from './react/compo
 import type { TReminderDisplayById } from '@helpers/NPReminders'
 import { getNestedValue, setNestedValue } from '@helpers/dataManipulation'
 import { logDebug, logError, logInfo, logWarn, timer } from '@helpers/dev'
-import { renderMarkdownContentToHTML } from '@helpers/markdownContentToHTML'
-import { getLiveWindowRect, getStoredWindowRect, rectToString } from '@helpers/NPWindows'
 
 //-----------------------------------------------------------------
 
@@ -178,7 +176,7 @@ export async function getSomeSectionsData(
     // full refreshes and incremental merges keep it until dismissed.
     const whatsNewSection = await getWhatsNewSectionData()
     if (whatsNewSection) sections.push(whatsNewSection)
-    if (sectionCodesToGet.includes('INFO')) sections.push(...(await getInfoSectionData(config, useDemoData)))
+    if (sectionCodesToGet.includes('NOTES')) sections.push(...(await getNotesSectionData(config, useDemoData, useEditorWherePossible)))
 
     // Generate Reminders first when needed for day/TB/OVERDUE injection and/or the REM section itself.
     // Reminder date bucketing + section placement lives in reminderPlacement.js (not here).
@@ -339,53 +337,6 @@ export async function getSomeSectionsData(
     logError('getSomeSectionsData', error.message)
     return { sections: [] }
   }
-}
-
-/**
- * Get data for the Info section
- * @param {TDashboardSettings} _config
- * @param {boolean} _useDemoData?
- * @returns {Array<TSection>} data
- */
-// eslint-disable-next-line require-await
-export async function getInfoSectionData(config: TDashboardSettings, _useDemoData: boolean = false): Promise<Array<TSection>> {
-  const sections: Array<TSection> = []
-  const thisSectionCode = 'INFO'
-  const outputLines = []
-  outputLines.push(`Device name \`${NotePlan.environment.machineName}\` (${NotePlan.environment.platform}) running NP v${NotePlan.environment.versionNumber} build ${NotePlan.environment.buildVersion}, and Dashboard v${pluginJson['plugin.version']}-${pluginJson['plugin.releaseStatus']}.`)
-  outputLines.push(`Screen: ${NotePlan.environment.screenWidth}x${NotePlan.environment.screenHeight}. Window type requested: ${config?.preferredWindowType ?? '?'}`)
-  const storedWindowRect: Rect | false = getStoredWindowRect('jgclark.Dashboard.main')
-  const liveWindowRect: Rect | false = getLiveWindowRect('')
-  if (liveWindowRect) { outputLines.push(`Live window rect: \`${rectToString(liveWindowRect)}\``) }
-  outputLines.push(`Stored window rect: ${storedWindowRect ? `\`${rectToString(storedWindowRect)}\`` : 'no stored window rect'}`)
-
-  const markdown = outputLines.map((line) => `- ${line}`).join('\n')
-  const { html, includesMermaid } = await renderMarkdownContentToHTML(markdown, null, {
-    pluginId: pluginJson['plugin.id'],
-    mermaid: true,
-    includeImgStyle: false,
-  })
-
-  sections.push({
-    ID: thisSectionCode,
-    name: 'Info',
-    showSettingName: 'showInfoSection',
-    sectionCode: thisSectionCode,
-    description: 'Window Details',
-    FAIconClass: 'fa-light fa-info-circle',
-    sectionTitleColorPart: 'DefaultSectionColor',
-    sectionItems: [
-      {
-        ID: `${thisSectionCode}-body`,
-        sectionCode: thisSectionCode,
-        itemType: 'richMarkdown',
-        html,
-        includesMermaid,
-      },
-    ],
-    isReferenced: false,
-  })
-  return sections
 }
 
 //-----------------------------------------------------------------

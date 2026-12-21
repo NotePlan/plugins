@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show a whole Dashboard Section
 // Called by Dashboard component.
-// Last updated 2026-11-01 for v2.6.0.b, @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -16,6 +16,7 @@ import ItemGrid from '../ItemGrid.jsx'
 import TooltipOnKeyPress from '../ToolTipOnModifierPress.jsx'
 import { useAppContext } from '../AppContext.jsx'
 import CircularProgressBar from '../CircularProgressBar.jsx'
+import SectionNoteLink from './SectionNoteLink.jsx'
 import useSectionSortAndFilter from './useSectionSortAndFilter.jsx'
 import { countInteractiveProcessingItems, countRealSectionItems, getGeneratedDateKey, getInteractiveProcessingItems, isTBSectionVisibleInSettings } from './sectionHelpers.js'
 import { clo, getDiff, JSP, logDebug, logError, logInfo } from '@helpers/dev'
@@ -544,7 +545,7 @@ const Section = ({ section, onButtonClick }: SectionProps): React.Node => {
       <div className="sectionInfoSecondLine">
         {completionCircle}
         {/* <span id='section${section.ID}Count'>{descriptionToUse}</span> */}
-        <span className="sectionDescription">{descriptionToUse}</span>
+        {section.note ? <SectionNoteLink section={section} note={section.note} /> : <span className="sectionDescription">{descriptionToUse}</span>}
         {/* <span id='section${section.ID}TotalCount'>{totalCountString}</span> */}
       </div>
     ) : null
