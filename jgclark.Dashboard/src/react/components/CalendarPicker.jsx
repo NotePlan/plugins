@@ -2,7 +2,7 @@
 //----------------------------------------------------------
 // Calendar Picker component.
 // Used in DialogFor*Items components.
-// Last updated 2026-12-09 by @jgclark + Cursor (trigger icon on the left)
+// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
 //----------------------------------------------------------
 import React, { useState, useEffect } from 'react'
 import { DayPicker } from 'react-day-picker'
@@ -20,6 +20,8 @@ type Props = {
   shouldStartOpen?: boolean, // Default is false, so the calendar is closed when it is first rendered
   buttonText?: string, // Text shown after the icon in the trigger button
   iconClassName?: string, // Icon classes for the trigger button (callers that space icons themselves can drop the pad-* classes)
+  segmentButtons?: React.Node, // Buttons to show before the trigger button, joined with it in one .buttonSegment group. The calendar still opens below the group.
+  segmentLabel?: string, // Accessible name for that group
 }
 
 const CalendarPicker = ({
@@ -31,6 +33,8 @@ const CalendarPicker = ({
   shouldStartOpen = false,
   buttonText = '',
   iconClassName = 'fa-regular fa-calendar-plus pad-left pad-right',
+  segmentButtons,
+  segmentLabel,
 }: Props): React.Node => {
   const [selectedDate, setSelectedDate] = useState <? Date > (startingSelectedDate)
   const [isOpen, setIsOpen] = useState(shouldStartOpen)
@@ -58,12 +62,23 @@ const CalendarPicker = ({
   // Render
   //----------------------------------------------------------
 
+  const triggerButton = (
+    <button className="PCButton" title="Open calendar to pick a specific day" onClick={toggleDatePicker}>
+      <i className={iconClassName}></i>
+      {buttonText !== '' ? <span className="buttonLabel">{buttonText}</span> : null}
+    </button>
+  )
+
   return (
     <>
-      <button className="PCButton" title="Open calendar to pick a specific day" onClick={toggleDatePicker}>
-        <i className={iconClassName}></i>
-        {buttonText !== '' ? <span className="buttonLabel">{buttonText}</span> : null}
-      </button>
+      {segmentButtons ? (
+        <div className="buttonSegment" role="group" aria-label={segmentLabel}>
+          {segmentButtons}
+          {triggerButton}
+        </div>
+      ) : (
+        triggerButton
+      )}
       {isOpen && (
         <div className="dayPicker-container">
           <DayPicker

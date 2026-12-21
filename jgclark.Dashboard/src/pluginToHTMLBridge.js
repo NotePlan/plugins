@@ -31,7 +31,6 @@ import {
   doShowNoteInEditorFromFilename,
   doShowNoteInEditorFromTitle,
   doShowLineInEditorFromFilename,
-  doAddComment,
   doChangeParagraphType,
   doUnscheduleItem,
   doWindowResized,
@@ -254,10 +253,6 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
       }
       case 'changeParagraphType': {
         result = await doChangeParagraphType(data)
-        break
-      }
-      case 'addTextNote': {
-        result = await doAddComment(data)
         break
       }
       case 'cyclePriorityStateUp': {

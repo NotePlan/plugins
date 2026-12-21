@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for Projects
 // Called by Dialog component. Supports Interactive Processing for PROJACT / PROJREVIEW.
-// Last updated 2026-12-04 for v2.7.0 by @jgclark + @CursorAI
+// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
 //--------------------------------------------------------------------------
 
 import React, { useRef, useLayoutEffect, useState, useCallback } from 'react'
@@ -276,8 +276,7 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
     { label: 'Toggle Pause', controlStr: 'pause', description: 'Mark the project as paused', handlingFunction: 'togglePauseProject', icons: [{ className: 'fa-solid fa-circle-pause', position: 'left' }], notOnMobile: false },
     { label: 'Complete', controlStr: 'complete', description: 'Add @completed(...) date to project metadata and remove from review lists', handlingFunction: 'completeProject', icons: [{ className: 'fa-solid fa-circle-check', position: 'left' }], notOnMobile: false },
     { label: 'Cancel', controlStr: 'cancel', description: 'Add @cancelled(...) date to project metadata and remove from review lists', handlingFunction: 'cancelProject', icons: [{ className: 'fa-solid fa-circle-xmark', position: 'left' }], notOnMobile: false },
-    // TODO(later): I wanted this icon to be fa-solid fa-arrows-left-right-to-line, but it wasn't available when we made the build of icons.
-    { label: 'New Interval', controlStr: 'newint', description: 'Change the @review(...) interval for this project', handlingFunction: 'setNewReviewInterval', icons: [{ className: 'fa-solid fa-arrows-left-right', position: 'left' }], notOnMobile: true },
+    { label: 'New Interval', controlStr: 'newint', description: 'Change the @review(...) interval for this project', handlingFunction: 'setNewReviewInterval', icons: [{ className: 'fa-solid fa-arrows-left-right-to-line', position: 'left' }], notOnMobile: true },
   ]
 
   let progressButtons: Array<DialogButtonProps> = [
@@ -392,12 +391,6 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
             <div className="taskDialogLabel">Review</div>
             <div className="taskDialogControls">
               {reviewActionButtons.map((button) => renderActionButton(button))}
-              {reviewSkipButtons.length > 0 ? (
-                <div className="buttonSegment" role="group" aria-label="Skip review">
-                  {reviewSkipButtons.map((button) => renderActionButton(button))}
-                </div>
-              ) : null}
-              {/* TODO: Ideally combine this into the "Skip review" group above */}
               <CalendarPicker
                 onSelectDate={handleDateSelect}
                 positionFunction={repositionCalendarForPicker}
@@ -406,7 +399,9 @@ const DialogForProjectItems = ({ details: detailsMessageObject, onClose, positio
                 startingSelectedDate={new Date()}
                 shouldStartOpen={shouldStartCalendarOpen}
                 iconClassName="fa-regular fa-calendar-plus"
-                buttonText="Skip to Date"
+                buttonText="Pick date"
+                segmentButtons={reviewSkipButtons.map((button) => renderActionButton(button))}
+                segmentLabel="Skip review"
               />
             </div>
           </div>

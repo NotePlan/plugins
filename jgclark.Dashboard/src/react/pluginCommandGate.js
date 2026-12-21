@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Which Dashboard WebView commands may be queued while the plugin is busy.
 // Open-note clicks used to be dropped, so a task click during a long search did nothing.
-// Last updated 2026-12-15 for v2.7.0.b8 (#805)
+// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
 //--------------------------------------------------------------------------
 
 /**
@@ -40,7 +40,6 @@ const MUTATION_COMMANDS = [
   'updateItemContent',
   'updateReminderContent',
   'rescheduleReminder',
-  'addTextNote',
   // Project dialog actions: Interactive Processing on a Projects section has the same problem.
   'setNextReviewDate',
   'setNewReviewInterval',

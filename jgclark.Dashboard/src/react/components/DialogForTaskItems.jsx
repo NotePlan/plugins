@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Dialog for tasks
 // Called by TaskItem component
-// Last updated 2026-12-18 for v2.7.0.b12 by @jgclark & @Claude
+// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
 //--------------------------------------------------------------------------
 // Notes:
 // - onClose & detailsMessageObject are passed down from Dashboard.jsx::handleDialogClose
@@ -488,15 +488,6 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       icons: [{ className: 'fa-regular fa-square-plus', position: 'left' }],
       sectionCodesToRefresh: [],
     },
-    // TODO(later): decide whether to keep it
-    // {
-    //   label: 'Add text note',
-    //   controlStr: 'addtextnote',
-    //   description: 'Add text line(s) underneath this item',
-    //   handlingFunction: 'addTextNote',
-    //   icons: [{ className: 'fa-regular fa-comment', position: 'left' }],
-    //   sectionCodesToRefresh: ['ITEM_ORIG_SECTION'],
-    // },
   ]
 
   // Now filter out some that cannot be shown:
@@ -727,13 +718,6 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
       return
     }
     if (controlStr === 'qath' && openAddDialogForNewTask()) return
-    // Add text note asks for the text first. The text arrives on the second call, after the prompt is submitted.
-    // Add text note: type it in the lines-underneath box, which saves it with the rest of those lines
-    if (controlStr === 'addtextnote') {
-      setChildrenOpen(true)
-      setChildrenEditRequest((n) => n + 1)
-      return
-    }
     const { metaKey } = extractModifierKeys(event) // Indicates whether ⌘-key was pressed
     // clo(detailsMessageObject, 'handleButtonClick detailsMessageObject')
     const currentContent = savedContent ?? para.content
@@ -1038,12 +1022,11 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
   const outcomeButtons = otherControlButtons.filter((b) => outcomeControlStrs.includes(b.controlStr))
   const priorityButtons = otherControlButtons.filter((b) => b.controlStr === 'priup' || b.controlStr === 'pridown')
   const otherEditButtons = otherControlButtons.filter(
-    (b) => !outcomeControlStrs.includes(b.controlStr) && !b.controlStr.startsWith('pri') && b.controlStr !== 'qath' && b.controlStr !== 'addtextnote' && b.controlStr !== 'unsched',
+    (b) => !outcomeControlStrs.includes(b.controlStr) && !b.controlStr.startsWith('pri') && b.controlStr !== 'qath' && b.controlStr !== 'unsched',
   )
   // Unschedule lives on the Move row (hidden on calendar notes, where the date is the note itself)
   const unscheduleButton = otherControlButtons.find((b) => b.controlStr === 'unsched')
-  // Add item. Add text note stays in the filter so uncommenting its button puts it after Add item.
-  const addButtons = otherControlButtons.filter((b) => b.controlStr === 'qath' || b.controlStr === 'addtextnote')
+  const addItemButton = otherControlButtons.find((b) => b.controlStr === 'qath')
   const completeButton = outcomeButtons.find((b) => b.controlStr === 'completetask')
 
   const ipPosition = typeof currentIPIndex === 'number' ? currentIPIndex + 1 : 0 // 1-based position of this item in IP
@@ -1245,7 +1228,7 @@ const DialogForTaskItems = ({ details: detailsMessageObject, onClose, positionDi
                   }))}
                 />
                 {otherEditButtons.map((button) => renderActionButton(button))}
-                {addButtons.map((button) => renderActionButton(button))}
+                {addItemButton ? renderActionButton(addItemButton) : null}
               </div>
             </div>
           </div>

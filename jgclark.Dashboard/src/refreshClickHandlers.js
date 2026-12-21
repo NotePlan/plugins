@@ -3,7 +3,7 @@
 // clickHandlers.js
 // Handler functions for refresh-related dashboard clicks that come over the bridge.
 // The routing is in pluginToHTMLBridge.js/bridgeClickDashboardItem()
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b2 by @Claude
 //-----------------------------------------------------------------------------
 
 import { SYNTHETIC_SECTION_CODES, WEBVIEW_WINDOW_ID } from './constants'
@@ -21,6 +21,7 @@ import { applyDemoModeGenerationOverrides, getSomeSectionsData, sectionCodesNeed
 import { getRemindersGeneratedData, type TRemindersGeneratedData } from './dataGenerationReminders'
 import { endGeneration, tryBeginGeneration } from './generationLock'
 import { getTagSectionDetails, uniqueSectionCodes } from './react/components/Section/sectionHelpers'
+import { getProgressFlagsForSection } from './sectionProgressFlags'
 import { isTagMentionCacheGenerationScheduled } from './tagMentionCache'
 import {
   scheduleDeferredPriorityNoteIndexCacheGeneration,
@@ -156,25 +157,16 @@ export async function incrementallyRefreshSomeSections(
     // section patch so React does not redraw everything again after the last section is already on screen.
     // Also clear perspectiveChanging here so perspective-switch can reuse this path without a trailing
     // setPluginData({ perspectiveChanging: false }) that would re-serialize the full section list.
-    // On perspective switch, clear firstRun/perspectiveChanging on the *first* section so a mid-loop
-    // hang does not leave the Refresh control stuck on "Generating".
+    // Flags for the sections before the last: see getProgressFlagsForSection.
     const endFlags: TAnyObject = { refreshing: false, firstRun: false, perspectiveChanging: false }
     if (setFullRefreshDate) endFlags.lastFullRefresh = new Date()
-    const earlyClearGeneratingFlags: ?TAnyObject = skipPostRefreshHeavyWork
-      ? { firstRun: false, perspectiveChanging: false }
-      : null
     for (let i = 0; i < sectionCodes.length; i++) {
       const sectionCode = sectionCodes[i]
       logInfo(
         'incrementallyRefreshSomeSections',
         `Generating section ${String(i + 1)}/${String(sectionCodes.length)}: ${sectionCode}`,
       )
-      let extraPatch: ?TAnyObject = null
-      if (i === sectionCodes.length - 1) {
-        extraPatch = endFlags
-      } else if (i === 0 && earlyClearGeneratingFlags) {
-        extraPatch = earlyClearGeneratingFlags
-      }
+      const extraPatch = getProgressFlagsForSection(i, sectionCodes.length, skipPostRefreshHeavyWork, endFlags)
       await refreshSomeSections(
         { ...sectionDataBase, sectionCodes: [sectionCode] },
         calledByTrigger,

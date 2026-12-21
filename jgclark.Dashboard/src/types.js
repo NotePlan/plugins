@@ -363,7 +363,6 @@ export type TActionButton = {
 
 export type TActionType =
   | 'addChecklist'
-  | 'addTextNote'
   | 'addProgress'
   | 'addReminder'
   | 'addTask'

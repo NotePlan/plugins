@@ -1,6 +1,6 @@
 /**
   CSS for the items Actions Dialog
-  Last updated 2026-12-18 for v2.7.0.b12 by @jgclark + @Claude
+  Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
 
   Shared chrome, then task + project (the reminder dialog also has .taskControlDialog),
   then reminder-only overrides. Compact density is not applied to these dialogs.
@@ -1022,13 +1022,13 @@ dialog:modal {
   }
 
   .projectControlDialog {
-    /* Skip offsets: one full-width segment, labels shrink instead of overflowing the phone */
+    /* Skip offsets and Pick date: one full-width segment. Widths follow the labels, which shrink instead of overflowing the phone */
     .taskDialogControls > .buttonSegment {
       flex: 1 1 100%;
     }
 
     .buttonSegment > button {
-      flex: 1 1 0;
+      flex: 1 1 auto;
       min-width: 0;
       padding-inline: 0.3rem;
     }

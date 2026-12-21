@@ -20,6 +20,46 @@ The "Show Search Panel" feature flag option is now completed ready for testing. 
 - Changed: Dashboard searches now use the search code from v3 of the Search Extensions plugin. From NotePlan v3.18.1 this always uses NotePlan's own search syntax, including operators such as `source:` and `date:`. Note: this means `term` must now be found; use `(termA OR termB)` to find either.
 - Removed: The "Search settings" section of the Dashboard Settings dialog, and its 2 settings ("Apply current filtering to Search?" and "Don't return future items?"), as the Search panel now has switches for these. The simple search bar and x-callback searches always use what were the defaults: Perspective filtering on, and no future items. dev: stored copies of the 2 settings are removed from `dashboardSettings` and all Perspectives when settings are next saved (including on plugin update), using the new `RETIRED_DASHBOARD_SETTING_KEYS` list.
 
+## [2.7.1] 2026-12-21
+### Fixed
+- After switching Perspective, a "no items to show" banner could appear before the new sections had been generated.
+
+## [2.7.0] 2026-12-19
+### New
+- Redesigned Edit / Interactive Processing dialogs for Tasks, Projects and Reminders, with clearer button labels and a layout that works better on smaller devices. (Thanks for the code, @dwertheimer.)
+- The indented lines under a task can now be shown, added to and edited in the Task dialog.
+- The Task dialog shows the item's text formatted as on the Dashboard (links, tags and priorities). Click on it to edit the raw text.
+- On iPhone/iPad, swipe left in Interactive Processing to skip to the next item.
+- A What's New section is shown after upgrades, until you dismiss it.
+
+### Improved
+- The Task dialog offers a more useful set of "Move to" intervals, depending which calendar period the task lives in. Later dates are in a "Later" menu.
+- The Task dialog shows when the item is due, or how overdue it is.
+- The 'Add item' button in the Task and Reminder dialogs now opens the Dashboard's own Add dialog, with the right type already selected.
+- Interactive Processing now animates between items.
+- Actions clicked while the Dashboard is busy now wait their turn. If one still can't be sent, the dialog stays on that item and tells you.
+- Switching Perspective no longer makes the Projects & Reviews plugin rebuild its whole Projects List so often. (Update both plugins together.)
+
+### Changed
+- Priority markers now match the main NotePlan app: only `!`, `!!`, `!!!` and `>>` are recognised, so four or more `!`s no longer count as a priority.
+- 'Move to Note' now asks for the note and heading in the Dashboard window, rather than in the Command Bar.
+
+### Fixed
+- #tag and Search sections no longer include tasks from the `@Templates` folder. (Thanks, @dwertheimer; closes #802.)
+- Sections were not always updated after moving tasks, including with "Move all" buttons.
+- Actions could be lost when processing several items in a row, or when clicked just after the Dashboard opened.
+- After switching Perspective, sections could show items using the previous Perspective's filters until the next refresh.
+- A newly-added task could be missing from its section until a full refresh.
+- A macOS light/dark switch is now picked up when no Dashboard Theme is set.
+- Other smaller fixes and improvements.
+
+<!--
+## [2.7.0.b13] 2026-12-19
+- Improved: In the Project dialog, picking a specific next review date is now part of the 'Skip' group of buttons, and is labelled 'Pick date' to match the Task dialog.
+- Improved: The 'New Interval' button in the Project dialog has a clearer icon.
+- Improved: Clearer tooltips on the '•••' markers that show an item has indented children, or is itself a child.
+- Dev: Removed the unused code for the 'Add text note' button, which the 'Children' textarea replaced.
+
 ## [2.7.0.b12] 2026-12-18
 - Improved: The task edit dialog now offers a more useful set of "Move to" intervals, depending which Calendar period the task lives in.
 - Improved: On phones, the task dialog's "Move to" row now wraps onto a second line when needed, instead of squashing its buttons.
@@ -104,6 +144,7 @@ The "Show Search Panel" feature flag option is now completed ready for testing. 
   - Interactive Processing now animates between items, not just into the first item.
   - Opening the date picker keeps the top of the dialog where it is and only extends it downward.
   - 'New Task' now opens the Dashboard's own Add dialog instead of the Quick Capture command sheet. The button is labelled 'Add item', and on a checklist it opens with Checklist selected. 'Add item' and 'Add text note' sit on their own 'Add' row.
+-->
 
 ## [2.6.2] 2026-12-03
 - Fix: Automatic refresh could stop working if the Time Block section was on after waking the device from sleep or changing to being the foreground window. dev: A second Time Block refresh was allowed to start while the first was still running, and both then stuck the plugin thread. The idle timer also skipped a refresh when its check ran late (sleep, or the window in the background) and started the wait over.
@@ -432,8 +473,7 @@ Just the Headlines:
 ### Fixed
 - when using 'All -> Tomorrow' and similar buttons, stop trying to move child tasks, which raises errors, as they've already been moved with their parents
 - workaround for child tasks not behaving correctly on iOS
-- Made workaround for `undefined` value of NP timeblockTextMustContainString preference 
--->
+- Made workaround for `undefined` value of NP timeblockTextMustContainString preference.
 
 <!-- Removed 2.2.0 alpha and beta details -->
 
