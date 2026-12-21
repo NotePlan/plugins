@@ -2,7 +2,7 @@
 // ----------------------------------------------------------------------------
 // Dashboard plugin for NotePlan
 // Jonathan Clark
-// Last updated 2026-10-10 for v2.5.2 by @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b7 by @Claude
 // ----------------------------------------------------------------------------
 
 /**
@@ -206,9 +206,9 @@ export async function onUpdateOrInstall(): Promise<void> {
       logInfo(`onUpdateOrInstall`, `- saved settings after reminders toggle migration`)
     }
 
-    // Rebuild wantedTagMentionsList.json from every saved perspective (fixes stale file after upgrade).
+    // Rebuild wantedTagMentionsList.json from every saved perspective and the live settings (fixes stale file after upgrade).
     if (Array.isArray(newPerspectiveDefs) && newPerspectiveDefs.length > 0) {
-      updateTagMentionCacheDefinitionsFromAllPerspectives(newPerspectiveDefs)
+      updateTagMentionCacheDefinitionsFromAllPerspectives(newPerspectiveDefs, initialDashboardSettings)
       writePerspectiveScopeUnionFromDefs(newPerspectiveDefs)
     }
 

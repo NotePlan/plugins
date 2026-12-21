@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions for Perspectives
-// Last updated 2026-12-16 for v2.7.0.b9, @Claude
+// Last updated 2026-12-21 for v2.8.0.b7, @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -473,8 +473,8 @@ export function isNamedPerspectiveModified(
 export async function savePerspectiveSettings(allDefs: Array<TPerspectiveDef>): Promise<boolean> {
   try {
     logDebug(`savePerspectiveSettings saving ${allDefs.length} perspectives in DataStore.settings`)
-    // Update union of all perspectives' tagsToShow -> wantedTagMentionsList.json (also done in saveDashboardPluginSettings below)
-    updateTagMentionCacheDefinitionsFromAllPerspectives(allDefs)
+    // Note: saveDashboardPluginSettings() also updates wantedTagMentionsList.json. Don't do it here from allDefs alone, as that
+    // would drop live tags not yet saved to a perspective, and prune them from the tag cache.
     // Immutable merge: do not mutate the cached object from loadDashboardPluginSettings (that path
     // was observed to persist dashboardSettings but leave perspectiveSettings unchanged on disk).
     const res = await saveDashboardPluginSettings({

@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Load/save jgclark.Dashboard settings.json with sanitization (repair corrupt root
 // structure from array-spread bugs, double-encoded JSON, etc.).
-// Last updated 2026-12-19 for v2.8.0.b1 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b7 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -256,11 +256,12 @@ export async function saveDashboardPluginSettings(settings: any, triggerUpdateMe
     logSanitizeReport(report)
   }
 
-  // Keep wantedTagMentionsList.json in sync whenever perspective defs are persisted (union of all tagsToShow).
+  // Keep wantedTagMentionsList.json in sync whenever perspective defs are persisted (union of all tagsToShow,
+  // plus the live tagsToShow, which can hold tags not yet saved to a named perspective).
   // Note: Save Perspective uses this path directly; copy/rename/delete use savePerspectiveSettings() which also ends up here.
   const perspectiveDefs = sanitized?.perspectiveSettings
   if (Array.isArray(perspectiveDefs) && perspectiveDefs.length > 0) {
-    updateTagMentionCacheDefinitionsFromAllPerspectives(perspectiveDefs)
+    updateTagMentionCacheDefinitionsFromAllPerspectives(perspectiveDefs, sanitized.dashboardSettings)
     // Full rewrite only when folder/teamspace definitions changed, or the union file is missing.
     // A switch that only changes the active perspective does not rewrite every scope.
     syncPerspectiveScopeUnionFromDefs(previousPerspectiveDefs, perspectiveDefs)
@@ -294,7 +295,7 @@ export async function repairDashboardSettings(): Promise<void> {
     // Repair may be run only to fix a stale wantedTagMentionsList.json; refresh union from all perspective defs.
     const perspectiveDefs = settings?.perspectiveSettings
     if (Array.isArray(perspectiveDefs) && perspectiveDefs.length > 0) {
-      updateTagMentionCacheDefinitionsFromAllPerspectives(perspectiveDefs)
+      updateTagMentionCacheDefinitionsFromAllPerspectives(perspectiveDefs, settings.dashboardSettings)
     }
     
     if (!needsWrite) {

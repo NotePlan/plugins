@@ -3,6 +3,10 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.8.0.b7] 2026-12-21
+- Fix: Adding a tag or mention to the "#tag/@mention(s) to show" setting in a named Perspective now adds it to the tag cache straight away, rather than only when the Perspective is saved. Before, changing any other setting without saving the Perspective dropped the new tag from the cache again, which made its section slower to refresh.
+  - dev: `wantedTagMentionsList.json` now gets the union of all saved perspectives' `tagsToShow` and the live `dashboardSettings.tagsToShow`.
+
 ## [2.8.0.b6] 2026-12-21
 - Improved: All tooltips in the Dashboard and its dialogs now have the same style, instead of a mixture of our own and the standard macOS ones. And finally they don't clip at the top or sides of the window. 
   - dev: One new `TooltipLayer` component now shows all of these tooltips, from `data-tooltip` and `data-tooltip-meta/shift/ctrl/alt` attributes. It uses CSS Anchor Positioning where available (Safari 26+), with a JS fallback. It also converts any native `title` tooltips from the shared `helpers/react` components. It replaces the `TooltipOnKeyPress` wrapper, which added 3 window listeners for every row, and re-rendered on every mouse move. 
