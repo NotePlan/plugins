@@ -300,7 +300,9 @@ This finds all **unscheduled** open items with a priority set (with `>>`, `!!!`,
 David's advice is: "Priority tasks float to the tops of their individual sections already. And I go through all overdue tasks and handle them so that section stays small after you bite the bullet and do it once."
 
 ### Notes section
-(From v2.8) This optional section shows the contents of one note, with its Markdown formatting. For example, you could use it to keep your current goals in view. Each Perspective can show a different note.
+<img src="notes-VOTD-2.8.0.png" width="719px" margin="8px" border="1px solid grey" alt="Notes section, showing a 'Verse of the Day' note" />
+
+(From v2.8) This optional section shows the contents of one note, with its Markdown formatting. For example, you could use it to show a 'Verse of the Day' note (as above), or to keep your current goals in view. Each Perspective can show a different note.
 
 To use it:
 1. set "Filename of note to show" in the Dashboard's settings (see [Notes Section settings](#notes-section-settings))
