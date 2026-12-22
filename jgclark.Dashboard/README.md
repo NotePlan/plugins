@@ -305,8 +305,8 @@ David's advice is: "Priority tasks float to the tops of their individual section
 (From v2.8) This optional section shows the contents of one note, with its Markdown formatting. For example, you could use it to show a 'Verse of the Day' note (as above), or to keep your current goals in view. Each Perspective can show a different note.
 
 To use it:
-1. set "Filename of note to show" in the Dashboard's settings (see [Notes Section settings](#notes-section-settings))
-2. turn on "Show Notes" in the Filter menu. (It is off by default.)
+1. choose the "Note to show" in the Dashboard's settings (see [Notes Section settings](#notes-section-settings))
+2. save the settings. This also turns on "Show Notes" in the Filter menu, which is otherwise off by default. You can turn it off there at any time to hide the section.
 
 Only the **body** of the note is shown, not its title or any frontmatter. The section is for reading only: to change the note, click on its title under the section heading to open it. Changes to the note are shown the next time the Dashboard refreshes.
 
@@ -390,7 +390,7 @@ _The settings in the 'Moving/Scheduling Items' section are covered above_.
 - **Show Undated/Overdue Reminders?**: Show undated reminders in the Reminders section, and past-dated reminders in Overdue (and related fallbacks). Requires Filters **Show Reminders** to be on.
 
 ### Notes Section settings
-- **Filename of note to show**: The note to show in the [Notes section](#notes-section) for this Perspective. Give its full filename, including any folders and the file extension, e.g. `Work/Current focus.md`. Only the body of the note is shown, not its title or any frontmatter. If left blank (the default), there is no note to show, and so no Notes section.
+- **Note to show**: The note to show in the [Notes section](#notes-section) for this Perspective. Click to choose a note, or type part of its title or folder to search for it. Use the 'x' button to clear it. (In the "Edit All Perspectives" table, instead give its full filename, including any folders and the file extension, e.g. `Work/Current focus.md`.) Only the body of the note is shown, not its title or any frontmatter. If left blank (the default), there is no note to show, and so no Notes section.
 
 ### Interactive Processing settings
 - Enable interactive processing for each section? If enabled, the Dashboard will display a button that will loop through all the open items in a given section and prompt you to act on them.

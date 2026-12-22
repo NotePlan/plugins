@@ -241,6 +241,8 @@ const PerspectivesTable = ({ perspectives, settingDefs, onSave, onCancel, labelP
                       const value = perspective.dashboardSettings?.[key] ?? settingDef.default
                       const item = {
                         ...settingDef,
+                        // The shared note-chooser needs a list of all notes, which isn't loaded here. So edit the filename as text.
+                        type: settingDef.type === 'note-chooser' ? 'input' : settingDef.type,
                         value: value,
                         checked: value === true,
                         label: ' ',
