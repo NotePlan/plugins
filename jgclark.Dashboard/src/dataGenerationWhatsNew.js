@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------
 // What's New section: show release notes until dismissed for this version.
-// Last updated 2026-12-16 for v2.7.0.b11 by @Claude
+// Last updated 2026-12-22 for v2.8.0.b9 by @Claude
 //--------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -156,6 +156,7 @@ async function buildWhatsNewSection(): Promise<?TSection> {
     pluginId: pluginJson['plugin.id'],
     appendFooterMarkdown: footer,
     mermaid: true,
+    smartTypography: true,
   })
 
   const section: TSection = {

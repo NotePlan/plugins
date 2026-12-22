@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------
 // NOTES section: show the body of one note, chosen per Perspective.
-// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
+// Last updated 2026-12-22 for v2.8.0.b9 by @Claude
 //--------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -90,6 +90,7 @@ export async function getNotesSectionData(config: TDashboardSettings, useDemoDat
       pluginId: pluginJson['plugin.id'],
       mermaid: true,
       includeImgStyle: false,
+      smartTypography: true,
     })
     section.sectionItems = [
       {

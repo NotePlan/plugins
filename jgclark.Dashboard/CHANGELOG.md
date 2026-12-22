@@ -3,6 +3,9 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.8.0.b9] 2026-12-22
+- Improved: The Notes and What's New sections now improves typography for punctuation (curly quotes, en- and em-dashes).  dev: new opt-in `smartTypography` option in `getNoteContentAsHTML()` and `renderMarkdownContentToHTML()`, which uses the new `smartypants` package as a showdown extension.
+
 ## [2.8.0.b8] 2026-12-22
 - Improved: The setting for which note to show in the Notes section is now a searchable note picker, rather than having to type its filename. It is now called "Note to show". (The "Edit All Perspectives" table still uses the filename.)
 - Improved: Choosing a note for the Notes section in the settings now also turns on "Show Notes" in the Filter menu.

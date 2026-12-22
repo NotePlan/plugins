@@ -3,11 +3,11 @@
 // Shared Markdown -> HTML helpers for Preview, Dashboard, and others.
 // Mermaid fence prep + boot scripts lifted from np.Preview; conversion via showdown
 // (same options as getNoteContentAsHTML) or full note path when a TNote is available.
-// Last updated 2026-12-21 for Dashboard v2.8.0.b3 by @Claude
+// Last updated 2026-12-22 for Dashboard v2.8.0.b9 by @Claude
 //--------------------------------------------------------------
 
 import showdown from 'showdown'
-import { getNoteContentAsHTML } from '@helpers/HTMLView'
+import { getNoteContentAsHTML, smartTypographyExtension } from '@helpers/HTMLView'
 import { logWarn } from '@helpers/dev'
 
 export const MERMAID_OFFLINE_FILENAME = 'mermaid@11.16.1.min.js'
@@ -38,6 +38,8 @@ export type TRenderMarkdownContentOptions = {
   appendFooterMarkdown?: string,
   /** When true, prepend showdown img max-size style (default true). When false, the note path's copy of that style is removed. */
   includeImgStyle?: boolean,
+  /** When true, show straight quotes as curly ones, `--` as an en dash, `---` as an em dash, and `...` as an ellipsis. Default false. */
+  smartTypography?: boolean,
 }
 
 export type TRenderMarkdownContentResult = {
@@ -192,8 +194,15 @@ export function normalizeListIndentation(markdown: string): string {
   return lines.join('\n')
 }
 
-export function markdownStringToHtml(markdown: string, includeImgStyle: boolean = true): string {
-  const converter = new showdown.Converter(SHOWDOWN_CONVERTER_OPTIONS)
+/**
+ * Convert a Markdown string to HTML, without needing a note.
+ * @param {string} markdown
+ * @param {boolean} includeImgStyle? prepend the img max-size style (default true)
+ * @param {boolean} smartTypography? use curly quotes and en/em dashes (default false)
+ * @returns {string}
+ */
+export function markdownStringToHtml(markdown: string, includeImgStyle: boolean = true, smartTypography: boolean = false): string {
+  const converter = new showdown.Converter({ ...SHOWDOWN_CONVERTER_OPTIONS, extensions: smartTypography ? [smartTypographyExtension] : [] })
   let body = applyThemeClassesToMarkdownHtml(converter.makeHtml(normalizeListIndentation(markdown)))
   if (includeImgStyle) {
     body = `<style>img { background: white; max-width: 100%; max-height: 100%; }</style>${body}`
@@ -256,11 +265,11 @@ export async function renderMarkdownContentToHTML(
 
   let html: string
   if (note) {
-    html = applyThemeClassesToMarkdownHtml((await getNoteContentAsHTML(working, note)) ?? '')
+    html = applyThemeClassesToMarkdownHtml((await getNoteContentAsHTML(working, note, { smartTypography: options.smartTypography === true })) ?? '')
     // This style applies to every image in the window, not just this content
     if (options.includeImgStyle === false) html = html.replace(/^<style>[^<]*<\/style>/, '')
   } else {
-    html = markdownStringToHtml(working, options.includeImgStyle !== false)
+    html = markdownStringToHtml(working, options.includeImgStyle !== false, options.smartTypography === true)
     if (options.pluginId) {
       html = rewritePluginRelativeImageSrcs(html, options.pluginId)
     }

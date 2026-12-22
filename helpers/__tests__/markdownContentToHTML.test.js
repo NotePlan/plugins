@@ -131,3 +131,51 @@ describe('renderMarkdownContentToHTML', () => {
     expect(html).toContain("class='mermaid'")
   })
 })
+
+describe('smartTypography option', () => {
+  const note: any = { filename: 'Test/note.md', title: 'note' }
+  const render = async (markdown: string, noteToUse: any, smartTypography?: boolean): Promise<string> =>
+    (await renderMarkdownContentToHTML(markdown, noteToUse, { includeImgStyle: false, smartTypography })).html
+
+  const paths: Array<[string, any]> = [
+    ['string path', null],
+    ['note path', note],
+  ]
+  describe.each(paths)('%s', (_name: string, noteToUse: any) => {
+    test('is off by default', async () => {
+      const html = await render(`"Don't" 1--2 a---b`, noteToUse)
+      expect(html).toContain(`"Don't" 1--2 a---b`)
+    })
+
+    test('converts quotes, dashes and ellipses to Unicode characters', async () => {
+      const html = await render(`"Don't" 1--2 a---b and "**bold**" wait...`, noteToUse, true)
+      expect(html).toContain('\u201CDon\u2019t\u201D 1\u20132 a\u2014b and \u201C<strong>bold</strong>\u201D wait\u2026')
+      expect(html).not.toContain('&#8')
+    })
+
+    test('leaves code, attributes and escaped HTML alone', async () => {
+      const html = await render('`"a" -- b` &lt;x&gt; &amp; &quot;\n\n```\n"c" --- d\n```\n\n[link](https://example.com/a--b "it\'s")', noteToUse, true)
+      expect(html).toContain('<code>"a" -- b</code>')
+      expect(html).toContain('"c" --- d')
+      expect(html).toContain('href="https://example.com/a--b"')
+      expect(html).toContain('title="it\'s"')
+      expect(html).toContain('&lt;x&gt; &amp;')
+    })
+
+    test('still makes horizontal rules, tables and mermaid blocks', async () => {
+      const html = await render('one\n\n---\n\n| a | b |\n| --- | --- |\n| "c" | d |\n\n```mermaid\ngraph TD\nA-->B["x"]\n```', noteToUse, true)
+      expect(html).toContain('<hr />')
+      expect(html).toContain('<table>')
+      expect(html).toContain('\u201Cc\u201D')
+      expect(html).toContain('A-->B["x"]')
+    })
+  })
+
+  test('still styles hashtags, mentions and note links in quotes', async () => {
+    const html = await render(`"#project/one" '@bob' it's "[[Bob's note]]"`, note, true)
+    expect(html).toContain('\u201C<span class="hashtag">#project/one</span>\u201D')
+    expect(html).toContain('<span class="attag">@bob</span>')
+    expect(html).toContain('it\u2019s')
+    expect(html).toContain('<span class="underlined">Bob\u2019s note</span>')
+  })
+})

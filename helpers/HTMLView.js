@@ -2,9 +2,10 @@
 // ---------------------------------------------------------
 // HTML helper functions for use with HTMLView API
 // by @jgclark, @dwertheimer
-// Last updated 2026-12-11 by @jgclark + @CursorAI
+// Last updated 2026-12-22 by @Claude, directed by @jgclark
 // ---------------------------------------------------------
 import showdown from 'showdown' // for Markdown -> HTML from https://github.com/showdownjs/showdown
+import { smartypantsu } from 'smartypants' // for smart punctuation, output as Unicode characters
 import { getReminderMarkerColors, RE_REMIND_UUID_IN_CONTENT, type TReminderDisplayById } from '@helpers/NPReminders'
 import { hasFrontMatter } from '@helpers/NPFrontMatter'
 import { getFolderFromFilename } from '@helpers/folders'
@@ -26,6 +27,11 @@ const defaultBorderWidth = 8 // in pixels
 
 /** Default max length for truncated note-link display text (before appending …). */
 export const NOTE_LINK_DISPLAY_MAX_LENGTH = 50
+
+export type TNoteContentAsHTMLOptions = {
+  /** When true, show straight quotes as curly ones, `--` as an en dash, `---` as an em dash, and `...` as an ellipsis. Default false. */
+  smartTypography?: boolean,
+}
 
 export type TNoteLinkForDisplay = {
   fullMatch: string,
@@ -331,13 +337,54 @@ function frontmatterFieldsToTableHtml(fieldLines: Array<string>): string {
   return `<table class="frontmatter-fields"><tbody>${rowHtml}</tbody></table>`
 }
 
+// Parts of showdown's HTML output that smart punctuation must not change:
+// - `<style>` blocks
+// - MathJax: `$$...$$`, `\(...\)`, `\[...\]` and `\begin{x}...\end{x}`, but not running on into another block or code
+// - URLs shown as text
+const MATH_CONTENT = '(?:(?!</?(?:p|pre|code|li|td|th|h\\d)\\b)[\\s\\S])+?'
+const RE_NO_SMART_TYPOGRAPHY_G: RegExp = new RegExp(
+  [
+    '<style\\b[\\s\\S]*?</style>',
+    `\\$\\$${MATH_CONTENT}\\$\\$`,
+    `\\\\\\(${MATH_CONTENT}\\\\\\)`,
+    `\\\\\\[${MATH_CONTENT}\\\\\\]`,
+    `\\\\begin\\{([^}]+)\\}${MATH_CONTENT}\\\\end\\{\\1\\}`,
+    'https?://[^\\s<>"\']+',
+  ].join('|'),
+  'g',
+)
+
+/**
+ * Apply smart punctuation to HTML, leaving tags, code, CSS, MathJax and URLs alone.
+ * @param {string} html
+ * @returns {string}
+ */
+function applySmartTypography(html: string): string {
+  // Swap the protected parts for placeholders made of private-use characters, which smartypants treats as ordinary text
+  const protectedParts: Array<string> = []
+  const working = html.replace(RE_NO_SMART_TYPOGRAPHY_G, (part) => `\uE000${String(protectedParts.push(part) - 1)}\uE001`)
+  // '2' = `--` for en dash, `---` for em dash
+  return smartypantsu(working, '2').replace(/\uE000(\d+)\uE001/g, (placeholder, index) => protectedParts[Number(index)] ?? placeholder)
+}
+
+/**
+ * Showdown extension for smart punctuation: curly quotes, `--` as an en dash, `---` as an em dash, and `...` as an ellipsis.
+ * It runs on the HTML that showdown outputs, so horizontal rules, tables, tag attributes and code are left alone. So are MathJax and URLs.
+ * Uses Unicode characters, not entities (e.g. `&#8217;`), as later steps look for `#hashtags` and truncate note links.
+ * @returns {Array<{ type: string, filter: (html: string) => string }>}
+ */
+export function smartTypographyExtension(): Array<{ type: string, filter: (html: string) => string }> {
+  return [{ type: 'output', filter: applySmartTypography }]
+}
+
 /**
  * Convert a note's content to HTML and include any images as base64
  * @param {string} content
  * @param {TNote} Note
+ * @param {TNoteContentAsHTMLOptions} options?
  * @returns {string} HTML
  */
-export async function getNoteContentAsHTML(content: string, note: TNote): Promise<string> {
+export async function getNoteContentAsHTML(content: string, note: TNote, options: TNoteContentAsHTMLOptions = {}): Promise<string> {
   try {
     let lines = content?.split('\n') ?? []
 
@@ -425,6 +472,7 @@ export async function getNoteContentAsHTML(content: string, note: TNote): Promis
       metadata: false, // otherwise metadata is swallowed
       requireSpaceBeforeHeadingText: true,
       simpleLineBreaks: true, // Makes this GFM style. TODO: make an option?
+      extensions: options.smartTypography === true ? [smartTypographyExtension] : [],
     }
     const converter = new showdown.Converter(converterOptions)
     let body = converter.makeHtml(lines.join(`\n`))
