@@ -373,6 +373,9 @@ _The settings in the 'Moving/Scheduling Items' section are covered above_.
 - Indented sub-tasks are indented in the Dashboard only when their parent task is shown just above them in that section. If the parent is not in the list (filtered out, completed, in another section, or past the section limit), the sub-task is shown at the left with a small marker. A deeper sub-task stays indented under its own parent when that parent row is shown. For example:
 <img width="350px" src="parent+child-markers@2x.png" alt="Examples of Parent and Child markers"/>
 
+### Notes Section settings
+- **Note to show**: The note to show in the [Notes section](#notes-section) for this Perspective. Click to choose a note, or type part of its title or folder to search for it. Use the 'x' button to clear it. (In the "Edit All Perspectives" table, instead give its full filename, including any folders and the file extension, e.g. `Work/Current focus.md`.) Only the body of the note is shown, not its title or any frontmatter. If left blank (the default), there is no note to show, and so no Notes section.
+
 ### Tag/Mention settings
 - #tag/@mention(s) to show: If this is set as a #hashtag or @mention, then all open tasks that contain it are shown in a separate section. This is a good way to show all `#next` actions, for example. Further, this can be used to turn this into a 'deferred' section, by setting the tag to show here the same tag that is also set to be ignored in the calendar sections above. May also be more than one, separated by a comma. NOTE: These tasks will only show up in their separate section, unless you have the 'Hide Duplicates' option turned OFF.
 - Include #tag/@mention(s) scheduled to future dates? If set, then #tag/@mention(s) scheduled to future dates will be included in the Tag/Mention section. This is useful if you want to see all the #next actions, or items to discuss with `@Bob` for example.
@@ -388,9 +391,6 @@ _The settings in the 'Moving/Scheduling Items' section are covered above_.
 - **Reminder Lists to Use**: Comma-separated Apple Reminders list names for this Perspective, in the order they are shown in the Dashboard. The add-reminder dialog lists them in that order and selects the first one. Names must match exactly (after trimming). Leave blank to use the lists enabled in NotePlan's Preferences > Calendars > Reminders, in NotePlan's order. You can name lists that are disabled in NotePlan if this Perspective should include them.
 - **Hide timed reminders until their due time?**: When on (default), timed reminders due later today are hidden until that time. When off, they appear in Timed Items immediately.
 - **Show Undated/Overdue Reminders?**: Show undated reminders in the Reminders section, and past-dated reminders in Overdue (and related fallbacks). Requires Filters **Show Reminders** to be on.
-
-### Notes Section settings
-- **Note to show**: The note to show in the [Notes section](#notes-section) for this Perspective. Click to choose a note, or type part of its title or folder to search for it. Use the 'x' button to clear it. (In the "Edit All Perspectives" table, instead give its full filename, including any folders and the file extension, e.g. `Work/Current focus.md`.) Only the body of the note is shown, not its title or any frontmatter. If left blank (the default), there is no note to show, and so no Notes section.
 
 ### Interactive Processing settings
 - Enable interactive processing for each section? If enabled, the Dashboard will display a button that will loop through all the open items in a given section and prompt you to act on them.

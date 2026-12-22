@@ -373,10 +373,29 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
   },
   {
     type: 'separator',
-  }, {
+  },
+  {
+    type: 'heading',
+    iconClass: 'fa-regular fa-file-lines',
+    label: 'Notes Section',
+    description: "This will show the contents of a specified note in its own section in the Dashboard. Only the body of the note is shown, not its title or any frontmatter."
+  },
+  {
+    key: 'notesSectionFilename',
+    label: 'Note to show',
+    description:
+      "Click to choose the note to show, or type part of its title or folder to search for it. If left blank, there is no note to show, and so no Notes section. (Choosing a note also turns on 'Show Notes' in the Filter menu.)",
+    type: 'note-chooser', // saves the note's filename
+    default: '',
+    compactDisplay: true,
+  },
+  {
+    type: 'separator',
+  },
+  {
     type: 'heading',
     iconClass: 'fa-regular fa-hashtag',
-    label: 'Tag/Mention settings',
+    label: 'Tag/Mention Section(s)',
   },
   {
     key: 'tagsToShow',
@@ -490,24 +509,6 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
     description: 'If enabled, only projects that have at least one next action will be shown in the Active Projects section. This includes any "Sequential" Projects with open tasks.',
     type: 'switch',
     default: false,
-  },
-  {
-    type: 'separator',
-  },
-  {
-    type: 'heading',
-    iconClass: 'fa-regular fa-file-lines',
-    label: 'Notes Section',
-    description: "This will show the contents of a specified note in its own section in the Dashboard. Only the body of the note is shown, not its title or any frontmatter."
-  },
-  {
-    key: 'notesSectionFilename',
-    label: 'Note to show',
-    description:
-      "Click to choose the note to show, or type part of its title or folder to search for it. If left blank, there is no note to show, and so no Notes section. (Choosing a note also turns on 'Show Notes' in the Filter menu.)",
-    type: 'note-chooser', // saves the note's filename
-    default: '',
-    compactDisplay: true,
   },
   {
     type: 'separator',

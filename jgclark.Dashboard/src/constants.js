@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Constants for Dashboard code.
 // Check each of them when adding a new Section.
-// Last updated 2026-12-21 for v2.8.0.b5 by @Claude
+// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
 //-----------------------------------------------------------------------------
 import pluginJson from '../plugin.json'
 import type { TSearchFilterOptions, TSearchPanelOptions, TSectionDetails, TSectionCode } from './types'
@@ -15,6 +15,7 @@ export const WEBVIEW_WINDOW_ID = `${pluginJson['plugin.id']}.main` // will be us
 export const ALL_SECTION_DETAILS: Array<TSectionDetails> = [
   { sectionCode: 'TB', sectionName: 'Current time blocks', showSettingName: 'showTimeBlockSection' },
   { sectionCode: 'REM', sectionName: 'Reminders', showSettingName: 'showRemindersSection' },
+  { sectionCode: 'NOTES', sectionName: 'Notes', showSettingName: 'showNotesSection' }, // off by default
   { sectionCode: 'WINS', sectionName: 'Wins', showSettingName: 'showWinsSection' },
   { sectionCode: 'DT', sectionName: 'Today', showSettingName: 'showTodaySection' },
   { sectionCode: 'DY', sectionName: 'Yesterday', showSettingName: 'showYesterdaySection' },
@@ -33,7 +34,6 @@ export const ALL_SECTION_DETAILS: Array<TSectionDetails> = [
   { sectionCode: 'PRIORITY', sectionName: 'Priority', showSettingName: 'showPrioritySection' },
   { sectionCode: 'OVERDUE', sectionName: 'Overdue', showSettingName: 'showOverdueSection' },
   { sectionCode: 'SEARCH', sectionName: 'Search', showSettingName: '' },
-  { sectionCode: 'NOTES', sectionName: 'Notes', showSettingName: 'showNotesSection' }, // off by default
   // For possible future use:
   // { sectionCode: 'SAVEDSEARCH', sectionName: 'Saved Search', showSettingName: 'showSavedSearchSection' },
 ]
