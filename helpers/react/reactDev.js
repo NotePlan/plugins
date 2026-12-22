@@ -96,7 +96,7 @@ export const log = (logType: string, componentNameAndInfo: string, ...args: any[
 }
 
 /**
- * (unused for now because of new debugPanel logs)
+ * (currently unused)
  * Logs information to the console.
  * If this is in a browser, use colors to help identify each component
  * @param {string} logType - The type of log (e.g., DEBUG, ERROR).

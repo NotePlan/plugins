@@ -2,11 +2,11 @@
 //-----------------------------------------------------------------------------
 // Load/save jgclark.Dashboard settings.json with sanitization (repair corrupt root
 // structure from array-spread bugs, double-encoded JSON, etc.).
-// Last updated 2026-07-27 for v2.4.0.b55, @jgclark + @Cursor
+// Last updated 2026-12-21 for v2.8.0.b7 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
-import { cleanDashboardSettingsInAPerspective } from './dashboardSettingsClean'
+import { cleanDashboardSettingsInAPerspective, removeRetiredDashboardSettings } from './dashboardSettingsClean'
 import { parseSettings } from './shared'
 import { syncPerspectiveScopeUnionFromDefs } from './perspectiveScopeUnion'
 import { updateTagMentionCacheDefinitionsFromAllPerspectives } from './tagMentionCache'
@@ -24,10 +24,11 @@ export type TDashboardPluginSettingsSanitizeReport = {
   parsedStringDashboardSettings: boolean,
   parsedStringPerspectiveSettings: boolean,
   cleanedPerspectiveDefCount: number,
+  removedRetiredSettingKeys: Array<string>,
 }
 
 export type TDashboardPluginSettingsSanitizeOptions = {
-  /** When false (default on load), only fix file structure — do not strip perspective dashboardSettings. */
+  /** When false (default on load), only fix file structure — do not strip perspective dashboardSettings, or retired keys from the top-level dashboardSettings. */
   cleanPerspectiveDefs?: boolean,
 }
 
@@ -66,6 +67,9 @@ export function buildSanitizeReportLines(report: TDashboardPluginSettingsSanitiz
   }
   if (report.cleanedPerspectiveDefCount > 0) {
     parts.push(`ran cleanDashboardSettingsInAPerspective on ${String(report.cleanedPerspectiveDefCount)} perspective definition(s)`)
+  }
+  if (report.removedRetiredSettingKeys.length > 0) {
+    parts.push(`removed setting(s) no longer used [${report.removedRetiredSettingKeys.join(', ')}] from dashboardSettings`)
   }
   return parts
 }
@@ -155,6 +159,7 @@ export function sanitizeDashboardPluginSettings(
     parsedStringDashboardSettings: false,
     parsedStringPerspectiveSettings: false,
     cleanedPerspectiveDefCount: 0,
+    removedRetiredSettingKeys: [],
   }
 
   if (rawIn == null || typeof rawIn !== 'object' || Array.isArray(rawIn)) {
@@ -173,6 +178,14 @@ export function sanitizeDashboardPluginSettings(
   if (typeof settings.dashboardSettings === 'string') {
     settings.dashboardSettings = parseSettings(settings.dashboardSettings) ?? {}
     report.parsedStringDashboardSettings = true
+  }
+
+  if (cleanPerspectiveDefs && settings.dashboardSettings && typeof settings.dashboardSettings === 'object') {
+    const { settings: cleanedDashboardSettings, removedKeys } = removeRetiredDashboardSettings(settings.dashboardSettings)
+    if (removedKeys.length > 0) {
+      settings.dashboardSettings = cleanedDashboardSettings
+      report.removedRetiredSettingKeys = removedKeys
+    }
   }
 
   let perspectiveSettingsInput = settings.perspectiveSettings
@@ -200,7 +213,7 @@ export function sanitizeDashboardPluginSettings(
   })
 
   const needsWrite =
-    reportNeedsStructuralWrite(report) || (cleanPerspectiveDefs && report.cleanedPerspectiveDefCount > 0)
+    reportNeedsStructuralWrite(report) || (cleanPerspectiveDefs && (report.cleanedPerspectiveDefCount > 0 || report.removedRetiredSettingKeys.length > 0))
 
   return { settings, report, needsWrite }
 }
@@ -243,11 +256,12 @@ export async function saveDashboardPluginSettings(settings: any, triggerUpdateMe
     logSanitizeReport(report)
   }
 
-  // Keep wantedTagMentionsList.json in sync whenever perspective defs are persisted (union of all tagsToShow).
+  // Keep wantedTagMentionsList.json in sync whenever perspective defs are persisted (union of all tagsToShow,
+  // plus the live tagsToShow, which can hold tags not yet saved to a named perspective).
   // Note: Save Perspective uses this path directly; copy/rename/delete use savePerspectiveSettings() which also ends up here.
   const perspectiveDefs = sanitized?.perspectiveSettings
   if (Array.isArray(perspectiveDefs) && perspectiveDefs.length > 0) {
-    updateTagMentionCacheDefinitionsFromAllPerspectives(perspectiveDefs)
+    updateTagMentionCacheDefinitionsFromAllPerspectives(perspectiveDefs, sanitized.dashboardSettings)
     // Full rewrite only when folder/teamspace definitions changed, or the union file is missing.
     // A switch that only changes the active perspective does not rewrite every scope.
     syncPerspectiveScopeUnionFromDefs(previousPerspectiveDefs, perspectiveDefs)
@@ -281,7 +295,7 @@ export async function repairDashboardSettings(): Promise<void> {
     // Repair may be run only to fix a stale wantedTagMentionsList.json; refresh union from all perspective defs.
     const perspectiveDefs = settings?.perspectiveSettings
     if (Array.isArray(perspectiveDefs) && perspectiveDefs.length > 0) {
-      updateTagMentionCacheDefinitionsFromAllPerspectives(perspectiveDefs)
+      updateTagMentionCacheDefinitionsFromAllPerspectives(perspectiveDefs, settings.dashboardSettings)
     }
     
     if (!needsWrite) {

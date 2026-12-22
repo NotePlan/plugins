@@ -1,5 +1,5 @@
 /* CSS specific to Section components and their children.
-/* Last updated 2026-09-16 for v2.5.0.b6 by @jgclark */
+/* Last updated 2026-12-21 for v2.8.0.b6 by @Claude */
 
 /* Animation keyframes for section appearance and removal */
 @keyframes sectionFadeIn {
@@ -101,7 +101,6 @@
 	font-weight: 700;
 	margin: unset;
 	/* padding: 3px 0px 0px; */
-	justify-self: start;
 }
 
 .sectionDescription {
@@ -112,6 +111,17 @@
 	/* Ensure we don't get a single word orphan on a line. Not sure if it is supported in NotePlan's version of Safari. */
 	text-wrap: pretty;
 	line-height: 1.2rem;
+}
+
+/* Note title link in place of the description (NOTES section). Long titles wrap, as this column is narrow. */
+.sectionNoteLink {
+	min-width: 0;
+	padding-top: 0.1rem;
+	line-height: 1.2rem;
+}
+.sectionNoteLink .noteTitle {
+	overflow-wrap: anywhere;
+	white-space: normal;
 }
 
 /* IP button: the angles icon is the first thing in the button. One third less padding before it. */

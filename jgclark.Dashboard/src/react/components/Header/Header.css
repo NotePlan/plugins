@@ -1,7 +1,5 @@
 /* CSS specific to Header component from jgclark.Dashboard plugin */
-/* Last updated 2026-12-09 by @jgclark + Cursor (header buttons match dialog control height) */
-
-/* TODO: SearchPanel transition is not working well yet. Not sure if that's because of this file or SearchPanel.css */
+/* Last updated 2026-12-19 for v2.8.0.b1 by @Claude */
 
 /* Container for header and search panel - fixed above scrolling sections (not sticky in document scroll) */
 .header-container {

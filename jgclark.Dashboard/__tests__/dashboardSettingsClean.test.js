@@ -85,17 +85,17 @@ describe('cleanDashboardSettingsInAPerspective', () => {
     const cleaned = cleanDashboardSettingsInAPerspective({
       showTodaySection: true,
       showFeatureFlagMenu: true,
-      FFlag_DebugPanel: true,
+      FFlag_ShowSectionTimings: true,
     })
     expect(cleaned.showTodaySection).toBe(true)
     expect(cleaned.showFeatureFlagMenu).toBeUndefined()
-    expect(cleaned.FFlag_DebugPanel).toBeUndefined()
+    expect(cleaned.FFlag_ShowSectionTimings).toBeUndefined()
   })
 })
 
 describe('isDashboardGlobalSettingKey', () => {
   it('identifies FFlags and showFeatureFlagMenu as global', () => {
-    expect(isDashboardGlobalSettingKey('FFlag_DebugPanel')).toBe(true)
+    expect(isDashboardGlobalSettingKey('FFlag_ShowSectionTimings')).toBe(true)
     expect(isDashboardGlobalSettingKey('showFeatureFlagMenu')).toBe(true)
     expect(isDashboardGlobalSettingKey('showTodaySection')).toBe(false)
   })
@@ -103,24 +103,24 @@ describe('isDashboardGlobalSettingKey', () => {
 
 describe('isDashboardGlobalOnlySettingsDiff', () => {
   it('returns true when all diff keys are dashboard-global', () => {
-    expect(isDashboardGlobalOnlySettingsDiff(['FFlag_DebugPanel', 'showFeatureFlagMenu'])).toBe(true)
-    expect(isDashboardGlobalOnlySettingsDiff(['FFlag_DebugPanel', 'showTodaySection'])).toBe(false)
+    expect(isDashboardGlobalOnlySettingsDiff(['FFlag_ShowSectionTimings', 'showFeatureFlagMenu'])).toBe(true)
+    expect(isDashboardGlobalOnlySettingsDiff(['FFlag_ShowSectionTimings', 'showTodaySection'])).toBe(false)
   })
 })
 
 describe('mergeDashboardSettingsForPerspectiveDef', () => {
   it('does not let legacy FFlag in perspective def override live top-level value', () => {
     const defaults = getDashboardSettingsDefaults()
-    const prev = { ...defaults, FFlag_DebugPanel: true, showTodaySection: true }
+    const prev = { ...defaults, FFlag_ShowSectionTimings: true, showTodaySection: true }
     const perspectiveDef = {
       name: 'Work',
       isModified: false,
       isActive: true,
-      dashboardSettings: { FFlag_DebugPanel: false, showTodaySection: false },
+      dashboardSettings: { FFlag_ShowSectionTimings: false, showTodaySection: false },
     }
     // $FlowFixMe[incompatible-type]
     const merged = mergeDashboardSettingsForPerspectiveDef(perspectiveDef, prev, defaults)
-    expect(merged.FFlag_DebugPanel).toBe(true)
+    expect(merged.FFlag_ShowSectionTimings).toBe(true)
     expect(merged.showTodaySection).toBe(false)
   })
 
@@ -161,9 +161,9 @@ describe('getPerspectiveLiveVsSavedDiff', () => {
       name: 'Work',
       isModified: false,
       isActive: true,
-      dashboardSettings: { ...defaults, FFlag_DebugPanel: false, showQuarterSection: false },
+      dashboardSettings: { ...defaults, FFlag_ShowSectionTimings: false, showQuarterSection: false },
     }
-    const live = { ...defaults, FFlag_DebugPanel: true, showQuarterSection: false }
+    const live = { ...defaults, FFlag_ShowSectionTimings: true, showQuarterSection: false }
     // $FlowFixMe[incompatible-type]
     expect(getPerspectiveLiveVsSavedDiff(perspectiveDef, live)).toBeNull()
   })

@@ -3,7 +3,7 @@
 // Dashboard React component to show the settings dialog
 // Changes are saved when "Save & Close" is clicked, but not before
 // Called by Header component.
-// Last updated 2026-10-15 for v2.5.2 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -330,7 +330,7 @@ const SettingsDialog = ({
             aria-label="Filter settings"
           />
           {settingsFilterQuery !== '' && (
-            <button type="button" className="settings-dialog-filter-clear PCButton" onClick={handleFilterClear} title="Clear filter">
+            <button type="button" className="settings-dialog-filter-clear PCButton" onClick={handleFilterClear} data-tooltip="Clear filter">
               Clear
             </button>
           )}

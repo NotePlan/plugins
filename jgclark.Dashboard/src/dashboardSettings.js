@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Settings for the dashboard - loaded/set in React Window
-// Last updated 2026-10-31 for v2.6.0.b6 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //-----------------------------------------------------------------------------
 
 import { DEFAULT_SECTION_DISPLAY_ORDER } from './constants.js'
@@ -45,16 +45,6 @@ export const dashboardFilterDefs: Array<TSettingItem> = [
     type: 'switch',
     default: false,
     description: 'Whether to stop display of open checklists that contain a time block',
-  },
-]
-
-export const searchPanelSettings: Array<TSettingItem> = [
-  // Placeholder definition to keep Flow happy until this is implemented.
-  {
-    key: 'searchPanelPlaceholder',
-    label: 'Search panel placeholder',
-    type: 'text',
-    default: '',
   },
 ]
 
@@ -449,23 +439,15 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
   {
     type: 'heading',
     iconClass: 'fa-regular fa-magnifying-glass',
-    label: 'Search settings',
+    label: 'Search Section',
   },
   {
-    key: 'applyCurrentFilteringToSearch',
-    label: 'Apply current filtering to Search?',
+    key: 'foldersToExcludeFromSearch',
+    label: 'Folders to exclude from searches',
     description:
-      'If set, then the search will use the "What to Include and Exclude?" settings above to filter the search results before displaying them. If not set, then the search will run over all open items.',
-    type: 'switch',
-    default: true,
-    compactDisplay: true,
-  },
-  {
-    key: 'dontSearchFutureItems',
-    label: "Don't return future items?",
-    description: "If set, don't return items dated in the future, or from future calendar notes.",
-    type: 'switch',
-    default: true,
+      "Comma-separated list of folder(s) to leave out of all Dashboard searches. This includes their sub-folders, but not other folders with similar names. It applies to all Perspectives (it is not saved per Perspective). If a search has Perspective filtering turned on, then that Perspective's 'Folders to Exclude' are left out as well.",
+    type: 'input',
+    default: '@Archive, @Meta, @Searches, @Templates, @Trash',
     compactDisplay: true,
   },
   {
@@ -508,6 +490,24 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
     description: 'If enabled, only projects that have at least one next action will be shown in the Active Projects section. This includes any "Sequential" Projects with open tasks.',
     type: 'switch',
     default: false,
+  },
+  {
+    type: 'separator',
+  },
+  {
+    type: 'heading',
+    iconClass: 'fa-regular fa-file-lines',
+    label: 'Notes Section',
+    description: "This will show the content of a specified note. Only the body of the note is shown, not its title or any frontmatter."
+  },
+  {
+    key: 'notesSectionFilename',
+    label: 'Filename of note to show',
+    description:
+      "The filename of the note to show, including any folders and the file extension, e.g. 'Work/Current focus.md'. If left blank, there is no note to show, and so no Notes section. (You also need to turn on 'Show Notes' in the Filter menu.)",
+    type: 'input',
+    default: '',
+    compactDisplay: true,
   },
   {
     type: 'separator',

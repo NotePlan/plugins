@@ -1,10 +1,10 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard wrappers around the Shared tag/mention cache (np.Shared).
-// last updated 2026-09-12 for v2.4.3 by @jgclark + @CursorAI
+// last updated 2026-12-21 for v2.8.0.b7 by @jgclark + @Claude
 //-----------------------------------------------------------------------------
 
-import type { TPerspectiveDef } from './types'
+import type { TDashboardSettings, TPerspectiveDef } from './types'
 import { WEBVIEW_WINDOW_ID } from './constants'
 import { stringListOrArrayToArray } from '@helpers/dataManipulation'
 import { logDebug } from '@helpers/dev'
@@ -68,13 +68,19 @@ export function setTagMentionCacheDefinitions(wantedItems: Array<string>): void 
 }
 
 /**
- * Register the union of every saved perspective's tagsToShow as Dashboard's slot.
+ * Register the union of every saved perspective's tagsToShow, plus the live tagsToShow, as Dashboard's slot.
+ * The live settings matter when a named perspective has been edited but not yet saved: its new tags are only in the
+ * top-level dashboardSettings, not in any perspective def.
  * Does not touch other plugins' registrations.
  * @param {Array<TPerspectiveDef>} allPerspectiveDefs
+ * @param {?Partial<TDashboardSettings>} liveDashboardSettings - current top-level dashboardSettings
  * @returns {void}
  */
-export function updateTagMentionCacheDefinitionsFromAllPerspectives(allPerspectiveDefs: Array<TPerspectiveDef>): void {
-  const updatedWantedItems = getListOfWantedTagsAndMentionsFromAllPerspectives(allPerspectiveDefs)
+export function updateTagMentionCacheDefinitionsFromAllPerspectives(
+  allPerspectiveDefs: Array<TPerspectiveDef>,
+  liveDashboardSettings?: ?Partial<TDashboardSettings>,
+): void {
+  const updatedWantedItems = getListOfWantedTagsAndMentionsFromAllPerspectives(allPerspectiveDefs, liveDashboardSettings)
   registerTagMentionCacheItems(DASHBOARD_PLUGIN_ID, updatedWantedItems)
 }
 
@@ -105,21 +111,27 @@ export async function generateTagMentionCache(
 }
 
 /**
- * Get the list of wanted tags and mentions from all perspectives.
+ * Get the list of wanted tags and mentions from all perspectives, plus any in the live dashboardSettings.
  * Note: kept here (not Shared) to avoid a Shared -> Dashboard types dependency.
  * @param {Array<TPerspectiveDef>} allPerspectives
+ * @param {?Partial<TDashboardSettings>} liveDashboardSettings - current top-level dashboardSettings
  * @returns {Array<string>}
  */
-export function getListOfWantedTagsAndMentionsFromAllPerspectives(allPerspectives: Array<TPerspectiveDef>): Array<string> {
+export function getListOfWantedTagsAndMentionsFromAllPerspectives(
+  allPerspectives: Array<TPerspectiveDef>,
+  liveDashboardSettings?: ?Partial<TDashboardSettings>,
+): Array<string> {
   const wantedItems: Set<string> = new Set()
-  for (const perspective of allPerspectives) {
-    logDebug('getListOfWantedTagsAndMentionsFromAllPerspectives', `- reading perspective: [${String(perspective.name)}]`)
-    const tagsAndMentionsStr = perspective.dashboardSettings.tagsToShow ?? ''
-    const tagsAndMentionsArr = stringListOrArrayToArray(tagsAndMentionsStr, ',')
-    tagsAndMentionsArr.forEach((torm) => {
+  const addItemsFrom = (tagsToShow: ?string): void => {
+    stringListOrArrayToArray(tagsToShow ?? '', ',').forEach((torm) => {
       wantedItems.add(torm.trim())
     })
   }
+  for (const perspective of allPerspectives) {
+    logDebug('getListOfWantedTagsAndMentionsFromAllPerspectives', `- reading perspective: [${String(perspective.name)}]`)
+    addItemsFrom(perspective.dashboardSettings.tagsToShow)
+  }
+  addItemsFrom(liveDashboardSettings?.tagsToShow)
   logDebug('getListOfWantedTagsAndMentionsFromAllPerspectives', `=> wantedItems: ${String(Array.from(wantedItems))}`)
   return Array.from(wantedItems)
 }

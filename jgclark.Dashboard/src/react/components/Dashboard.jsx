@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to aggregate data and layout for the dashboard
 // Called by WebView component.
-// Last updated 2026-12-21 for v2.7.1 by @Claude
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -28,9 +28,8 @@ import Section from './Section/Section.jsx'
 import '../css/Dashboard.css'
 // JS import, not a CSS @import: rollup-plugin-postcss inlines this file. A CSS @import is left as a URL the webview cannot load.
 import '../../../../np.Shared/requiredFiles/apple-switch.css'
-import { getTestGroups } from './testing/tests'
 import PerspectivesTable from './PerspectivesTable.jsx'
-import DebugPanel from '@helpers/react/DebugPanel'
+import TooltipLayer from './TooltipLayer.jsx'
 import { clo, clof, JSP, logDebug, logError, logInfo, logWarn } from '@helpers/dev'
 import { refreshRelativeDatesISOCache } from '@helpers/NPdateTime'
 export const standardSections: Array<TSettingItem> = showSectionSettingItems
@@ -55,18 +54,7 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
   //----------------------------------------------------------------------
   // Context
   //----------------------------------------------------------------------
-  const context = useAppContext()
-  const contextRef = useRef(context)
-
-  // Update ref when context changes (necessary for DebugPanel context variables)
-  useEffect(() => {
-    contextRef.current = context
-  }, [context])
-
-  // Define getContext function
-  const getContext = () => contextRef.current
-
-  const { reactSettings, setReactSettings, sendActionToPlugin, runExclusiveBridgeWork, dashboardSettings, perspectiveSettings, updatePluginData, dispatch } = context
+  const { reactSettings, setReactSettings, sendActionToPlugin, runExclusiveBridgeWork, dashboardSettings, perspectiveSettings, updatePluginData, dispatch } = useAppContext()
 
   const { sections: origSections, lastFullRefresh } = pluginData
   // When the plugin splices rows in-place (e.g. REMOVE_LINE_FROM_JSON), `pluginData.sections` often keeps the same array reference;
@@ -164,9 +152,6 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
     tbEnabled: isTBSectionVisibleInSettings(dashboardSettings),
     lastFullRefresh: lastFullRefresh,
   })
-
-  const showDebugPanel = (pluginData?.logSettings?._logLevel === 'DEV' && dashboardSettings?.FFlag_DebugPanel) || false
-  const testGroups = useMemo(() => getTestGroups(getContext), [getContext])
 
   //----------------------------------------------------------------------
   // Constants
@@ -480,17 +465,9 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
           details={reactSettings?.dialogData?.details ?? {}}
         />
       </div>
-      {pluginData?.logSettings?._logLevel === 'DEV' && (
-          <DebugPanel
-            isVisible={showDebugPanel}
-            getContext={getContext}
-            testGroups={(testGroups: any)}
-            defaultExpandedKeys={['Context Variables', 'perspectiveSettings']}
-          />
-      )}
       </div>
-      {/* Note: the Tooltip Portal is deliberately outside the Dashboard Container, not that it seems to have any effect on the tooltip z-index issue. */}
-      <div id="tooltip-portal"></div>
+      {/* Plain hover tooltips are for macOS only */}
+      <TooltipLayer showHoverTooltips={pluginData.platform === 'macOS'} />
     </>
   )
 }

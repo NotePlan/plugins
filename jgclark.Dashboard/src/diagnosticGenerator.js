@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Generate diagnostics file for Dashboard plugin to help with debugging
-// Last updated 2026-05-28 for v2.4.0.b45 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b5 by @jgclark + @CursorAI + @Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -93,7 +93,7 @@ export async function generateDiagnosticsFile(refreshArg: string = '') {
     output.push(...getTagMentionCacheDiagnosticsLines())
     output.push('')
     output.push('## Priority Note-Index Cache')
-    output.push(...getPriorityNoteIndexCacheDiagnosticsLines(ds))
+    output.push(...getPriorityNoteIndexCacheDiagnosticsLines())
     output.push('')
     output.push(`## Perspectives`)
     output.push(`Current Perspective = **${getActivePerspectiveName(perspectiveDefs)}**`)

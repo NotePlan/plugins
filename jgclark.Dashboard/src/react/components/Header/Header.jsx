@@ -2,14 +2,16 @@
 // --------------------------------------------------------------------------
 // Dashboard React component to show the Header at the top of the Dashboard window.
 // Called by Dashboard component.
-// Last updated 2026-12-13 for v2.7.0.b8 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 // --------------------------------------------------------------------------
 
 // --------------------------------------------------------------------------
 // Imports
 // --------------------------------------------------------------------------
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react'
+import { DEFAULT_SEARCH_PANEL_OPTIONS } from '../../../constants.js'
 import { createDashboardSettingsItems } from '../../../dashboardSettings.js'
+import type { TSearchPanelOptions } from '../../../types.js'
 import { getVisibleSectionCodes } from '../Section/sectionHelpers.js'
 import { useSettingsDialogHandler } from '../../customHooks/useSettingsDialogHandler.jsx'
 import { useAppContext } from '../AppContext.jsx'
@@ -23,11 +25,14 @@ import { createFeatureFlagItems } from './featureFlagItems.js'
 import { createFilterDropdownItems } from './filterDropdownItems.js'
 import './Header.css'
 import PerspectiveSelector from './PerspectiveSelector.jsx'
-import SearchBar from './SearchBar.jsx'
 import SearchPanel from './SearchPanel.jsx'
 import useLastFullRefresh from './useLastFullRefresh.js'
+import { labelledTooltip } from '../tooltipHelpers.js'
 import { clo, logDebug, logInfo, logError } from '@helpers/dev'
 import { createRunPluginCallbackUrl } from '@helpers/general'
+
+// Wait this long before removing the closed SearchPanel: a little longer than its closing animation (333ms in SearchPanel.css)
+const SEARCH_PANEL_REMOVAL_DELAY_MS = 400
 
 // --------------------------------------------------------------------------
 // Type Definitions
@@ -64,6 +69,8 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
   const [openDropdownMenu, setOpenDropdownMenu] = useState<string | null>(null)
   const [tempDashboardSettings, setTempDashboardSettings] = useState({ ...dashboardSettings }) // for queuing up changes from dropdown menu to be applied when it is closed
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  // Search panel switches. Held here, as the panel is removed when closed. The plugin saves them with each search, ready for the next time the window opens.
+  const [searchPanelOptions, setSearchPanelOptions] = useState<TSearchPanelOptions>(pluginData.searchPanelOptions ?? DEFAULT_SEARCH_PANEL_OPTIONS)
   const [hardRefreshing, setHardRefreshing] = useState(false)
   const hardRefreshingRef = useRef(false)
   const [lastSearchPanelToggleTime, setLastSearchPanelToggleTime] = useState(0)
@@ -98,7 +105,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
       // When closing, wait for the animation to complete before removing
       const timer = setTimeout(() => {
         setShouldRenderPanel(false)
-      }, 500) // Match the faster closing animation duration (500ms)
+      }, SEARCH_PANEL_REMOVAL_DELAY_MS)
       return () => clearTimeout(timer)
     }
   }, [isSearchOpen])
@@ -244,20 +251,6 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
     }
 
   /**
-   * Handles the search event.
-   * @param {string} query - The search query.
-   */
-  const handleSearch = (query: string): void => {
-    console.log('Header: handleSearch', `Search query:${query}`) // not OK here
-    // Send request to plugin to start a search
-    const data = {
-      stringToEvaluate: query,
-      from: 'searchBar',
-    }
-    sendActionToPlugin('startSearch', data, 'Search button clicked', false)
-  }
-
-  /**
    * Handles the click event for the search icon.
    * If the panel is open (X is showing), it will close the panel.
    * If the panel is closed (search icon is showing), it will open the panel.
@@ -329,8 +322,6 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
   const showHardRefreshButton = dashboardSettings?.FFlag_HardRefreshButton && showRefreshButton
   const isNarrowWidth = window.innerWidth <= 700
 
-  // const isSearchPanelAvailable = dashboardSettings?.FFlag_ShowSearchPanel // Note: not yet used
-
   // Note: this is a hack on iOS and iPadOS in modal mode, to allow the modal close button to be visible
   // FIXME: not working yet on iOS and iPadOS, and not logging either!
   const isModal = (pluginData.platform === 'iOS' || pluginData.platform === 'iPadOS') && !pluginData.mainWindowModeSupported
@@ -342,7 +333,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
   const timeAgoText = isModal || isNarrowWidth ? timeAgo : timeAgo.replace(' mins', 'm').replace(' min', 'm').replace(' hours', 'h').replace(' hour', 'h')
   // logInfo('Header', `Rendering Header; isMobile:${String(isMobile)}, isNarrowWidth:${String(isNarrowWidth)}, showRefreshButton:${String(showRefreshButton)}, showHardRefreshButton:${String(showHardRefreshButton)}`)
   return (
-    <div className={`header-container${dashboardSettings?.displayDensity === 'Compact' ? ' density-compact' : ''}`}>
+    <div className={`header-container${isSearchOpen ? ' search-panel-open' : ''}${dashboardSettings?.displayDensity === 'Compact' ? ' density-compact' : ''}`}>
       <header className="header">
         {/* Perspective selector */}
         {dashboardSettings.usePerspectives && (
@@ -364,7 +355,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
                 onClick={handleRefreshClick(true)}
                 className={hardRefreshing ? 'HAButton hardRefreshButton hardRefreshButton--busy' : 'HAButton hardRefreshButton'}
                 aria-disabled={hardRefreshing ? 'true' : 'false'}
-                title={hardRefreshing ? 'Hard refreshing…' : 'Hard Refresh (restart whole Dashboard)'}
+                data-tooltip={hardRefreshing ? 'Hard refreshing…' : 'Hard Refresh (restart whole Dashboard)'}
               >
                 <span className="hardRefreshButtonIcon">
                   <i className="fa-regular fa-arrows-retweet"></i>
@@ -384,22 +375,12 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
         </div>
 
         <div className="headerActionIconButtons">
-          {/* {isSearchPanelAvailable ? (
-            <div id="searchPanelButton">
-              <i
-                className={`fa-solid ${isSearchOpen ? 'fa-xmark' : 'fa-search'}`}
-                onClick={handleSearchPanelIconClick}
-                onMouseDown={(e) => {
-                  // Prevent default to avoid any unwanted behavior
-                  e.preventDefault()
-                  e.stopPropagation()
-                }}
-                title={isSearchOpen ? 'Close search panel' : 'Open search panel'}
-              ></i>
-            </div>
-          ) : ( */}
-          <SearchBar onSearch={handleSearch} />
-          {/* )} */}
+          {/* Toggle button for the SearchPanel */}
+          <div id="searchPanelButton">
+            <button className="BorderlessButton" onClick={handleSearchPanelIconClick} {...labelledTooltip(isSearchOpen ? 'Close search panel' : 'Open search panel')}>
+              <i className={`fa-solid ${isSearchOpen ? 'fa-xmark' : 'fa-search'}`}></i>
+            </button>
+          </div>
 
           {/* Add task, checklist, or reminder */}
           <AddToAnyNote sendActionToPlugin={sendActionToPlugin} />
@@ -412,7 +393,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
               handleSwitchChange={handleLocalSwitchChange}
               className={'feature-flags'}
               iconClass="fa-solid fa-flag"
-              title="Open Feature Flags menu"
+              tooltip="Open Feature Flags menu"
               isOpen={openDropdownMenu === 'featureFlags'}
               toggleMenu={() => handleToggleDropdownMenu('featureFlags')}
               labelPosition="left"
@@ -429,13 +410,13 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
             handleSaveInput={handleLocalSaveInput}
             className={'filter'}
             iconClass="fa-solid fa-filter"
-            title="Open Filters menu"
+            tooltip="Open Filters menu"
             isOpen={openDropdownMenu === 'filter'}
             toggleMenu={() => handleToggleDropdownMenu('filter')}
             labelPosition="left"
           />
           {/* Cog Icon for opening the settings dialog */}
-          <button accessKey="," className="dropdown BorderlessButton" onClick={() => openDialog()} title="Open Dashboard Settings dialog">
+          <button accessKey="," className="dropdown BorderlessButton" onClick={() => openDialog()} {...labelledTooltip('Open Dashboard Settings dialog')}>
             <i className="fa-solid fa-gear"></i>
           </button>
 
@@ -447,8 +428,13 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
         {isDialogOpen && <SettingsDialog items={dashboardSettingsItems} className={'dashboard-settings'} onSaveChanges={handleChangesInSettings} />}
       </header>
 
+      {/* Darken the rest of the window while the SearchPanel is open. Clicking on it closes the panel (see SearchPanel's handleClickOutside). */}
+      {isSearchOpen && <div className="search-panel-backdrop"></div>}
+
       {/* SearchPanel container with sliding animation */}
-      <div className={`search-panel-container ${isSearchOpen ? 'open' : ''}`}>{(isSearchOpen || shouldRenderPanel) && <SearchPanel onClose={closeSearchPanel} />}</div>
+      <div className={`search-panel-container ${isSearchOpen ? 'open' : ''}`}>
+        {(isSearchOpen || shouldRenderPanel) && <SearchPanel options={searchPanelOptions} onOptionsChange={setSearchPanelOptions} onClose={closeSearchPanel} />}
+      </div>
     </div>
   )
 }

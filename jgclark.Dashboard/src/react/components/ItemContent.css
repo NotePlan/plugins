@@ -1,5 +1,5 @@
 /* CSS specific to ItemContent (task rows) and ReminderItem content layout.
-/* Last updated 2026-10-11, @jgclark */
+/* Last updated 2026-12-21 for v2.8.0.b6 by @Claude */
 
 /* Borrow definitions from Projects plugin to use in due date chips */
 html {
@@ -174,7 +174,7 @@ html {
 	margin-left: 0.35rem;
 }
 
-/* inline-block so ellipsis works inside TooltipOnKeyPress's display:inline wrapper */
+/* inline-block so ellipsis works in what are otherwise inline spans */
 .density-compact .itemNoteLinkEnd .itemNoteLink,
 .density-compact .itemNoteLinkEnd .reminderContext,
 .density-compact .itemNoteLinkEnd .noteTitle {

@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show a whole Dashboard Section
 // Called by Dashboard component.
-// Last updated 2026-11-01 for v2.6.0.b, @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -13,9 +13,10 @@ import { ALL_CALENDAR_SECTION_CODES, INTERACTIVE_PROCESSING_POSSIBLE_SECTION_TYP
 import type { TSection, TSectionItem, TActionButton } from '../../../types.js'
 import CommandButton from '../CommandButton.jsx'
 import ItemGrid from '../ItemGrid.jsx'
-import TooltipOnKeyPress from '../ToolTipOnModifierPress.jsx'
 import { useAppContext } from '../AppContext.jsx'
 import CircularProgressBar from '../CircularProgressBar.jsx'
+import { OPEN_NOTE_TOOLTIPS } from '../tooltipHelpers.js'
+import SectionNoteLink from './SectionNoteLink.jsx'
 import useSectionSortAndFilter from './useSectionSortAndFilter.jsx'
 import { countInteractiveProcessingItems, countRealSectionItems, getGeneratedDateKey, getInteractiveProcessingItems, isTBSectionVisibleInSettings } from './sectionHelpers.js'
 import { clo, getDiff, JSP, logDebug, logError, logInfo } from '@helpers/dev'
@@ -517,7 +518,7 @@ const Section = ({ section, onButtonClick }: SectionProps): React.Node => {
     completionCircle = (
       <span
         className="sectionCompletionCircle"
-        title={`${String(doneCount)} of ${String(doneCount + items.length)} tasks completed`}
+        data-tooltip={`${String(doneCount)} of ${String(doneCount + items.length)} tasks completed`}
         style={{ justifySelf: 'end' }}
       >
         <CircularProgressBar
@@ -544,7 +545,7 @@ const Section = ({ section, onButtonClick }: SectionProps): React.Node => {
       <div className="sectionInfoSecondLine">
         {completionCircle}
         {/* <span id='section${section.ID}Count'>{descriptionToUse}</span> */}
-        <span className="sectionDescription">{descriptionToUse}</span>
+        {section.note ? <SectionNoteLink section={section} note={section.note} /> : <span className="sectionDescription">{descriptionToUse}</span>}
         {/* <span id='section${section.ID}TotalCount'>{totalCountString}</span> */}
       </div>
     ) : null
@@ -587,18 +588,11 @@ return hideSection ? null : (
     <section className={`section ${isReferencedSection ? 'referencedSectionInfo' : 'nonReferencedSectionInfo'}`}>
       <div className="sectionInfo">
         <div className={`sectionInfoFirstLine ${section.sectionTitleColorPart ? section.sectionTitleColorPart : 'DefaultSectionColor'}`}>
-          <TooltipOnKeyPress
-            altKey={{ text: 'Open in Split View' }}
-            metaKey={{ text: 'Open in Floating Window' }}
-            label={`${section.name}_Open Note Link`}
-            enabled={!reactSettings?.dialogData?.isOpen && Boolean(sectionFilename)}
-          >
-            <div className={`sectionName`} onClick={handleSectionClick} style={titleStyle}>
-              <i className={`sectionIcon fa-fw ${section.FAIconClass || ''}`}></i>
-              {section.sectionCode === 'TAG' ? section.name.replace(/^[#@]/, '') : section.name}
+          <div className={`sectionName`} onClick={handleSectionClick} style={titleStyle} {...(sectionFilename ? OPEN_NOTE_TOOLTIPS : {})}>
+            <i className={`sectionIcon fa-fw ${section.FAIconClass || ''}`}></i>
+            {section.sectionCode === 'TAG' ? section.name.replace(/^[#@]/, '') : section.name}
             {sectionIsRefreshing ? <i className="fa fa-light fa-spinner fa-spin margin-left"></i> : null}
-            </div>
-          </TooltipOnKeyPress>
+          </div>
           {/* {' '} */}
           <div className={`BorderlessButtons ${section.sectionTitleColorPart ?? ''}`}>
             {borderlessButtons?.map((item, index) => <CommandButton key={index} button={item} onClick={handleCommandButtonClick} className="BorderlessButton" />) ?? []}
@@ -611,7 +605,7 @@ return hideSection ? null : (
           {processActionButtons?.map((item, index) => <CommandButton key={index} button={item} onClick={handleCommandButtonClick} className="PCButton" />) ?? []}
           {showIPButton && (
             // <>
-            <button className="PCButton tooltip ipSectionButton" onClick={handleInteractiveProcessingClick} data-tooltip={`Interactively process ${ipItemCount} ${section.name} items`}>
+            <button className="PCButton ipSectionButton" onClick={handleInteractiveProcessingClick} data-tooltip={`Interactively process ${ipItemCount} ${section.name} items`}>
               {/* <i className="fa-solid fa-arrows-rotate" style={{ opacity: 0.7 }}></i> */}
               {/* wanted to use 'fa-arrow-progress' here but not in our build */}
               {/* <i className="fa-regular fa-layer-group fa-rotate-90"></i> */}

@@ -3,9 +3,10 @@
 // Clean dashboard settings objects (per-perspective strip list).
 // Extracted from perspectiveHelpers.js to avoid circular imports with
 // dashboardPluginSettings.js / dashboardHelpers.js.
-// Last updated 2026-09-15 for v2.4.4 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b5 by @Claude
 //-----------------------------------------------------------------------------
 
+import { RETIRED_DASHBOARD_SETTING_KEYS } from './constants'
 import { applyDerivedDashboardSettings, normaliseDashboardNumberSettings } from './dashboardSettings'
 import { getDashboardSettingsDefaults } from './dashboardSettingsDefaults'
 import { normalizePreferredWindowType } from './preferredWindowType'
@@ -13,14 +14,8 @@ import { getTagSectionDetails } from './react/components/Section/sectionHelpers'
 import type { TDashboardSettings, TDashboardSettingsIn, TSection, TPerspectiveSettings } from './types'
 import { logDebug, logError } from '@helpers/dev'
 
-/** Priority note-index cache is used unless FFlag_UsePriorityCache is explicitly false in dashboardSettings. */
-export function isPriorityCacheEnabled(dashboardSettings: TDashboardSettingsIn): boolean {
-  return dashboardSettings?.FFlag_UsePriorityCache !== false
-}
-
-
 /**
- * Build strip patterns for keys that belong in top-level dashboardSettings only (not in perspective defs).
+ * Build strip patterns for keys that belong in top-level dashboardSettings only (not in perspective defs), or no longer belong anywhere.
  * @param {boolean} deleteAllShowTagSections
  * @returns {Array<RegExp>}
  */
@@ -43,11 +38,28 @@ function buildDashboardGlobalSettingPatterns(deleteAllShowTagSections?: boolean)
     /heading\d/,
     'searchOptions',
     'preferredWindowType',
+    'foldersToExcludeFromSearch',
+    ...RETIRED_DASHBOARD_SETTING_KEYS,
   ].map((pattern) => (typeof pattern === 'string' ? new RegExp(`^${pattern}$`) : pattern))
   if (deleteAllShowTagSections) {
     patternsToRemove.push(/showTagSection_/)
   }
   return patternsToRemove
+}
+
+/**
+ * Remove settings that no longer exist (RETIRED_DASHBOARD_SETTING_KEYS) from the top-level dashboardSettings object.
+ * (cleanDashboardSettingsInAPerspective() does the same for perspective defs.)
+ * @param {TAnyObject} settingsIn
+ * @returns {{ settings: TAnyObject, removedKeys: Array<string> }} a cleaned copy
+ */
+export function removeRetiredDashboardSettings(settingsIn: TAnyObject): { settings: TAnyObject, removedKeys: Array<string> } {
+  const settings: TAnyObject = { ...settingsIn }
+  const removedKeys = RETIRED_DASHBOARD_SETTING_KEYS.filter((key) => key in settings)
+  removedKeys.forEach((key) => {
+    delete settings[key]
+  })
+  return { settings, removedKeys }
 }
 
 /**

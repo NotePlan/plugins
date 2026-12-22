@@ -2111,3 +2111,108 @@ export function isValidYamlContent(content: string): boolean {
 
   return hasValidYamlLine
 }
+
+/**
+ * Return the object that should receive frontmatter **and paragraph** writes when the note may be open in Editor.
+ *
+ * **Why this exists:** When a note is open in the Editor, calls on `Editor.note` (the TNote) often do not
+ * persist — including `frontmatterAttributes`, `updateParagraph`, `removeParagraph`, and `insertParagraph`.
+ * Use **`Editor`** itself (this helper returns it when `note.filename === Editor.note.filename`).
+ *
+ * `updateFrontMatterVars` detects Editor via `note.note`; this helper is for callers that hold a TNote
+ * reference (e.g. from DataStore or `Editor.note`).
+ *
+ * @param {CoreNoteFields} note - usually `Editor.note` or a DataStore note
+ * @returns {CoreNoteFields} `Editor` if that note is the one open in the editor, else `note`
+ * @see setNoteFrontmatterAttributes
+ */
+export function getFrontmatterWriteTarget(note: CoreNoteFields): CoreNoteFields {
+  try {
+    if (typeof Editor !== 'undefined' && Editor.note?.filename && note.filename === Editor.note.filename) {
+      return Editor
+    }
+  } catch (_) {
+    // Editor may be unavailable in tests
+  }
+  return note
+}
+
+/**
+ * Write or update frontmatter key lines in the note's YAML block (paragraphs between ---).
+ *
+ * Required because setting `frontmatterAttributes` alone does not add a `title:` line to the YAML.
+ * Without a YAML line, a later `removeParagraph` or content re-parse drops keys that existed only
+ * on the API setter.
+ *
+ * @param {CoreNoteFields} note
+ * @param {{ [string]: string }} attributes - keys to sync into the YAML block
+ */
+function syncFrontmatterAttributeLines(note: CoreNoteFields, attributes: { [string]: string }): void {
+  if (!attributes || Object.keys(attributes).length === 0) return
+  const hasFMBlock = noteHasFrontMatter(note) || hasFrontMatter(note.content || '')
+  if (!hasFMBlock) return
+
+  const writeTarget = getFrontmatterWriteTarget(note)
+
+  Object.keys(attributes).forEach((key: string) => {
+    const value = attributes[key]
+    if (value == null || value === '') return
+    const attributeLine = `${key}: ${key === 'triggers' ? value.trim() : quoteTextIfNeededForFM(String(value).trim())}`
+    const paragraph = writeTarget.paragraphs.find((para) => para.content.startsWith(`${key}:`))
+    if (paragraph) {
+      if (paragraph.content !== attributeLine) {
+        paragraph.content = attributeLine
+        writeTarget.updateParagraph(paragraph)
+      }
+    } else {
+      const closingIndex = writeTarget.paragraphs.findIndex((para) => para.content.trim() === '---' && para.lineIndex > 0)
+      if (closingIndex !== -1) {
+        writeTarget.insertParagraph(attributeLine, closingIndex, 'text')
+      }
+    }
+  })
+}
+
+/**
+ * Merge attributes into a note's frontmatter without dropping existing keys (e.g. title, triggers, icon).
+ *
+ * **Preferred way** to set or update frontmatter fields after editing the note body with paragraph
+ * APIs (`paragraph.content`, `insertParagraph`, `removeParagraph`, `updateParagraph`, `replaceSection`, etc.).
+ *
+ * **Fragility this avoids:**
+ * - Old `setIconForNote` mutated `note.frontmatterAttributes` in place; if that object was `{}` or
+ *   missing keys that existed only in the YAML block, re-assigning it wiped `title` and other fields.
+ * - `ensureFrontmatter()` and `note.content = …` rebuild from `note.content`, which may be a *stale*
+ *   snapshot taken before paragraph edits — so running them after body updates can undo those edits
+ *   or strip frontmatter that was just set.
+ * - API-only `title` without a `title:` YAML line is lost when NotePlan re-parses frontmatter from body.
+ *
+ * **Workaround / usage:**
+ * 1. Finish all body/section edits first.
+ * 2. Update the metadata intro line with `updateParagraph` on `getFrontmatterWriteTarget(note)`.
+ * 3. Call this function (syncs YAML lines + API setter). Call again after any later body edit if needed.
+ *
+ * When the note is open, also sets `Editor.note.frontmatterAttributes` so read paths on the TNote stay in sync.
+ *
+ * @param {CoreNoteFields} note
+ * @param {{ [string]: string }} attributes - keys to set or overwrite; other existing keys are kept
+ * @see getFrontmatterWriteTarget
+ */
+export function setNoteFrontmatterAttributes(note: CoreNoteFields, attributes: { [string]: string }): void {
+  const target = getFrontmatterWriteTarget(note)
+  const fromContent = hasFrontMatter(note.content || '') ? getAttributes(note.content) : {}
+  const merged = { ...fromContent, ...getFrontmatterAttributes(note), ...attributes }
+
+  syncFrontmatterAttributeLines(note, attributes)
+
+  const fromContentAfter = hasFrontMatter(note.content || '') ? getAttributes(note.content) : {}
+  const finalMerged = { ...merged, ...fromContentAfter }
+  // $FlowIgnore[cannot-write] documented safe usage for frontmatterAttributes
+  target.frontmatterAttributes = finalMerged
+  if (target !== note) {
+    // Keep TNote in sync when the note is open (Editor mock and some NP read paths use Editor.note)
+    // $FlowIgnore[cannot-write]
+    note.frontmatterAttributes = finalMerged
+  }
+  logDebug('NPFrontMatter/setNoteFrontmatterAttributes', `keys=[${Object.keys(finalMerged).join(', ')}] on ${note.filename ?? '?'}`)
+}

@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Bridging functions for Dashboard plugin -- both ways!
-// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
+// Last updated 2026-12-21 for v2.8.0.b4 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -23,7 +23,6 @@ import {
   doCyclePriorityStateUp,
   doDeleteItem,
   doDeleteReminder,
-  doEvaluateString,
   doRescheduleReminder,
   doUpdateReminderContent,
   applyDashboardThemeToWebView,
@@ -78,6 +77,7 @@ import { syncTagSectionsWithSettings } from './dashboardSettingsClean'
 import { loadDashboardPluginSettings } from './dashboardPluginSettings'
 import { copyUpdatedSectionItemData } from './dataGeneration'
 import { externallyStartSearch } from './dataGenerationSearch'
+import { saveSearchPanelOptions } from './searchPanelOptions'
 // NB: REFRESH_ACTIONS_ALLOWED_ON_HANDLER_FAILURE is a runtime const (types.js:448), not a type,
 // but it was listed in the `import type` block below. Rollup flattens all modules into one scope
 // so the built plugin still resolved it - but the import was wrong, and any other consumer of
@@ -298,10 +298,6 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
         result = await doAddProgressUpdate(data)
         break
       }
-      case 'evaluateString': {
-        result = await doEvaluateString(data)
-        break
-      }
       case 'windowResized': {
         // Note: Do not run processActionOnReturn - that calls themeHasChanged / getGlobalSharedData on the WebView,
         // which is already null when this fires from onViewWillDisappear.
@@ -458,7 +454,8 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
       }
       case 'startSearch': {
         console.log(`pluginToHTMLBridge: startSearch: data:${JSP(data)}`)
-        await externallyStartSearch(data.stringToEvaluate ?? '')
+        if (data.searchPanelOptions) saveSearchPanelOptions(data.searchPanelOptions)
+        await externallyStartSearch(data.stringToEvaluate ?? '', undefined, undefined, undefined, data.searchPanelOptions)
         result = {
           success: true,
           sectionCodes: ['SEARCH'],
@@ -495,7 +492,11 @@ export async function bridgeClickDashboardItem(data: MessageDataObject) {
     }
     logTimer('bridgeClickDashboardItem', startTime, `for bridgeClickDashboardItem: "${data.actionType}" before processActionOnReturn()`, 1000)
     if (result) {
-      await processActionOnReturn(result, data) // process all actions based on result of handler
+      // The WebView's settings snapshot is from *before* the save, and would override what was just saved.
+      // So drop it, and then any section refresh reads the saved settings.
+      const dataForReturn: MessageDataObject =
+        actionType === 'dashboardSettingsChanged' && data._dashContext ? { ...data, _dashContext: { ...data._dashContext, dashboardSettings: undefined } } : data
+      await processActionOnReturn(result, dataForReturn) // process all actions based on result of handler
     } else {
       logWarn('bridgeClickDashboardItem', `false result from call`)
     }

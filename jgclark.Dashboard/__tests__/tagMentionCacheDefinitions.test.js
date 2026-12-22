@@ -2,9 +2,17 @@
 /* eslint-disable flowtype/require-valid-file-annotation */
 /* globals beforeEach, describe, expect, it, jest */
 
+import { saveDashboardPluginSettings } from '../src/dashboardPluginSettings'
+import { savePerspectiveSettings } from '../src/perspectiveHelpers'
 import { getListOfWantedTagsAndMentionsFromAllPerspectives, updateTagMentionCacheDefinitionsFromAllPerspectives } from '../src/tagMentionCache'
 import type { TPerspectiveDef } from '../src/types'
 import { CommandBar, DataStore } from '@mocks/index'
+
+jest.mock('@helpers/NPConfiguration', () => ({
+  ...jest.requireActual('@helpers/NPConfiguration'),
+  getSettings: jest.fn(async () => ({})),
+  saveSettings: jest.fn(async () => true),
+}))
 
 global.DataStore = DataStore
 global.CommandBar = CommandBar
@@ -51,7 +59,7 @@ describe('getListOfWantedTagsAndMentionsFromAllPerspectives', () => {
   })
 })
 
-describe('updateTagMentionCacheDefinitionsFromAllPerspectives', () => {
+describe('wantedTagMentionsList.json updates', () => {
   const sharedWanted = '../../data/np.Shared/wantedTagMentionsList.json'
   let files: { [string]: string }
 
@@ -84,5 +92,41 @@ describe('updateTagMentionCacheDefinitionsFromAllPerspectives', () => {
     const saved = JSON.parse(files[sharedWanted])
     expect(saved.registrations['jgclark.Reviews']).toEqual(['#project'])
     expect(saved.registrations['jgclark.Dashboard'].sort()).toEqual(['@JGC', '@home'].sort())
+  })
+  describe('with live settings not yet saved to a named perspective', () => {
+    const dashboardItems = (): Array<string> => (JSON.parse(files[sharedWanted]).registrations['jgclark.Dashboard'] ?? []).slice().sort()
+    const settingsWith = (liveTags: string, savedTags: string, extraLiveSettings: any = {}): any => ({
+      dashboardSettings: { usePerspectives: true, tagsToShow: liveTags, ...extraLiveSettings },
+      perspectiveSettings: [perspective('-', ''), { ...perspective('Work', savedTags), isActive: true, isModified: liveTags !== savedTags }],
+    })
+
+    it('registers a new live tag, and keeps it after an unrelated settings change', async () => {
+      await saveDashboardPluginSettings(settingsWith('@old, @new', '@old'))
+      expect(dashboardItems()).toEqual(['@new', '@old'])
+      await saveDashboardPluginSettings(settingsWith('@old, @new', '@old', { showWeekSection: false }))
+      expect(dashboardItems()).toEqual(['@new', '@old'])
+      expect(JSON.parse(files[sharedWanted]).registrations['jgclark.Reviews']).toEqual(['#project'])
+    })
+
+    it('keeps a tag removed from live settings while a saved perspective still uses it', async () => {
+      await saveDashboardPluginSettings(settingsWith('', '@old'))
+      expect(dashboardItems()).toEqual(['@old'])
+    })
+
+    it('drops an unsaved tag once live settings no longer have it', async () => {
+      await saveDashboardPluginSettings(settingsWith('@old, @new', '@old'))
+      await saveDashboardPluginSettings(settingsWith('@old', '@old'))
+      expect(dashboardItems()).toEqual(['@old'])
+    })
+
+    it('never drops a live tag part-way through savePerspectiveSettings', async () => {
+      const settings = settingsWith('@old, @new', '@old')
+      await saveDashboardPluginSettings(settings)
+      DataStore.saveData.mockClear()
+      await savePerspectiveSettings(settings.perspectiveSettings)
+      const wantedListWrites = DataStore.saveData.mock.calls.filter(([, filename]) => filename === sharedWanted)
+      expect(wantedListWrites.length).toBeGreaterThan(0)
+      wantedListWrites.forEach(([content]) => expect(content).toContain('@new'))
+    })
   })
 })

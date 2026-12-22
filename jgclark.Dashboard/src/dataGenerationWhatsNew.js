@@ -180,7 +180,7 @@ async function buildWhatsNewSection(): Promise<?TSection> {
       {
         actionName: 'dismissWhatsNew',
         actionPluginID: pluginJson['plugin.id'],
-        tooltip: 'Dismiss this What\'s New section until the next release that opts in',
+        tooltip: 'Dismiss this What\'s New section for this release',
         display: `Dismiss for v${version}`,
         actionParam: '',
         postActionRefresh: [],

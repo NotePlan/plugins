@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions for Perspectives
-// Last updated 2026-12-16 for v2.7.0.b9, @Claude
+// Last updated 2026-12-21 for v2.8.0.b7, @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -473,8 +473,8 @@ export function isNamedPerspectiveModified(
 export async function savePerspectiveSettings(allDefs: Array<TPerspectiveDef>): Promise<boolean> {
   try {
     logDebug(`savePerspectiveSettings saving ${allDefs.length} perspectives in DataStore.settings`)
-    // Update union of all perspectives' tagsToShow -> wantedTagMentionsList.json (also done in saveDashboardPluginSettings below)
-    updateTagMentionCacheDefinitionsFromAllPerspectives(allDefs)
+    // Note: saveDashboardPluginSettings() also updates wantedTagMentionsList.json. Don't do it here from allDefs alone, as that
+    // would drop live tags not yet saved to a perspective, and prune them from the tag cache.
     // Immutable merge: do not mutate the cached object from loadDashboardPluginSettings (that path
     // was observed to persist dashboardSettings but leave perspectiveSettings unchanged on disk).
     const res = await saveDashboardPluginSettings({
@@ -605,9 +605,12 @@ export async function logPerspectiveFiltering(filenameArg?: string): Promise<voi
 // Setters
 //-----------------------------------------------------------------------------
 
+// Settings that must not carry over from the previous Perspective when the destination Perspective doesn't have them saved
+const SETTINGS_NOT_CARRIED_BETWEEN_PERSPECTIVES: Array<string> = ['includedTeamspaces', 'includedReminderLists', 'notesSectionFilename', 'showNotesSection']
+
 /**
  * Merge previous/live dashboard settings with a perspective def's saved settings.
- * Same rules as `doSwitchToPerspective` (strip tag sections / includedTeamspaces / includedReminderLists from previous, apply defaults, validate tags).
+ * Same rules as `doSwitchToPerspective` (strip tag sections and SETTINGS_NOT_CARRIED_BETWEEN_PERSPECTIVES from previous, apply defaults, validate tags).
  * @param {TPerspectiveDef} perspectiveDef - perspective whose `dashboardSettings` are applied
  * @param {TDashboardSettings} prevDashboardSettings - current top-level dashboard settings before merge
  * @param {TDashboardSettings} dashboardSettingsDefaults - defaults for any keys missing from the def
@@ -620,11 +623,10 @@ export function mergeDashboardSettingsForPerspectiveDef(
   dashboardSettingsDefaults: TDashboardSettings,
   lastChange?: string,
 ): TDashboardSettings {
-  // Do not carry includedTeamspaces / includedReminderLists from the previous Perspective when the
-  // destination Perspective omits the key -- fall back to defaults (blank reminder lists = NotePlan-enabled).
+  // Fall back to defaults for these if the destination Perspective omits the key (blank reminder lists = NotePlan-enabled).
   const prevWithoutTagSections: Partial<TDashboardSettings> = (Object.fromEntries(
     Object.entries(prevDashboardSettings).filter(
-      ([k]) => !k.startsWith('showTagSection_') && k !== 'includedTeamspaces' && k !== 'includedReminderLists',
+      ([k]) => !k.startsWith('showTagSection_') && !SETTINGS_NOT_CARRIED_BETWEEN_PERSPECTIVES.includes(k),
     ),
   ): any)
   const perspectiveOnly = cleanDashboardSettingsInAPerspective(perspectiveDef.dashboardSettings || {})

@@ -3,13 +3,14 @@
 // OrderingPanel Component
 // Allows users to visually reorder dashboard sections using drag-and-drop.
 // Written 2025-11-12 for Dashboard v2.3.0.b14 by Cursor AI guided by @jgclark
-// Last updated 2025-11-29 for v2.3.0.b16 by @jgclark
+// Last updated 2026-12-21 for Dashboard v2.8.0.b3 by @Claude
 //
 // Note: Could do with making generic so it can be used in other plugins. Requires lots of changes here and in Dashboard's SettingsDialog. JGC had one go at it, but it got complicated quickly, so backed out.
 //--------------------------------------------------------------------------
 
 import React, { useState, useMemo } from 'react'
 import { ALL_SECTION_DETAILS } from '../../../jgclark.Dashboard/src/constants.js'
+import { addMissingSectionsToOrder } from '../../../jgclark.Dashboard/src/react/components/Section/sectionHelpers.js'
 import type { TSection, TSectionCode, TDashboardSettings } from '../../../jgclark.Dashboard/src/types.js'
 import './OrderingPanel.css'
 
@@ -139,7 +140,7 @@ const OrderingPanel = ({
       const ordered: Array<DraggableSection> = []
       const processed = new Set<TSectionCode>()
 
-      customOrder.forEach((code) => {
+      addMissingSectionsToOrder(customOrder, defaultOrder).forEach((code) => {
         if (processed.has(code)) return
         processed.add(code)
 

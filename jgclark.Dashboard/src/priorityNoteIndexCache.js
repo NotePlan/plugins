@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Priority note-index cache for Dashboard PRIORITY section
-// Last updated 2026-12-03 for v2.6.2 by @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b5 by @CursorAI + @Claude
 //-----------------------------------------------------------------------------
 // Cache structure (JSON file):
 // {
@@ -556,10 +556,9 @@ export async function getNotesFromPriorityNoteIndexCache(): Promise<?Array<TNote
 
 /**
  * Return markdown lines for the Priority note-index cache section in diagnostics.
- * @param {any} dashboardSettings
  * @returns {Array<string>}
  */
-export function getPriorityNoteIndexCacheDiagnosticsLines(dashboardSettings: any): Array<string> {
+export function getPriorityNoteIndexCacheDiagnosticsLines(): Array<string> {
   const lines: Array<string> = []
   const cacheFileExists = isPriorityNoteIndexCacheAvailable()
   const generationScheduled = isPriorityNoteIndexCacheGenerationScheduled()
@@ -567,8 +566,6 @@ export function getPriorityNoteIndexCacheDiagnosticsLines(dashboardSettings: any
   const cache = loadPriorityNoteIndexCache()
 
   lines.push('### Settings')
-  const flag = dashboardSettings?.FFlag_UsePriorityCache
-  lines.push(`- FFlag_UsePriorityCache: ${flag === undefined ? 'not set (so, cache enabled)' : String(flag)}`)
   lines.push(`- Update interval: ${String(PRIORITY_CACHE_UPDATE_INTERVAL_HOURS)} hour(s)`)
   lines.push(`- Full regenerate interval: ${String(PRIORITY_CACHE_GENERATE_INTERVAL_DAYS)} day(s)`)
   lines.push(`- Cache file exists: ${String(cacheFileExists)}`)

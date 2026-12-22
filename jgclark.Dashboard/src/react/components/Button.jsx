@@ -8,17 +8,17 @@ type ButtonProps = {
   disabled: boolean,
   /** Set when the control should ignore clicks without the disabled attribute (so CSS animation still runs). */
   ariaDisabled?: boolean,
-  /** Native tooltip (e.g. for icon-only or compact controls). */
-  title?: string,
+  /** Shown by TooltipLayer (e.g. for icon-only or compact controls). */
+  tooltip?: string,
 }
 
 /**
  * A reusable button component.
  */
 function Button(props: ButtonProps): React.Node {
-  const { text, clickHandler, className, disabled, ariaDisabled, title } = props
+  const { text, clickHandler, className, disabled, ariaDisabled, tooltip } = props
   return (
-    <button onClick={clickHandler} className={className} disabled={disabled} aria-disabled={ariaDisabled ? 'true' : 'false'} title={title}>
+    <button onClick={clickHandler} className={className} disabled={disabled} aria-disabled={ariaDisabled ? 'true' : 'false'} data-tooltip={tooltip}>
       {text}
     </button>
   )

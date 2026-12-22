@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Helpers for the Section component.
-// Last updated 2026-09-16 for v2.5.0.b5 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //--------------------------------------------------------------------------
 
 import type { TSection, TSectionItem, TDashboardSettings, TDashboardSettingsIn, TSectionCode, TSectionDetails, TSettingItem } from '../../../types.js'
@@ -72,12 +72,12 @@ export function getGeneratedDateKey(generatedDate: ?(Date | string)): string {
 
 /**
  * Get a list of TSettingItem (key, label, type) objects for the showSettingName settings for all sections except TAG (which requires special handling).
- * Also, INFO section is turned off by default.
+ * Also, NOTES section is turned off by default.
  * @returns {Array<TSettingItem>}
  */
 export const showSectionSettingItems: Array<TSettingItem> = ALL_SECTION_DETAILS.reduce((acc, s) => {
   if (s.sectionCode !== 'TAG') {
-    acc.push({ label: `Show ${s.sectionName}`, key: s.showSettingName, type: 'switch', default: s.sectionCode !== 'INFO', checked: s.sectionCode !== 'INFO' })
+    acc.push({ label: `Show ${s.sectionName}`, key: s.showSettingName, type: 'switch', default: s.sectionCode !== 'NOTES', checked: s.sectionCode !== 'NOTES' })
   }
   return acc
 }, [])
@@ -180,8 +180,8 @@ export function sectionWouldDisplayAfterRefresh(section: TSection, dashboardSett
   const sectionCode = section.sectionCode
   // Search empty state always shows a "no results" row
   if (sectionCode === 'SEARCH' || sectionCode === 'SAVEDSEARCH') return true
-  // What's New / Info show rich Markdown bodies (always content when the section exists)
-  if (sectionCode === 'WHATSNEW' || sectionCode === 'INFO') return (section.sectionItems?.length ?? 0) > 0
+  // What's New / Notes show rich Markdown bodies (always content when the section exists)
+  if (sectionCode === 'WHATSNEW' || sectionCode === 'NOTES') return (section.sectionItems?.length ?? 0) > 0
 
   // Referenced calendar empties never get congrats
   if (section.isReferenced) return false
@@ -579,11 +579,29 @@ export function hasAnyEnabledTagToShow(dashboardSettings: TDashboardSettingsIn):
 }
 
 /**
+ * Add to a saved section order any default codes it lacks (e.g. a section added since it was saved).
+ * Each goes straight after the code that precedes it in the default order, or first if there is none.
+ * @param {Array<TSectionCode>} savedOrder
+ * @param {Array<TSectionCode>} defaultOrder
+ * @returns {Array<TSectionCode>} new array
+ */
+export function addMissingSectionsToOrder(savedOrder: Array<TSectionCode>, defaultOrder: Array<TSectionCode>): Array<TSectionCode> {
+  const output = [...savedOrder]
+  defaultOrder.forEach((code, index) => {
+    if (output.includes(code)) return
+    // Earlier default codes are all in output by now, so this is only -1 for the first code
+    const previousPosition = index > 0 ? output.indexOf(defaultOrder[index - 1]) : -1
+    output.splice(previousPosition + 1, 0, code)
+  })
+  return output
+}
+
+/**
  * Sorts the sections array by sectionCode based on a predefined order and then by sectionName alphabetically.
  * TAG sections are sorted by the order in dashboardSettings.tagsToShow instead of alphabetically.
  * @param {Array<TSection>} sections - The array of sections to be sorted.
  * @param {Array<TSectionCode>} predefinedOrder - The predefined order for sectionCode.
- * @param {?Array<TSectionCode>} customDisplayOrder - Optional custom order. If provided and not empty, this overrides predefinedOrder.
+ * @param {?Array<TSectionCode>} customDisplayOrder - Optional custom order. If provided and not empty, this overrides predefinedOrder (which then only places sections it lacks).
  * @param {?TDashboardSettings} dashboardSettings - Optional dashboard settings to get tagsToShow order for TAG sections.
  * @returns {Array<Section>} The sorted array of sections.
  */
@@ -596,7 +614,7 @@ export function sortSections(
   // logDebug('sectionHelpers/sortSections', `Starting with ${sections.length} sections ${getDisplayListOfSectionCodes(sections)}`)
   
   // Use custom order if provided and not empty, otherwise use predefined order
-  const orderToUse = customDisplayOrder && customDisplayOrder.length > 0 ? customDisplayOrder : predefinedOrder
+  const orderToUse = customDisplayOrder && customDisplayOrder.length > 0 ? addMissingSectionsToOrder(customDisplayOrder, predefinedOrder) : predefinedOrder
   
   // Get all unique section codes from the actual sections
   const sectionCodesInSections = new Set(sections.map((s) => s.sectionCode))

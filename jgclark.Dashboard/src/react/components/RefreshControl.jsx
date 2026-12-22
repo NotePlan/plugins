@@ -2,7 +2,7 @@
 //----------------------------------------------------------------------
 // RefreshControl.jsx
 // renders a refresh button or a refreshing spinner depending on refreshing state
-// Last updated 2026-12-02 for v2.6.1 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
 //----------------------------------------------------------------------
 
 import React from 'react'
@@ -65,7 +65,7 @@ const RefreshControl = (props: Props): React.Node => {
       disabled={blocked}
       ariaDisabled={busy || blocked}
       className={className}
-      title={refreshTitle}
+      tooltip={refreshTitle}
     />
   )
 }

@@ -1,5 +1,5 @@
 /* CSS specific to showDashboard() from jgclark.Dashboard plugin */
-/* Last updated 2026-12-13 for v2.7.0.b8 by @jgclark + @CursorAI */
+/* Last updated 2026-12-21 for v2.8.0.b6 by @Claude */
 
 /* ------------------------------------------------------------------ */
 /* Custom properties and section-title colors */
@@ -349,59 +349,6 @@ button,
 .fake-button,
 .clickTarget {
 	cursor: pointer;
-}
-
-/* ------------------------------------------------------------------ */
-/* Tooltips should render on macOS only */
-
-.macOS {
-	/* Add tooltips to these buttons, using CSS-only technique at https://www.youtube.com/watch?v=M4lQwiUvGlY&t=157s or https://www.youtube.com/watch?v=ujlpzTyJp-M */
-	.tooltip {
-		position: relative;
-		/* float above everything, including the header */
-		/* FIXME: this is not working as expected. It then makes the Perspective dropdown sit under the buttons. */
-		/* z-index: 12; */
-	}
-
-	.tooltip::before,
-	.tooltip::after {
-		position: absolute;
-		left: 50%;
-		display: none;
-		transition: all ease 0.3s;
-		transition-delay: 0.8;
-	}
-
-	/* Set tooltip little triangle */
-	.tooltip::before {
-		content: "";
-		border-width: 10px 8px 0 8px;
-		border-style: solid;
-		border-color: var(--tint-color) transparent transparent transparent;
-		margin-left: -8px;
-		top: -10px;
-	}
-
-	/* Set main tooltip display area */
-	.tooltip::after {
-		content: attr(data-tooltip);
-		margin-left: -10px;
-		padding: 0.1rem 0.3rem;
-		top: -9px;
-		font-size: 0.85rem;
-		color: var(--fg-main-color);
-		background: var(--bg-main-color);
-		border: 1px solid var(--tint-color);
-		border-radius: 6px;
-		transform: translateY(-100%);
-		cursor: help;
-	}
-
-	.tooltip:hover::before,
-	.tooltip:hover::after {
-		display: block;
-		z-index: 20;
-	}
 }
 
 /* ------------------------------------------------------------------ */

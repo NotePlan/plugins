@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin main function to generate data
-// Last updated 2026-09-28 for v2.5.0.b6 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b5 by @jgclark + @CursorAI + @Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -18,7 +18,6 @@ import {
   isWinItem,
   makeDashboardParas,
 } from './dashboardHelpers'
-import { isPriorityCacheEnabled } from './dashboardSettingsClean'
 import { getNotesFromPriorityNoteIndexCache, schedulePriorityNoteIndexCacheGeneration } from './priorityNoteIndexCache'
 import { stringListOrArrayToArray } from '@helpers/dataManipulation'
 import { clo, JSP, logDebug, logError, logInfo, logTimer, logWarn, timer } from '@helpers/dev'
@@ -174,23 +173,18 @@ async function getRelevantPriorityTasks(config: TDashboardSettings): Promise<Arr
     const excludedFolders = config.excludedFolders ? stringListOrArrayToArray(config.excludedFolders, ',') : []
     logInfo('getRelevantPriorityTasks', `excludedFolders: ${String(excludedFolders)}`)
 
-    // Resolve candidate notes on the main thread when the priority cache can supply them.
+    // Resolve candidate notes from the priority cache, on the main thread.
+    // If there is no valid cache yet, fall back to a full vault scan this time, and schedule a cache rebuild.
     // Full vault scans stay in the sync background callback (may not await).
     let notesToCheck: ?Array<TNote> = null
     let needsFullVaultScan = false
-    const usePriorityCache = isPriorityCacheEnabled(config)
-    if (usePriorityCache) {
-      const cachedNotes = await getNotesFromPriorityNoteIndexCache()
-      if (cachedNotes != null) {
-        notesToCheck = cachedNotes
-        logInfo('getRelevantPriorityTasks', `- from PRIORITY CACHE: ${String(notesToCheck.length)} candidate notes`)
-      } else {
-        logInfo('getRelevantPriorityTasks', `- Priority cache unavailable; falling back to full vault scan (generation scheduled for later)`)
-        schedulePriorityNoteIndexCacheGeneration()
-        needsFullVaultScan = true
-      }
+    const cachedNotes = await getNotesFromPriorityNoteIndexCache()
+    if (cachedNotes != null) {
+      notesToCheck = cachedNotes
+      logInfo('getRelevantPriorityTasks', `- from PRIORITY CACHE: ${String(notesToCheck.length)} candidate notes`)
     } else {
-      // Reduce list to all notes that are not blank or in @ folders or excludedFolders
+      logInfo('getRelevantPriorityTasks', `- Priority cache unavailable; falling back to full vault scan (generation scheduled for later)`)
+      schedulePriorityNoteIndexCacheGeneration()
       needsFullVaultScan = true
     }
 
@@ -204,6 +198,7 @@ async function getRelevantPriorityTasks(config: TDashboardSettings): Promise<Arr
     const syncScanOpenPriorityParas = (): true => {
       let notes: Array<TNote> = notesToCheck != null ? notesToCheck : []
       if (needsFullVaultScan) {
+        // Reduce list to all notes that are not blank or in @ folders or excludedFolders
         notes = getRegularNotesFromFilteredFolders(excludedFolders, true).concat(pastCalendarNotes())
         logTimer('getRelevantPriorityTasks', thisStartTime, `- Reduced to ${String(notes.length)} non-special regular notes + past calendar notes to check`)
       }

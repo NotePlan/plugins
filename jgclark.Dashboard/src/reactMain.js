@@ -2,7 +2,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin main file (for React v2.0.0+)
-// Last updated 2026-09-14 for v2.5.0.b4 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -22,6 +22,7 @@ import {
   activatePerspectiveInDefs,
 } from './perspectiveHelpers'
 import { onMessageFromHTMLView } from './routeRequestsFromReact'
+import { getSearchPanelOptions } from './searchPanelOptions'
 import type { TDashboardSettings, TPerspectiveDef, TPluginData, TPerspectiveSettings, TSettingItem } from './types'
 import { clo, clof, JSP, logDebug, logInfo, logError, logTimer, logWarn } from '@helpers/dev'
 import { createPrettyRunPluginLink, createRunPluginCallbackUrl } from '@helpers/general'
@@ -92,7 +93,7 @@ function getSettableDashboardSettingDefs(): Array<TSettingItem> {
       label: `Show ${s.sectionName}`,
       key: s.showSettingName,
       type: 'switch',
-      default: s.sectionCode !== 'INFO',
+      default: s.sectionCode !== 'NOTES',
     }))
   // SEARCH has no showSettingName in ALL_SECTION_DETAILS but uses this key
   showSectionDefs.push({ label: 'Show Search', key: 'showSearchSection', type: 'switch', default: true })
@@ -620,6 +621,7 @@ export async function getPluginData(dashboardSettings: TDashboardSettings, persp
     currentMaxPriorityFromAllVisibleSections: 0,
     mainWindowModeSupported: NotePlan.environment.platform === 'macOS' ? usersVersionHas('showInMainWindow') : usersVersionHas('showInMainWindowOniOS'),
     appleAppCallbacksAvailable: usersVersionHas('appleAppCallbacksAvailable'),
+    searchPanelOptions: getSearchPanelOptions(),
   }
   if (allSectionsResult.reminderDisplayById) {
     pluginData.reminderDisplayById = allSectionsResult.reminderDisplayById

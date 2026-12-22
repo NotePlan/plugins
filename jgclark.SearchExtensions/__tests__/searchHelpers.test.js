@@ -2,23 +2,27 @@
 // @flow
 import {
   type noteAndLine,
-  type resultObjectType,
-  type resultOutputType,
+  type resultOutputV3Type,
   type SearchConfig,
   type typedSearchTerm,
-  applySearchOperators,
+  buildRefreshCallbackArgs,
   createFormattedResultLines,
-  normaliseSearchTerms,
-  noteAndLineIntersection,
+  findFirstSectionHeadingParagraphIndex,
+  finaliseSpecificSearchResultNote,
+  getSearchCommandName,
+  insertOrReplaceMetadataLine,
+  isBodyH1Paragraph,
+  isSearchResultsMetadataLine,
   numberOfUniqueFilenames,
-  optimiseOrderOfSearchTerms,
   reduceNoteAndLineArray,
-  validateAndTypeSearchTerms,
 } from '../src/searchHelpers'
 import { sortListBy } from '@helpers/sorting'
 import { differenceByPropVal, differenceByObjectEquality } from '@helpers/dataManipulation'
 import { JSP, clo } from '@helpers/dev'
-import { Calendar, Clipboard, CommandBar, DataStore, Editor, NotePlan /*, Note, Paragraph */ } from '@mocks/index'
+import { stringToTailwindColorName } from '@helpers/colors'
+import { setIconForNote } from '@helpers/note'
+import { Calendar, Clipboard, CommandBar, DataStore, Editor, NotePlan } from '@mocks/index'
+import { Note } from '@mocks/Note.mock'
 
 beforeAll(() => {
   global.Calendar = Calendar
@@ -83,6 +87,29 @@ const mustArr: Array<noteAndLine> = [
 // clo(mustArr, 'mustArr:')
 
 describe('searchHelpers.js tests', () => {
+  describe('getSearchCommandName()', () => {
+    test('maps originator commands to plugin.json command names', () => {
+      expect(getSearchCommandName('searchOverAll')).toEqual('search')
+      expect(getSearchCommandName('searchPeriod')).toEqual('searchInPeriod')
+      expect(getSearchCommandName('quickSearch')).toEqual('quickSearch')
+    })
+  })
+
+  describe('buildRefreshCallbackArgs()', () => {
+    test('puts paraTypes before noteTypes for period search', () => {
+      expect(buildRefreshCallbackArgs('searchPeriod', 'term', 'both', 'open,done', '20250101', '20250301'))
+        .toEqual(['term', 'open,done', 'both', 'refresh', '20250101', '20250301'])
+    })
+    test('uses noteTypes before paraTypes for standard searches', () => {
+      expect(buildRefreshCallbackArgs('searchOverAll', 'term', 'both', 'open,done'))
+        .toEqual(['term', 'both', 'open,done', 'refresh'])
+    })
+    test('uses noteTypes before paraTypes for open tasks', () => {
+      expect(buildRefreshCallbackArgs('searchOpenTasks', 'term', 'both', 'open,done'))
+        .toEqual(['term', 'both', 'open,done', 'refresh'])
+    })
+  })
+
   describe('numberOfUniqueFilenames()', () => {
     test('should return 6', () => {
       const result = numberOfUniqueFilenames(mayArr)
@@ -127,36 +154,6 @@ describe('searchHelpers.js tests', () => {
       ]
       const result = reduceNoteAndLineArray(dupedReversedMustArr)
       expect(result).toEqual(mustArr.reverse())
-    })
-  })
-
-  describe('noteAndLineIntersection', () => {
-    test('should return empty array, from [] []', () => {
-      const result = noteAndLineIntersection([], [])
-      expect(result).toEqual(emptyArr)
-    })
-    test('should return empty array, from [+TERM2] []', () => {
-      const result = noteAndLineIntersection(mustArr, [])
-      expect(result).toEqual(emptyArr)
-    })
-
-    test('should return results, from [+TERM2 +TERM3]', () => {
-      const result = noteAndLineIntersection(notArr, mustArr)
-      expect(result).toEqual(emptyArr)
-    })
-
-    const expectedArr: Array<noteAndLine> = [
-      { noteFilename: 'file1', line: '1.1 includes TERM1 and TERM2', index: 0 },
-      { noteFilename: 'file1', line: '1.2 includes TERM1 and TERM2 again', index: 0 },
-      { noteFilename: 'file2', line: '2.1 includes TERM1 and TERM2', index: 0 },
-    ]
-    test('should return results, from [+TERM1 +TERM2]', () => {
-      const result = noteAndLineIntersection(mayArr, notArr)
-      expect(result).toEqual(expectedArr)
-    })
-    test('should return results, from [+TERM2 +TERM1]', () => {
-      const result = noteAndLineIntersection(notArr, mayArr)
-      expect(result).toEqual(expectedArr)
     })
   })
 
@@ -244,409 +241,141 @@ describe('searchHelpers.js tests', () => {
     })
   })
 
-  describe('optimiseOrderOfSearchTerms()', () => {
-    test('should return same as input, from empty input', () => {
-      const result = optimiseOrderOfSearchTerms([])
-      expect(result).toEqual([])
+  describe('isSearchResultsMetadataLine()', () => {
+    test('recognises current metadata format', () => {
+      const line = '**6 results** from 4 notes at 31/08/2026, 20:00 [🔄 Re-run search](noteplan://x-callback-url/runPlugin?pluginID=jgclark.SearchExtensions)'
+      expect(isSearchResultsMetadataLine(line)).toEqual(true)
     })
-    test('should return same as input, when already ordered longest first', () => {
-      const inputTerms: Array<typedSearchTerm> = [
-        { term: 'longest_term', type: 'must', termRep: 'longest_term' },
-        { term: 'shorter', type: 'must', termRep: 'shorter' },
-        { term: 'short', type: 'must', termRep: 'short' },
-      ]
-      const result = optimiseOrderOfSearchTerms(inputTerms)
-      expect(result).toEqual(inputTerms)
+    test('recognises legacy Refresh label', () => {
+      const line = '(6 results from 4 notes) at 31/08/2026 [🔄 Refresh \'KeyChanges\' search](noteplan://x-callback-url/runPlugin?pluginID=jgclark.SearchExtensions)'
+      expect(isSearchResultsMetadataLine(line)).toEqual(true)
     })
-    test('should return longest first, changing order of input', () => {
-      const inputTerms: Array<typedSearchTerm> = [
-        { term: 'short', type: 'must', termRep: 'short' },
-        { term: 'shorter', type: 'must', termRep: 'shorter' },
-        { term: 'longest_term', type: 'must', termRep: 'longest_term' },
-      ]
-      const expectedOutput: Array<typedSearchTerm> = [
-        { term: 'longest_term', type: 'must', termRep: 'longest_term' },
-        { term: 'shorter', type: 'must', termRep: 'shorter' },
-        { term: 'short', type: 'must', termRep: 'short' },
-      ]
-      const result = optimiseOrderOfSearchTerms(inputTerms)
-      expect(result).toEqual(expectedOutput)
-    })
-    test('should return MUST before MAY before NOT then by longest word', () => {
-      const inputTerms: Array<typedSearchTerm> = [
-        { term: 'not_term', type: 'not-line', termRep: 'not_term' },
-        { term: 'short', type: 'must', termRep: 'short' },
-        { term: 'shorter', type: 'must', termRep: 'shorter' },
-        { term: 'longest_term', type: 'may', termRep: 'longest_term' },
-      ]
-      const expectedOutput: Array<typedSearchTerm> = [
-        { term: 'shorter', type: 'must', termRep: 'shorter' },
-        { term: 'short', type: 'must', termRep: 'short' },
-        { term: 'longest_term', type: 'may', termRep: 'longest_term' },
-        { term: 'not_term', type: 'not-line', termRep: 'not_term' },
-      ]
-      const result = optimiseOrderOfSearchTerms(inputTerms)
-      expect(result).toEqual(expectedOutput)
-    })
-  })
-  // ----------------
-
-  describe('applySearchOperators(termsResults: Array<resultObjectTypeV2>, operateOnWholeNote: boolean): resultObjectType', () => {
-    // clo(combinedResults, 'combinedResults: ')
-
-    test('should return no results from simple no results', () => {
-      // For empty results
-      const combinedResults: Array<resultObjectType> = [{ searchTerm: searchTerms[0], resultNoteAndLineArr: emptyArr, resultCount: 0 }]
-      const expectedNoteBasedOutput: resultOutputType = {
-        // for no results
-        searchTermsRepArr: ['TERM1'],
-        resultNoteAndLineArr: [],
-        resultCount: 0,
-        fullResultCount: 0,
-        resultNoteCount: 0,
-      }
-      const result = applySearchOperators(combinedResults)
-      // clo(expectedNoteBasedOutput, 'expectedNoteBasedOutput = ')
-      expect(result).toEqual(expectedNoteBasedOutput)
-    })
-
-    test('should return no results from [TERM2 -TERM2] search', () => {
-      // For empty results
-      const combinedResults: Array<resultObjectType> = [
-        { searchTerm: searchTerms[4], resultNoteAndLineArr: notArr, resultCount: 6 },
-        { searchTerm: searchTerms[1], resultNoteAndLineArr: notArr, resultCount: 6 },
-      ]
-      const expectedNoteBasedOutput: resultOutputType = {
-        // for no results
-        searchTermsRepArr: ['TERM2', '-TERM2'],
-        resultNoteAndLineArr: [],
-        resultCount: 0,
-        fullResultCount: 0,
-        resultNoteCount: 0,
-      }
-      const result = applySearchOperators(combinedResults)
-      // clo(expectedNoteBasedOutput, 'expectedNoteBasedOutput = ')
-      expect(result).toEqual(expectedNoteBasedOutput)
-    })
-
-    test('should return few results from [+TERM1 +TERM2] search', () => {
-      const combinedResults: Array<resultObjectType> = [
-        { searchTerm: searchTerms[5], resultNoteAndLineArr: mayArr, resultCount: 10 },
-        { searchTerm: searchTerms[6], resultNoteAndLineArr: notArr, resultCount: 6 },
-      ]
-      const expectedNoteBasedOutput: resultOutputType = {
-        searchTermsRepArr: ['+TERM1', '+TERM2'],
-        resultNoteAndLineArr: [
-          { noteFilename: 'file1', line: '1.1 includes TERM1 and TERM2', index: 0 },
-          { noteFilename: 'file1', line: '1.2 includes TERM1 and TERM2 again', index: 0 },
-          { noteFilename: 'file2', line: '2.1 includes TERM1 and TERM2', index: 0 },
-        ],
-        resultCount: 3,
-        fullResultCount: 3,
-        resultNoteCount: 2,
-      }
-      const result = applySearchOperators(combinedResults)
-      // clo(expectedNoteBasedOutput, 'expectedNoteBasedOutput = ')
-      expect(result).toEqual(expectedNoteBasedOutput)
-    })
-
-    test('should return narrower !term results', () => {
-      // For TERM1, -TERM2, +TERM3
-      const combinedResults: Array<resultObjectType> = [
-        { searchTerm: searchTerms[0], resultNoteAndLineArr: mayArr, resultCount: 1 },
-        { searchTerm: searchTerms[3], resultNoteAndLineArr: notArr, resultCount: 2 }, // the !TERM2 alternative
-        { searchTerm: searchTerms[2], resultNoteAndLineArr: mustArr, resultCount: 4 },
-      ]
-      const expectedNoteBasedOutput: resultOutputType = {
-        // For TERM1, -TERM2, +TERM3 matching *notes*
-        // TODO: ideally figure out why this returns in an unexpected order (and so the need for a sort before comparison)
-        searchTermsRepArr: ['TERM1', '!TERM2', '+TERM3'],
-        resultNoteAndLineArr: [
-          { noteFilename: 'file5', line: '5.1 includes TERM1', index: 0 },
-          { noteFilename: 'file5', line: '5.2 includes TERM3', index: 0 },
-          { noteFilename: 'file7', line: '7.1 (W£%&W(*%&)) TERM1', index: 0 },
-          { noteFilename: 'file7', line: '7.2 has TERM1', index: 0 },
-          { noteFilename: 'file7', line: '7.3 has TERM3', index: 0 },
-        ],
-        resultCount: 5,
-        fullResultCount: 5,
-        resultNoteCount: 2,
-      }
-      const result = applySearchOperators(combinedResults)
-      const sortedRNALArr = sortListBy(result.resultNoteAndLineArr, ['noteFilename', 'line'])
-      result.resultNoteAndLineArr = sortedRNALArr
-      // clo(result, "result for ['TERM1', '!TERM2', '+TERM3'] = ")
-      // clo(expectedNoteBasedOutput, 'expectedNoteBasedOutput = ')
-      expect(result).toEqual(expectedNoteBasedOutput)
-    })
-
-    test('should return wider -term results', () => {
-      // For TERM1, -TERM2, +TERM3
-      const combinedResults: Array<resultObjectType> = [
-        { searchTerm: searchTerms[0], resultNoteAndLineArr: mayArr, resultCount: 1 },
-        { searchTerm: searchTerms[1], resultNoteAndLineArr: notArr, resultCount: 2 },
-        { searchTerm: searchTerms[2], resultNoteAndLineArr: mustArr, resultCount: 4 },
-      ]
-      const expectedLineBasedOutput: resultOutputType = {
-        // For TERM1, -TERM2, +TERM3 matching *lines*
-        // TODO: ideally figure out why this returns in an unexpected order (and so the need for a sort before comparison)
-        searchTermsRepArr: ['TERM1', '-TERM2', '+TERM3'],
-        resultNoteAndLineArr: [
-          { noteFilename: 'file4', line: '4.2 also has TERM3', index: 0 },
-          { noteFilename: 'file4', line: '4.3 also has TERM3', index: 0 },
-          { noteFilename: 'file5', line: '5.1 includes TERM1', index: 0 },
-          { noteFilename: 'file5', line: '5.2 includes TERM3', index: 0 },
-          { noteFilename: 'file6', line: '6.1 includes TERM1', index: 0 },
-          { noteFilename: 'file6', line: '6.3 has TERM3', index: 0 },
-          { noteFilename: 'file6', line: '6.4 TERM3 has gone "(*$&(*%^" and with TERM1', index: 0 },
-          { noteFilename: 'file7', line: '7.1 (W£%&W(*%&)) TERM1', index: 0 },
-          { noteFilename: 'file7', line: '7.2 has TERM1', index: 0 },
-          { noteFilename: 'file7', line: '7.3 has TERM3', index: 0 },
-        ],
-        resultCount: 10,
-        fullResultCount: 10,
-        resultNoteCount: 4,
-      }
-      const result = applySearchOperators(combinedResults)
-      const sortedRNALArr = sortListBy(result.resultNoteAndLineArr, ['noteFilename', 'line'])
-      result.resultNoteAndLineArr = sortedRNALArr
-      // clo(result, 'result for TERM1, -TERM2, +TERM3 = ')
-      // clo(expectedLineBasedOutput, "expected for [TERM1, -TERM2, +TERM3]")
-      expect(result).toEqual(expectedLineBasedOutput)
+    test('rejects ordinary result lines', () => {
+      expect(isSearchResultsMetadataLine('- some note line with results from 4 notes mentioned')).toEqual(false)
     })
   })
 
-  describe('normaliseSearchTerms', () => {
-    test('empty string -> empty string', () => {
-      const result = normaliseSearchTerms('')
-      expect(result).toEqual([''])
-    })
-    test('just spaces', () => {
-      const result = normaliseSearchTerms('  ')
-      expect(result).toEqual([])
-    })
-    test('free-floating operator +', () => {
-      const result = normaliseSearchTerms(' - + ! ')
-      expect(result).toEqual([])
-    })
-    test('single word term', () => {
-      const result = normaliseSearchTerms('xxx')
-      expect(result).toEqual(['xxx'])
-    })
-    test('domain twitter.com', () => {
-      const result = normaliseSearchTerms('twitter.com')
-      expect(result).toEqual(['twitter.com'])
-    })
-    test('identifier with underscore stays one term (e.g. sw_name)', () => {
-      const result = normaliseSearchTerms('sw_name')
-      expect(result).toEqual(['sw_name'])
-    })
-    test('identifier with two underscores stays one term (e.g. sw_name_2)', () => {
-      const result = normaliseSearchTerms('sw_name_2')
-      expect(result).toEqual(['sw_name_2'])
-    })
-    test('xxx yyy', () => {
-      const result = normaliseSearchTerms('xxx yyy')
-      expect(result).toEqual(['xxx', 'yyy'])
-    })
-    test('#hashtag #hashtag/child @mention @run(5)', () => {
-      const result = normaliseSearchTerms('#hashtag #hashtag/child @mention @run(5)')
-      expect(result).toEqual(['#hashtag', '#hashtag/child', '@mention', '@run(5)'])
-    })
-    test('xxx OR yyy', () => {
-      const result = normaliseSearchTerms('xxx OR yyy')
-      expect(result).toEqual(['xxx', 'yyy'])
-    })
-    test('xxx OR yyy OR zzz', () => {
-      const result = normaliseSearchTerms('xxx OR yyy OR zzz')
-      expect(result).toEqual(['xxx', 'yyy', 'zzz'])
-    })
-    test('xxx, yyy', () => {
-      const result = normaliseSearchTerms('xxx, yyy')
-      expect(result).toEqual(['xxx', 'yyy'])
-    })
-    test('xxx,yyy, zzz', () => {
-      const result = normaliseSearchTerms('xxx,yyy, zzz')
-      expect(result).toEqual(['xxx', 'yyy', 'zzz'])
-    })
-    test('xxx AND yyy', () => {
-      const result = normaliseSearchTerms('xxx AND yyy')
-      expect(result).toEqual(['+xxx', '+yyy'])
-    })
-    test('xxx AND yyy AND z', () => {
-      const result = normaliseSearchTerms('xxx AND yyy AND zzz')
-      expect(result).toEqual(['+xxx', '+yyy', '+zzz'])
-    })
-    test('"1 John", 1Jn (do not modify)', () => {
-      const result = normaliseSearchTerms('"1 John" 1Jn')
-      expect(result).toEqual(['1 John', '1Jn'])
-    })
-    test("mix of quoted and unquoted terms (don't modify)", () => {
-      const result = normaliseSearchTerms('-term1 "term two" !term3')
-      expect(result).toEqual(['-term1', 'term two', '!term3'])
-    })
-    test("quoted terms with different must/may/cant (don't modify)", () => {
-      const result = normaliseSearchTerms('-"Bob Smith" "Holy Spirit" !"ice cream cone"')
-      expect(result).toEqual(['-Bob Smith', 'Holy Spirit', '!ice cream cone'])
-    })
-    test("terms with apostrophes in quoted terms (don't modify)", () => {
-      const result = normaliseSearchTerms('-term1 "couldn\'t possibly" !term3')
-      expect(result).toEqual(['-term1', "couldn't possibly", '!term3'])
-    })
-    test('terms with apostrophes in unquoted terms', () => {
-      const result = normaliseSearchTerms("can't term2")
-      expect(result).toEqual(["can't", 'term2'])
-    })
-    test("mix of quoted and unquoted terms (don't modify)", () => {
-      const result = normaliseSearchTerms(`bob "xxx" 'yyy' "asd'sa" 'bob two' "" hello`)
-      expect(result).toEqual(['bob', 'xxx', "'yyy'", "asd'sa", "'bob", "two'", 'hello'])
-    })
-    test("mix of quoted and unquoted terms and operators (don't modify)", () => {
-      const result = normaliseSearchTerms('+bob "xxx" \'yyy\' !"asd\'sa" -"bob two" "" !hello')
-      expect(result).toEqual(['+bob', 'xxx', "'yyy'", "!asd'sa", '-bob two', '!hello'])
-    })
-    test('test for Greek characters', () => {
-      const result = normaliseSearchTerms('γιάννης')
-      expect(result).toEqual(['γιάννης'])
-    })
-    test('mix of terms with ? and * operators (this is just normalising not validating)', () => {
-      const result = normaliseSearchTerms('spirit* mo? *term mo*blues ?weird')
-      expect(result).toEqual(['spirit*', 'mo?', '*term', 'mo*blues', '?weird'])
-    })
-    test('test for Greek characters', () => {
-      const result = normaliseSearchTerms('-#')
-      expect(result).toEqual(['-#'])
-    })
+  describe('insertOrReplaceMetadataLine()', () => {
+    const config: any = { headingLevel: 2 }
+    const oldMetadata = '**6 results** from 4 notes at 31/08/2026, 20:00 [🔄 Re-run search](noteplan://x-callback-url/runPlugin?pluginID=jgclark.SearchExtensions)'
+    const newMetadata = '**15 results** from 12 notes at 31/08/2026, 21:49 [🔄 Re-run search](noteplan://x-callback-url/runPlugin?pluginID=jgclark.SearchExtensions)'
 
-    describe('skipping these tests as removed modifyQuotedTermsToAndedTerms functionality', () => {
-      test.skip('"1 John", 1Jn (do modify)', () => {
-        const result = normaliseSearchTerms('"1 John" 1Jn')
-        expect(result).toEqual(['+1', '+John', '1Jn'])
-      })
-      test.skip('mix of quoted and unquoted terms (do modify)', () => {
-        const result = normaliseSearchTerms('-term1 "term two" !term3')
-        expect(result).toEqual(['-term1', '+term', '+two', '!term3'])
-      })
-      test.skip('terms with apostrophes in quoted terms (do modify)', () => {
-        const result = normaliseSearchTerms('-term1 "couldn\'t possibly" !term3')
-        expect(result).toEqual(['-term1', "+couldn't", '+possibly', '!term3'])
-      })
-      test.skip('mix of quoted and unquoted terms (do modify)', () => {
-        const result = normaliseSearchTerms(`bob "xxx" 'yyy' "asd'sa" 'bob two' "" hello`)
-        expect(result).toEqual(['bob', 'xxx', 'yyy', "asd'sa", '+bob', '+two', 'hello'])
-      })
-      test.skip('mix of quoted and unquoted terms and operators (do modify)', () => {
-        const result = normaliseSearchTerms('+bob "xxx",\'yyy\', !"asd\'sa" -\'bob two\' "" !hello')
-        expect(result).toEqual(['+bob', 'xxx', "'yyy'", "!asd'sa", '-bob', 'two', '!hello'])
-      })
+    test('replaces the metadata paragraph before the first section heading', () => {
+      const note: any = new Note({ filename: 'Search Results/Test.md' })
+      note.paragraphs = [
+        { content: '---', type: 'separator', lineIndex: 0, headingLevel: 0 },
+        { content: 'triggers: onOpen -> jgclark.SearchExtensions.refreshSavedSearch', type: 'text', lineIndex: 1, headingLevel: 0 },
+        { content: '---', type: 'separator', lineIndex: 2, headingLevel: 0 },
+        { content: oldMetadata, type: 'text', lineIndex: 3, headingLevel: 0 },
+        { content: '[KeyChanges]', type: 'title', lineIndex: 4, headingLevel: 2 },
+        { content: '- old result', type: 'list', lineIndex: 5, headingLevel: 2 },
+      ]
+      note._content = 'mock content'
+      const updateParagraphSpy = jest.spyOn(note, 'updateParagraph')
+      insertOrReplaceMetadataLine(note, config, newMetadata)
+      expect(note.paragraphs[3].content).toEqual(newMetadata)
+      expect(note.paragraphs.filter((p) => p.content === oldMetadata).length).toEqual(0)
+      expect(updateParagraphSpy).toHaveBeenCalled()
     })
   })
 
-  describe('validateAndTypeSearchTerms', () => {
-    test('should return empty array from empty input (empty not allowed)', () => {
-      const result = validateAndTypeSearchTerms('', false)
-      expect(result).toEqual([]) // and an error
+  describe('findFirstSectionHeadingParagraphIndex()', () => {
+    test('returns paragraph index of first section heading after frontmatter', () => {
+      const note: any = new Note({ filename: 'Search Results/Test3.md' })
+      note.paragraphs = [
+        { content: '---', type: 'separator', lineIndex: 0, headingLevel: 0 },
+        { content: '---', type: 'separator', lineIndex: 1, headingLevel: 0 },
+        { content: 'metadata', type: 'text', lineIndex: 2, headingLevel: 0 },
+        { content: '[KeyChanges]', type: 'title', lineIndex: 3, headingLevel: 2 },
+      ]
+      note._content = 'mock content'
+      expect(findFirstSectionHeadingParagraphIndex(note, 2)).toEqual(3)
     })
-    test('should return empty array from empty input (empty allowed)', () => {
-      const result = validateAndTypeSearchTerms('', true)
-      expect(result).toEqual([{ term: '', type: 'must', termRep: '<empty>' }])
+  })
+
+  describe('finaliseSpecificSearchResultNote()', () => {
+    test('sets frontmatter title and removes H1', () => {
+      const note: any = new Note({ filename: 'Search Results/TheSacred.md' })
+      note.paragraphs = [
+        { content: '[TheSacred] Search results', type: 'title', lineIndex: 0, headingLevel: 1 },
+        { content: 'metadata', type: 'text', lineIndex: 1, headingLevel: 0 },
+        { content: '[TheSacred]', type: 'title', lineIndex: 2, headingLevel: 2 },
+      ]
+      note._content = '# [TheSacred] Search results\nmetadata\n## [TheSacred]\n'
+      note.frontmatterAttributes = {}
+
+      finaliseSpecificSearchResultNote(note, '[TheSacred] Search results')
+
+      expect(note.frontmatterAttributes.title).toEqual('[TheSacred] Search results')
+      expect(note.paragraphs.some((p) => p.headingLevel === 1)).toEqual(false)
     })
-    test('should return empty array from too many terms', () => {
-      const result = validateAndTypeSearchTerms('abc def ghi jkl mno pqr stu vwz nine ten')
-      expect(result).toEqual([])
+
+    test('keeps title in FM block when removing legacy H1 above existing YAML', () => {
+      const note: any = new Note({ filename: 'Search Results/TheSacred.md' })
+      note.paragraphs = [
+        { content: '---', type: 'separator', lineIndex: 0, headingLevel: 0 },
+        { content: 'triggers: onOpen -> foo', type: 'text', lineIndex: 1, headingLevel: 0 },
+        { content: '---', type: 'separator', lineIndex: 2, headingLevel: 0 },
+        { content: '[TheSacred] Search results', type: 'title', lineIndex: 3, headingLevel: 1 },
+        { content: '6 results from 4 notes', type: 'text', lineIndex: 4, headingLevel: 0 },
+        { content: '[TheSacred]', type: 'title', lineIndex: 5, headingLevel: 2 },
+      ]
+      note._content = '---\ntriggers: onOpen -> foo\n---\n# [TheSacred] Search results\n6 results from 4 notes\n## [TheSacred]\n'
+      note.frontmatterAttributes = { triggers: 'onOpen -> foo' }
+
+      finaliseSpecificSearchResultNote(note, '[TheSacred] Search results')
+
+      expect(note.frontmatterAttributes.title).toEqual('[TheSacred] Search results')
+      expect(note.paragraphs.some((p) => p.content.startsWith('title:'))).toEqual(true)
+      expect(note.paragraphs.some((p) => p.headingLevel === 1)).toEqual(false)
     })
-    test('should return empty array from no positive terms', () => {
-      const result = validateAndTypeSearchTerms('-term1 -term2 -term3')
-      expect(result).toEqual([])
-    })
-    test("single term string 'term1'", () => {
-      const result = validateAndTypeSearchTerms('term1')
-      expect(result).toEqual([{ term: 'term1', type: 'may', termRep: 'term1' }])
-    })
-    test("single term string 'twitter.com'", () => {
-      const result = validateAndTypeSearchTerms('twitter.com')
-      expect(result).toEqual([{ term: 'twitter.com', type: 'may', termRep: 'twitter.com' }])
-    })
-    test("quoted string with apostrophe [shouldn't matter]", () => {
-      const result = validateAndTypeSearchTerms('"shouldn\'t matter"')
-      expect(result).toEqual([{ term: "shouldn't matter", type: 'may', termRep: "shouldn't matter" }])
-    })
-    test('two term string', () => {
-      const result = validateAndTypeSearchTerms('term1 "term two"')
-      expect(result).toEqual([
-        { term: 'term1', type: 'may', termRep: 'term1' },
-        { term: 'term two', type: 'may', termRep: 'term two' },
-      ])
-    })
-    test('three terms with [+,-,]', () => {
-      const result = validateAndTypeSearchTerms('+term1 "term two" -term3')
-      expect(result).toEqual([
-        { term: 'term1', type: 'must', termRep: '+term1' },
-        { term: 'term two', type: 'may', termRep: 'term two' },
-        { term: 'term3', type: 'not-line', termRep: '-term3' },
-      ])
-    })
-    test('three terms with [+,!,]', () => {
-      const result = validateAndTypeSearchTerms('+term1 "term two" !term3')
-      expect(result).toEqual([
-        { term: 'term1', type: 'must', termRep: '+term1' },
-        { term: 'term two', type: 'may', termRep: 'term two' },
-        { term: 'term3', type: 'not-note', termRep: '!term3' },
-      ])
-    })
-    test('+"1 John", 1Jn', () => {
-      const result = validateAndTypeSearchTerms('+"1 John" 1Jn')
-      expect(result).toEqual([
-        { term: '1 John', type: 'must', termRep: '+1 John' },
-        { term: '1Jn', type: 'may', termRep: '1Jn' },
-      ])
-    })
-    test('quoted terms with different must/may/cant', () => {
-      const result = validateAndTypeSearchTerms('-"Bob Smith" "Holy Spirit" !"ice cream cone"')
-      expect(result).toEqual([
-        { term: 'Bob Smith', type: 'not-line', termRep: '-Bob Smith' },
-        { term: 'Holy Spirit', type: 'may', termRep: 'Holy Spirit' },
-        { term: 'ice cream cone', type: 'not-note', termRep: '!ice cream cone' },
-      ])
-    })
-    test('mix of terms with valid ? and * operators', () => {
-      const result = validateAndTypeSearchTerms('spirit* mo?t +term mo*blues we*d')
-      expect(result).toEqual([
-        { term: 'spirit*', type: 'may', termRep: 'spirit*' },
-        { term: 'mo?t', type: 'may', termRep: 'mo?t' },
-        { term: 'term', type: 'must', termRep: '+term' },
-        { term: 'mo*blues', type: 'may', termRep: 'mo*blues' },
-        { term: 'we*d', type: 'may', termRep: 'we*d' },
-      ])
-    })
-    test('mix of terms with invalid ? and * operators', () => {
-      const result = validateAndTypeSearchTerms('*spirit ?moses we*d')
-      expect(result).toEqual([{ term: 'we*d', type: 'may', termRep: 'we*d' }])
-    })
-    test('simple -# term with allowEmptyOrOnlyNegative true -> 2 terms', () => {
-      const result = validateAndTypeSearchTerms('-#', true)
-      expect(result).toEqual([
-        { term: '#', type: 'not-line', termRep: '-#' },
-        { term: '', type: 'must', termRep: '<empty>' },
-      ])
-    })
-    test('simple -# term with allowEmptyOrOnlyNegative false -> no terms', () => {
-      const result = validateAndTypeSearchTerms('-#', false)
-      expect(result).toEqual([])
+  })
+
+  describe('re-run pipeline (metadata → finalise → icon)', () => {
+    test('keeps frontmatter title when note has YAML block but no title line', () => {
+      const requestedTitle = '[TheSacred] Search results'
+      const note: any = new Note({ filename: 'Search Results/TheSacred.md' })
+      note.paragraphs = [
+        { content: '---', type: 'separator', lineIndex: 0, headingLevel: 0 },
+        { content: 'triggers: onOpen -> jgclark.SearchExtensions.searchOnOpen', type: 'text', lineIndex: 1, headingLevel: 0 },
+        { content: '---', type: 'separator', lineIndex: 2, headingLevel: 0 },
+        { content: '6 results from 4 notes at 1 Jan 2025', type: 'text', lineIndex: 3, headingLevel: 0 },
+        { content: '[TheSacred]', type: 'title', lineIndex: 4, headingLevel: 2 },
+        { content: '- old result', type: 'text', lineIndex: 5, headingLevel: 0 },
+      ]
+      note._content = '---\ntriggers: onOpen -> jgclark.SearchExtensions.searchOnOpen\n---\n6 results from 4 notes at 1 Jan 2025\n## [TheSacred]\n- old result\n'
+      note.frontmatterAttributes = { triggers: 'onOpen -> jgclark.SearchExtensions.searchOnOpen' }
+      Editor.note = note
+
+      const config: any = { headingLevel: 2 }
+      const newMetadata = '15 results from 12 notes at 31 Aug 2026 [🔄 Re-run search](noteplan://x-callback-url/runPlugin)'
+
+      insertOrReplaceMetadataLine(note, config, newMetadata)
+      finaliseSpecificSearchResultNote(note, requestedTitle)
+      setIconForNote(note, 'magnifying-glass', stringToTailwindColorName(requestedTitle))
+
+      expect(note.frontmatterAttributes.title).toEqual(requestedTitle)
+      expect(note.frontmatterAttributes.triggers).toEqual('onOpen -> jgclark.SearchExtensions.searchOnOpen')
+      expect(note.frontmatterAttributes.icon).toEqual('magnifying-glass')
+      expect(note.paragraphs.some((p) => p.content.startsWith('title:'))).toEqual(true)
+      expect(note.paragraphs.some((p) => p.headingLevel === 1)).toEqual(false)
+      expect(note.paragraphs.some((p) => p.content === newMetadata)).toEqual(true)
     })
   })
 
   // Just a no-result test -- rest too hard to mock up
   describe('createFormattedResultLines', () => {
     test('for empty result', () => {
-      const resultSet: resultOutputType = {
-        searchTermsRepArr: ['TERM1', '-TERM2'],
+      const resultSet: resultOutputV3Type = {
+        searchTermsStr: 'TERM1 -TERM2',
+        searchOperatorsStr: '',
+        searchTermsToHighlight: ['TERM1', '-TERM2'],
         resultNoteAndLineArr: [],
         resultCount: 0,
         resultNoteCount: 0,
         fullResultCount: 0,
       }
-      const config: Partial<SearchConfig> = {
+      const config: any = {
         resultStyle: 'NotePlan',
         headingLevel: 2,
         groupResultsByNote: true,
@@ -655,47 +384,9 @@ describe('searchHelpers.js tests', () => {
         resultQuoteLength: 120,
         dateStyle: 'date',
       }
-      const result = createFormattedResultLines(resultSet, (config: any))
+      // $FlowFixMe[incompatible-call]
+      const result = createFormattedResultLines(resultSet, config)
       expect(result).toEqual([])
     })
   })
 })
-
-// ----------------------------------
-// Removed, as this is no longer used, and relied on state of file at 0.5.0-beta4
-// describe('differenceByInnerArrayLine()', () => {
-//   test('should return empty array, from empty input1', () => {
-//     const result = differenceByInnerArrayLine([], notArr)
-//     expect(result).toEqual([])
-//   })
-//   test('should return input array, from empty exclude', () => {
-//     const result = differenceByInnerArrayLine(mayArr, [])
-//     expect(result).toEqual(mayArr)
-//   })
-
-//   // Removed, as this is no longer used
-//   test('should return wider (line) diff of mayArr, notArr (using noteFilename)', () => {
-//     const diffArr: Array<noteAndLines> = [ // *lines* with TERM1 but not TERM2
-//       { noteFilename: 'file2', lines: ['2.2 includes TERM1 only'] },
-//       { noteFilename: 'file3', lines: ['3.1 boring but has TERM1'] },
-//       { noteFilename: 'file5', lines: ['5.1 includes TERM1'] },
-//       { noteFilename: 'file6', lines: ['6.1 includes TERM1', '6.4 TERM3 has gone "(*$&(*%^" and with TERM1'] },
-//       { noteFilename: 'file7', lines: ['7.1 (W£%&W(*%&)) TERM1', '7.2 has TERM1'] },
-//     ]
-//     const result = differenceByInnerArrayLine(mayArr, notArr)
-//     // clo(result, 'test result for TERM1 but not TERM2')
-//     expect(result).toEqual(diffArr)
-//   })
-
-//   test('should return wider (line) diff of mustArr, notArr (using noteFilename)', () => {
-//     const diffArr: Array<noteAndLines> = [ // *lines* with TERM3 but not TERM2
-//       { noteFilename: 'file4', lines: ['4.2 includes TERM3', '4.3 also has TERM3'] },
-//       { noteFilename: 'file5', lines: ['5.2 includes TERM3'] },
-//       { noteFilename: 'file6', lines: ['6.3 has TERM3', '6.4 TERM3 has gone "(*$&(*%^" and with TERM1'] },
-//       { noteFilename: 'file7', lines: ['7.3 has TERM3'] },
-//     ]
-//     const result = differenceByInnerArrayLine(mustArr, notArr)
-//     // clo(result, 'test result for TERM3 but not TERM2')
-//     expect(result).toEqual(diffArr)
-//   })
-// })

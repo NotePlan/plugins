@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Types for Dashboard code
-// Last updated 2026-12-19 for v2.7.0.b13 by @jgclark + @Claude
+// Last updated 2026-12-21 for v2.8.0.b5 by @Claude
 //-----------------------------------------------------------------------------
 
 // Types for Settings
@@ -41,14 +41,10 @@ export type TDashboardSettings = {
   showFeatureFlagMenu?: boolean, // hidden; when true, shows Feature Flags menu outside DEV logging mode
 
   /* FEATURE FLAGS ------------------------------------------------------ */
-  FFlag_ShowSearchPanel?: boolean,
   // DBW: TODO: Being more specific about "global" settings: save the searchSettings object to dashboardSettings
-  FFlag_DebugPanel?: boolean, // to show debug pane
-  FFlag_ShowTestingPanel?: boolean,
   FFlag_ForceInitialLoadForBrowserDebugging?: boolean, // to force full load in browser
   FFlag_HardRefreshButton?: boolean,
   FFlag_ShowSectionTimings?: boolean,
-  FFlag_UsePriorityCache?: boolean, // Priority note-index cache; on unless explicitly false
 
   /* SETTINGS THAT ARE CALCULATED AND PASSED BY THE PLUGIN ------------- */
   defaultFileExtension?: string,
@@ -70,11 +66,10 @@ export type TDashboardSettings = {
   // - the onUpdateOrInstall() function in index.js to handle most of the migration
   // - the dashboardSettingsDefaults object in dashboardSettings.js
   // - the cleanDashboardSettingsInAPerspective() function in perspectiveHelpers.js
-  applyCurrentFilteringToSearch: boolean,
+  // Note: if you remove a setting, add its key to RETIRED_DASHBOARD_SETTING_KEYS in constants.js, so that stored copies are cleaned up
   autoUpdateAfterIdleTime: number,
   dashboardTheme: string,
   displayDensity: string, // 'Normal' | 'Compact'
-  dontSearchFutureItems: boolean,
   displayDoneCounts: boolean,
   enableInteractiveProcessing: boolean,
   enableInteractiveProcessingTransitions: boolean,
@@ -82,6 +77,7 @@ export type TDashboardSettings = {
   excludedFolders: string, // Note: Run through stringListOrArrayToArray() before use
   excludeTasksWithTimeblocks: boolean,
   filterPriorityItems: boolean, // also kept in a DataStore.preference key
+  foldersToExcludeFromSearch: string, // Dashboard-wide, not per Perspective. Note: Run through stringListOrArrayToArray() before use
   moveOnlyShownItemsWhenFiltered: boolean, // from v2.3.0
   hideDuplicates: boolean,
   // When true: hide enabled sections that have no open items after refresh/initial load.
@@ -107,6 +103,7 @@ export type TDashboardSettings = {
   moveSubItems: boolean,
   newTaskSectionHeading: string,
   newTaskSectionHeadingLevel: number,
+  notesSectionFilename: string, // filename of the note to show in the NOTES section. Blank = none.
   overdueSortOrder: string, // 'priority' | 'earliest' | 'most recent'
   parentChildMarkersEnabled: boolean,
   rescheduleNotMove: boolean,
@@ -134,7 +131,7 @@ export type TDashboardSettings = {
   showTomorrowSection: boolean,
   showWeekSection: boolean,
   showYesterdaySection: boolean,
-  showInfoSection: boolean,
+  showNotesSection: boolean,
   showWinsSection: boolean,
   showRemindersSection: boolean, // Filter master: Show Reminders - gates all reminder display
   showCurrentReminders: boolean, // hidden for now; inject reminders into Timed / Today / Yesterday / Tomorrow (requires showRemindersSection)
@@ -205,8 +202,8 @@ export type TDashboardPluginSettings = {
 //-----------------------------------------------------------------------------
 // Other types
 
-export type TSectionCode = 'DT' | 'DY' | 'DO' | 'W' | 'LW' | 'M' | 'Q' | 'Y' | 'WINS' | 'TAG' | 'PRIORITY' | 'OVERDUE' | 'PROJACT' | 'PROJREVIEW' | 'TB' | 'SEARCH' | 'SAVEDSEARCH' | 'INFO' | 'REM' | 'WHATSNEW'
-// Note: INFO is a new section code for v2.3.0 for testing.
+export type TSectionCode = 'DT' | 'DY' | 'DO' | 'W' | 'LW' | 'M' | 'Q' | 'Y' | 'WINS' | 'TAG' | 'PRIORITY' | 'OVERDUE' | 'PROJACT' | 'PROJREVIEW' | 'TB' | 'SEARCH' | 'SAVEDSEARCH' | 'NOTES' | 'REM' | 'WHATSNEW'
+// Note: NOTES added v2.8.0.b3 -- body of a note chosen per Perspective (replaced INFO, which was only for testing)
 // Note: WINS added v2.4.0 (TEST:) as a synthetic section built from priority-4 items in current calendar sections.
 // Note: REM added v2.5.0 from Apple Reminders
 // Note: WHATSNEW added v2.7.0.b6 -- auto-shown release notes until dismissed
@@ -223,6 +220,21 @@ export type TSectionCodeOrLogical = TSectionCode | TLogicalSectionCode
 
 export type TSectionDetails = { sectionCode: TSectionCode, sectionName: string, showSettingName: string }
 
+/** Which results a Dashboard search leaves out, beyond what SearchExtensions does. */
+export type TSearchFilterOptions = {
+  applyCurrentFilteringToSearch: boolean,
+  dontSearchFutureItems: boolean,
+}
+
+/** Choices made in the header's Search panel. They apply to that one search (and its refreshes). */
+export type TSearchPanelOptions = {
+  noteTypesToInclude: Array<'notes' | 'calendar'>,
+  applyCurrentFilteringToSearch: boolean,
+  dontSearchFutureItems: boolean,
+  caseSensitiveSearching: boolean,
+  fullWordSearching: boolean,
+}
+
 // details for a section
 export type TSection = {
   ID: string,
@@ -234,18 +246,20 @@ export type TSection = {
   sectionItems: Array<TSectionItem>,
   FAIconClass?: string, // CSS class to show FA Icons
   sectionTitleColorPart?: string, // `sidebarX` string to use in `var(--fg-...)` color, or if not given, will default to `var(--item-icon-color)`
-  sectionFilename?: string, // filename for relevant calendar (or not given if a non-calendar section). Note: will not be a full Teamspace filepath
+  note?: TNoteForDashboard, // NOTES only: the note shown, for the link in the section heading
+  sectionFilename?: string, // filename for relevant calendar note, or the NOTES section's note (or not given for other sections). Note: will not be a full Teamspace filepath
   actionButtons?: Array<TActionButton>,
   generatedDate?: Date, // note different from lastFullRefresh on whole project
   totalCount?: number, // for when not all possible items are passed in pluginData
   doneCounts?: TDoneCount, // number of tasks completed in the relevant calendar note (and potentially at a given priority)
   showColoredBackground?: boolean, // whether to show a colored background for the section
   searchTerms?: string, // SEARCH only: original query string so getSomeSectionsData can re-run this ad-hoc search on refresh.
+  searchPanelOptions?: TSearchPanelOptions, // SEARCH only: choices made in the Search panel (if used), so a refresh re-runs the same search.
 }
 
 export type TItemType = 'open' | 'checklist' | 'itemCongrats' | 'winsCongrats' | 'project' | 'projectCongrats' | 'filterIndicator' | 'offerToFilter' | 'timeblock' | 'noSearchResults' | 'info' | 'richMarkdown' | 'preLimitOverdues' | 'error' | 'reminder'
 // Note: If you add a new item type, make sure to update the ItemRow.jsx and StatusIcon.jsx components to display it properly
-// Note: richMarkdown (v2.7.0.b6) holds pre-rendered HTML for INFO / WHATSNEW
+// Note: richMarkdown (v2.7.0.b6) holds pre-rendered HTML for NOTES / WHATSNEW
 
 // an item within a section, with optional TParagraphForDashboard
 export type TSectionItem = {
@@ -256,7 +270,7 @@ export type TSectionItem = {
   project?: TProjectForDashboard,
   reminder?: TReminderForDashboard,
   message?: string, // for items that don't have a para or project or reminder
-  html?: string, // pre-rendered HTML for richMarkdown items (INFO / WHATSNEW)
+  html?: string, // pre-rendered HTML for richMarkdown items (NOTES / WHATSNEW)
   includesMermaid?: boolean, // when true, React should run Mermaid after paint
   updated?: boolean, // used to keep deletes from confusing the dialog which is waiting for updates to the same line
   // updated will be set by the copyUpdatedSectionItemData function when content is modified
@@ -414,7 +428,6 @@ export type TActionType =
   | 'savePerspectiveAndSwitch'
   | 'savePerspectiveAs'
   | 'switchToPerspective'
-  | 'evaluateString'
   | 'windowReload' // Used by 'Hard Refresh' button for devs
   | 'windowResized'
   | '(not yet set)'
@@ -479,6 +492,7 @@ export type MessageDataObject = {
   perspectiveName?: string,
   switchToPerspectiveName?: string /* only used when actionType = 'savePerspectiveAndSwitchToPerspective': the perspective to switch to after saving */,
   stringToEvaluate?: string,
+  searchPanelOptions?: TSearchPanelOptions /* only used when actionType = 'startSearch' from the Search panel */,
   /**
    * When true (perspective switch): skip done-count recount at end of
    * incrementallyRefreshSomeSections, and clear firstRun/perspectiveChanging on the first section
@@ -500,6 +514,7 @@ export type MessageDataObject = {
     demoMode?: boolean,
     dashboardSettings?: TDashboardSettings,
     searchTerms?: string,
+    searchPanelOptions?: TSearchPanelOptions,
     themeName?: string,
   },
 }
@@ -610,6 +625,8 @@ export type TPluginData = {
   currentMaxPriorityFromAllVisibleSections: number, /* the highest priority seen in the current section (to help display filtering) */
   mainWindowModeSupported: boolean /* true if the current platform and version of NotePlan supports main window mode -- TODO(later): remove this when NP > 3.23 or so. */,
   appleAppCallbacksAvailable?: boolean /* true if NotePlan.openURL allows x-apple-reminderkit (NP >= 3.21.2 build 1524) */,
+  /** State of the Search panel's switches when the window opened: as last used, or the defaults */
+  searchPanelOptions?: TSearchPanelOptions,
   /** id -> { color, time } for @remind(UUID) markers in task rows; built when Reminders are fetched */
   reminderDisplayById?: TReminderDisplayById,
 }

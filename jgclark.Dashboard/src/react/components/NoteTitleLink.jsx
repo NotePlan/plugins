@@ -2,12 +2,12 @@
 //--------------------------------------------------------------------------
 // Shared component for rendering a clickable note title link with icon.
 // Note: it does not handle Teamspace indicators or folder names.
-// Used by both ItemNoteLink and ProjectItem components.
-// Last updated 2026-07-21 for v2.4.0.b53 by @jgclark
+// Used by ItemNoteLink, ProjectItem and SectionNoteLink components.
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 //--------------------------------------------------------------------------
 
 import React, { useCallback } from 'react'
-import type { TSectionItem, TParagraphForDashboard, TProjectForDashboard } from '../../types.js'
+import type { TNoteForDashboard, TSectionItem, TParagraphForDashboard, TProjectForDashboard } from '../../types.js'
 import { getNoteIconDisplayProps } from '../../noteIconDisplay.js'
 import { useAppContext } from './AppContext.jsx'
 import { logDebug, logInfo } from '@helpers/dev'
@@ -18,7 +18,7 @@ import { extractModifierKeys } from '@helpers/react/reactMouseKeyboard.js'
 
 type Props = {
   item: TSectionItem,
-  noteData: TParagraphForDashboard | TProjectForDashboard, // either item.para or item.project
+  noteData: TParagraphForDashboard | TProjectForDashboard | TNoteForDashboard, // item.para, item.project, or section.note
   actionType: 'showLineInEditorFromFilename' | 'showNoteInEditorFromFilename',
   defaultIcon?: string, // override default icon logic (for projects, use 'fa-regular fa-file-lines')
   iconClassName?: string, // additional classes for the icon (e.g., 'pad-left', 'pad-right')

@@ -1,5 +1,5 @@
 // @flow
-// Last updated 2026-08-01 for v2.4.0.b60 by @jgclark + @CursorAI
+// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
 
 import { ALL_SECTION_DETAILS } from '../../../constants.js'
 import type { TDashboardSettings, TSettingItem } from '../../../types.js'
@@ -26,7 +26,7 @@ export const createFilterDropdownItems = (dashboardSettings: TDashboardSettings)
       description: `Show or hide items in section ${s.sectionName}`,
       key: s.showSettingName,
       type: 'switch',
-      checked: (typeof dashboardSettings !== undefined && (dashboardSettings: TAnyObject)[s.showSettingName]) ?? true,
+      checked: (typeof dashboardSettings !== undefined && (dashboardSettings: TAnyObject)[s.showSettingName]) ?? s.sectionCode !== 'NOTES', // NOTES is off by default
     })
   }
 
