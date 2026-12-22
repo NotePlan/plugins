@@ -1,6 +1,9 @@
 # What's Changed in 🖥️ Previews plugin?
 See [website README for more details](https://github.com/NotePlan/plugins/tree/main/np.Preview), and how to configure it.
 
+## [0.6.1] - 2026-12-22
+- improved typography for punctuation (curly quotes, en- and em-dashes). Code, Mermaid diagrams, MathJax, URLs and frontmatter fields are left as they are. dev: uses the new `smartTypography` option in `renderMarkdownContentToHTML()`.
+
 ## [0.6.0] - 2026-10-10
 - tasks and checklists use the theme colours for open, done, cancelled, and scheduled, with a Font Awesome icon for each state instead of a checkbox.
 - scheduled items use a clock at about 4 o'clock; open task text uses the main foreground colour.

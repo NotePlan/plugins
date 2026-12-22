@@ -171,6 +171,32 @@ describe('smartTypography option', () => {
     })
   })
 
+  test('leaves MathJax alone, but not the text around it', async () => {
+    const math = [`$$x = f'(x) -- 2 \\text{"a"}$$`, `\\\\(f'(a) \\ne 0--1\\\\)`, `\\\\[a'' -- b\\\\]`, `\\begin{align}a' -- b\\end{align}`]
+    for (const m of math) {
+      const plain = await render(`Say "${m}" -- it's`, note, false)
+      const html = await render(`Say "${m}" -- it's`, note, true)
+      expect(html).toBe(plain.replace('Say "', 'Say \u201C').replace(`" -- it's`, '\u201D \u2013 it\u2019s'))
+    }
+  })
+
+  test('leaves multi-line MathJax alone', async () => {
+    const markdown = "$$\na' -- b\n= c'\n$$"
+    expect(await render(markdown, note, true)).toBe(await render(markdown, note, false))
+  })
+
+  test('unpaired $$, or $$ in code, does not stop code being left alone', async () => {
+    const html = await render('A $$ "b" and `echo $$ "c"` then "d" $$', note, true)
+    expect(html).toContain('A $$ \u201Cb\u201D and')
+    expect(html).toContain('<code>echo $$ "c"</code> then \u201Cd\u201D')
+  })
+
+  test('leaves URLs shown as text, and style blocks, alone', async () => {
+    const html = await render(`"https://example.com/a--b" -- x\n\n<style>.a { font-family: "X--Y"; }</style>`, note, true)
+    expect(html).toContain('\u201Chttps://example.com/a--b\u201D \u2013 x')
+    expect(html).toContain('font-family: "X--Y"')
+  })
+
   test('still styles hashtags, mentions and note links in quotes', async () => {
     const html = await render(`"#project/one" '@bob' it's "[[Bob's note]]"`, note, true)
     expect(html).toContain('\u201C<span class="hashtag">#project/one</span>\u201D')

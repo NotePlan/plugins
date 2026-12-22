@@ -2,7 +2,7 @@
 
 //--------------------------------------------------------------
 // Main rendering function for Preview
-// by Jonathan Clark, last updated 2026-12-09 for v0.6.x (shared markdown helpers)
+// by Jonathan Clark, last updated 2026-12-22 for v0.6.1 by @Claude
 //--------------------------------------------------------------
 
 
@@ -175,6 +175,7 @@ table tfoot td {
  * - MathJax fragments or lines
  * - other standard Markdown conversion (supplied by 'showdown' library)
  * - some non-standard Markdown conversion (e.g. tables) (also supplied by 'showdown' library)
+ * - smart punctuation: curly quotes, en and em dashes (supplied by 'smartypants' library)
  * Command Bar with no args previews the open Editor note.
  * From x-callback / other plugins, pass a filename, title, relative date, or TNote as arg0.
  * @author @jgclark
@@ -191,7 +192,7 @@ export async function previewNote(noteSpec?: string | TNote | null, mermaidTheme
       : isDarkTheme
         ? 'dark'
         : 'default'
-    const { html, includesMermaid } = await renderMarkdownContentToHTML(lines.join('\n'), note, { mermaid: true })
+    const { html, includesMermaid } = await renderMarkdownContentToHTML(lines.join('\n'), note, { mermaid: true, smartTypography: true })
     let body = html
 
     // Add mermaid script if needed (CDN then offline UMD next to preview.html)

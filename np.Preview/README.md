@@ -5,6 +5,7 @@ This plugin provides the **/preview note** and **/start live preview** commands 
 - [MathJax](https://www.mathjax.org/) fragments or lines (for mathematical equations and notation)
 - all open task and checklist types are rendered using as far as possible the same styles and colours as used in your theme, including priorities.
 - some non-standard Markdown conversion (e.g. strikethrough, footnotes, tasklists and tables)
+- smart punctuation: straight quotes show as curly ones, `--` as an en dash, and `---` within a line as an em dash (but not in code, diagrams or equations)
 - it renders frontmatter differently, like NP does.
 
 It adds a 'Print (opens in system browser)' button to the preview window (on macOS). Clicking this opens the note in your default browser, where you can then select to print it. (There are limitations in the API that prevent me from making this a single button press, sorry.)
@@ -81,7 +82,7 @@ $$x = {-b \pm \sqrt{b^2-4ac} \over 2a}.$$
 ```
 
 ## Thanks
-To the people who've spend the time to create and maintain [Mermaid](https://mermaid.js.org), [MathJax](https://www.mathjax.org/) and the [showdown library](https://github.com/showdownjs/showdown).
+To the people who've spend the time to create and maintain [Mermaid](https://mermaid.js.org), [MathJax](https://www.mathjax.org/), the [showdown library](https://github.com/showdownjs/showdown) and [smartypants.js](https://github.com/othree/smartypants.js).
 
 ## Support
 If you find an issue with this plugin, or would like to suggest new features for it, please raise a [Bug or Feature 'Issue' in GitHub](https://github.com/NotePlan/plugins/issues).
