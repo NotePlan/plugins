@@ -21,6 +21,19 @@ export function getValueFromSettingItem(item: { value?: any, checked?: boolean, 
 }
 
 /**
+ * If a different note has been chosen for the Notes section, also turn on 'Show Notes' (a Filter menu setting), as there's
+ * no reason to choose a note and not see it. Only on a change of note, so that the user can still turn the section off afterwards.
+ * @param {{ [key: string]: any }} newSettings - about to be saved. Not mutated.
+ * @param {{ [key: string]: any }} previousSettings
+ * @returns {{ [key: string]: any }}
+ */
+export function showNotesSectionIfNoteChanged(newSettings: { +[key: string]: any }, previousSettings: { +[key: string]: any }): { [key: string]: any } {
+  const newFilename = String(newSettings.notesSectionFilename ?? '').trim()
+  const previousFilename = String(previousSettings.notesSectionFilename ?? '').trim()
+  return newFilename !== '' && newFilename !== previousFilename ? { ...newSettings, showNotesSection: true } : { ...newSettings }
+}
+
+/**
  * Reduces an array of dashboard settings or filter items into an object with keys and values
  * Sets to the value of the item or the checked value if it is a boolean field or an empty string if none of the above
  * @param {Array<TSettingItem>} items - The array of dashboard settings items.

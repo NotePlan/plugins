@@ -440,6 +440,64 @@
     margin: 0;
 }
 
+/* Note picker: starts just after its label and fills the rest of the row, as folder + title can be long.
+   The box is taller than the label, so it needs more space before the description than other rows do. */
+.settings-dialog .ui-item.settings-control-end:has(> .note-picker-setting) {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0.5rem;
+}
+
+.settings-dialog .note-picker-setting {
+    align-self: center;
+    min-width: 0;
+}
+
+.settings-dialog .ui-item.settings-control-end .note-picker-setting-label {
+    align-self: center;
+    white-space: nowrap;
+}
+
+/* SearchableChooser.css gives this wrapper 4px top padding, which puts the box out of line with the label and clear button.
+   The long selector is needed to beat the :not()s in that rule. */
+.settings-dialog .ui-item .note-picker-setting .searchable-chooser-base .note-chooser-input-wrapper {
+    padding: 0;
+}
+
+.settings-dialog .note-picker-setting .note-chooser-input {
+    display: block;
+}
+
+.settings-dialog .note-picker-setting .note-chooser-icon {
+    top: 50%;
+}
+
+.settings-dialog .note-picker-setting-row {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+/* NoteChooser's own outer div */
+.settings-dialog .note-picker-setting-row > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.settings-dialog .note-picker-setting-clear {
+    flex-shrink: 0;
+    padding: 2px 4px;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: var(--fg-alt-color);
+    cursor: pointer;
+}
+
+.settings-dialog .note-picker-setting-error {
+    font-size: 0.85rem;
+    color: var(--fg-error-color, #d14);
+}
+
 /* Dependent settings indent the text only. The control stays on the right edge. */
 .settings-dialog .ui-item.settings-control-end.indent {
     margin-left: 0;

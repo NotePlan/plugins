@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useRef, useState, type ElementRef } from
 import { DEFAULT_SECTION_DISPLAY_ORDER } from '../../constants.js'
 import type { TSettingItem, TSectionCode } from '../../types.js'
 import { renderItem } from '../support/uiElementRenderHelpers'
-import { getValueFromSettingItem } from '../support/settingsHelpers'
+import { getValueFromSettingItem, showNotesSectionIfNoteChanged } from '../support/settingsHelpers'
 import { setPerspectivesIfJSONChanged } from '../../perspectiveHelpers'
 import { useAppContext } from './AppContext.jsx'
 import { filterSettingsItems } from './settingsDialogFilter.js'
@@ -171,7 +171,8 @@ const SettingsDialog = ({
         // dynamic showTagSection_* keys can be written), and the callee takes an exact TDashboardSettingsIn.
         newSettings = setPerspectivesIfJSONChanged((newSettings: any), dashboardSettings, sendActionToPlugin, `Dashboard Settings updated`)
       }
-      onSaveChanges(newSettings)
+      // Cast: read by key only; dashboardSettings is an exact TDashboardSettings
+      onSaveChanges(showNotesSectionIfNoteChanged(newSettings, (dashboardSettings: any)))
     }
     
     // Reset section order change tracking

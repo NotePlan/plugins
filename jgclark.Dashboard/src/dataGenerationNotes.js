@@ -83,7 +83,7 @@ export async function getNotesSectionData(config: TDashboardSettings, useDemoDat
       if (markdown.startsWith('---')) markdown = `\n${markdown}`
     } else {
       logWarn('getNotesSectionData', `Can't find note '${filename}'`)
-      markdown = `Can't find note \`${filename}\`. Please check the "Filename of note to show" setting.`
+      markdown = `Can't find note \`${filename}\`. Please check the "Note to show" setting.`
     }
 
     const { html, includesMermaid } = await renderMarkdownContentToHTML(markdown, note, {
