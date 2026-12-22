@@ -3,7 +3,7 @@
 // PerspectivesTable Component
 // Displays a table of settings for multiple perspectives.
 // Users can edit settings for each perspective.
-// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
+// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
 //------------------------------------------------------------------------------
 
 // TODO: Something really strange happens if you "Apply" a perspective that has been modified but then click "Cancel".
@@ -241,6 +241,8 @@ const PerspectivesTable = ({ perspectives, settingDefs, onSave, onCancel, labelP
                       const value = perspective.dashboardSettings?.[key] ?? settingDef.default
                       const item = {
                         ...settingDef,
+                        // The shared note-chooser needs a list of all notes, which isn't loaded here. So edit the filename as text.
+                        type: settingDef.type === 'note-chooser' ? 'input' : settingDef.type,
                         value: value,
                         checked: value === true,
                         label: ' ',

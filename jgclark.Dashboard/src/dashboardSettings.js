@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Settings for the dashboard - loaded/set in React Window
-// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
+// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
 //-----------------------------------------------------------------------------
 
 import { DEFAULT_SECTION_DISPLAY_ORDER } from './constants.js'
@@ -498,14 +498,14 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
     type: 'heading',
     iconClass: 'fa-regular fa-file-lines',
     label: 'Notes Section',
-    description: "This will show the content of a specified note. Only the body of the note is shown, not its title or any frontmatter."
+    description: "This will show the contents of a specified note in its own section in the Dashboard. Only the body of the note is shown, not its title or any frontmatter."
   },
   {
     key: 'notesSectionFilename',
-    label: 'Filename of note to show',
+    label: 'Note to show',
     description:
-      "The filename of the note to show, including any folders and the file extension, e.g. 'Work/Current focus.md'. If left blank, there is no note to show, and so no Notes section. (You also need to turn on 'Show Notes' in the Filter menu.)",
-    type: 'input',
+      "Click to choose the note to show, or type part of its title or folder to search for it. If left blank, there is no note to show, and so no Notes section. (Choosing a note also turns on 'Show Notes' in the Filter menu.)",
+    type: 'note-chooser', // saves the note's filename
     default: '',
     compactDisplay: true,
   },
@@ -743,6 +743,16 @@ export const createDashboardSettingsItems = (allSettings: TAnyObject /*, pluginS
           key: thisKey,
           value: allSettings[thisKey] ?? setting.default,
           options: setting.options,
+          description: setting.description,
+          compactDisplay: setting.compactDisplay ?? false,
+          dependsOnKey: setting.dependsOnKey,
+        }
+      case 'note-chooser':
+        return {
+          type: 'note-chooser',
+          label: setting.label || '',
+          key: thisKey,
+          value: allSettings[thisKey] ?? setting.default,
           description: setting.description,
           compactDisplay: setting.compactDisplay ?? false,
           dependsOnKey: setting.dependsOnKey,

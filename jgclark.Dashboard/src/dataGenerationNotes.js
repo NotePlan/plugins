@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------
 // NOTES section: show the body of one note, chosen per Perspective.
-// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
+// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
 //--------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -83,7 +83,7 @@ export async function getNotesSectionData(config: TDashboardSettings, useDemoDat
       if (markdown.startsWith('---')) markdown = `\n${markdown}`
     } else {
       logWarn('getNotesSectionData', `Can't find note '${filename}'`)
-      markdown = `Can't find note \`${filename}\`. Please check the "Filename of note to show" setting.`
+      markdown = `Can't find note \`${filename}\`. Please check the "Note to show" setting.`
     }
 
     const { html, includesMermaid } = await renderMarkdownContentToHTML(markdown, note, {

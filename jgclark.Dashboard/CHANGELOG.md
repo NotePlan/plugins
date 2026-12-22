@@ -3,6 +3,11 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.8.0.b8] 2026-12-22
+- Improved: The setting for which note to show in the Notes section is now a searchable note picker, rather than having to type its filename. It is now called "Note to show". (The "Edit All Perspectives" table still uses the filename.)
+- Improved: Choosing a note for the Notes section in the settings now also turns on "Show Notes" in the Filter menu.
+  - dev: new `NotePickerSetting` component, used by the new `note-chooser` type in Dashboard's settings. The saved `notesSectionFilename` value is unchanged.
+
 ## [2.8.0.b7] 2026-12-21
 - Fix: Adding a tag or mention to the "#tag/@mention(s) to show" setting in a named Perspective now adds it to the tag cache straight away, rather than only when the Perspective is saved. Before, changing any other setting without saving the Perspective dropped the new tag from the cache again, which made its section slower to refresh.
   - dev: `wantedTagMentionsList.json` now gets the union of all saved perspectives' `tagsToShow` and the live `dashboardSettings.tagsToShow`.

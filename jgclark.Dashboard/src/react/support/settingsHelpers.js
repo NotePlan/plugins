@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Helpers for Settings system.
-// Last updated 2026-08-21 for v2.4.2, @jgclark + @CursorAI
+// Last updated 2026-12-22 for v2.8.0.b8, @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 import { createDashboardSettingsItems } from '../../dashboardSettings'
 import { createFilterDropdownItems } from '../components/Header/filterDropdownItems.js'
@@ -18,6 +18,19 @@ export function getValueFromSettingItem(item: { value?: any, checked?: boolean, 
   if (item.value !== undefined) return item.value
   if (item.checked !== undefined) return item.checked
   return ''
+}
+
+/**
+ * If a different note has been chosen for the Notes section, also turn on 'Show Notes' (a Filter menu setting), as there's
+ * no reason to choose a note and not see it. Only on a change of note, so that the user can still turn the section off afterwards.
+ * @param {{ [key: string]: any }} newSettings - about to be saved. Not mutated.
+ * @param {{ [key: string]: any }} previousSettings
+ * @returns {{ [key: string]: any }}
+ */
+export function showNotesSectionIfNoteChanged(newSettings: { +[key: string]: any }, previousSettings: { +[key: string]: any }): { [key: string]: any } {
+  const newFilename = String(newSettings.notesSectionFilename ?? '').trim()
+  const previousFilename = String(previousSettings.notesSectionFilename ?? '').trim()
+  return newFilename !== '' && newFilename !== previousFilename ? { ...newSettings, showNotesSection: true } : { ...newSettings }
 }
 
 /**

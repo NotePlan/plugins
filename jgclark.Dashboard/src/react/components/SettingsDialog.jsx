@@ -3,7 +3,7 @@
 // Dashboard React component to show the settings dialog
 // Changes are saved when "Save & Close" is clicked, but not before
 // Called by Header component.
-// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
+// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useRef, useState, type ElementRef } from
 import { DEFAULT_SECTION_DISPLAY_ORDER } from '../../constants.js'
 import type { TSettingItem, TSectionCode } from '../../types.js'
 import { renderItem } from '../support/uiElementRenderHelpers'
-import { getValueFromSettingItem } from '../support/settingsHelpers'
+import { getValueFromSettingItem, showNotesSectionIfNoteChanged } from '../support/settingsHelpers'
 import { setPerspectivesIfJSONChanged } from '../../perspectiveHelpers'
 import { useAppContext } from './AppContext.jsx'
 import { filterSettingsItems } from './settingsDialogFilter.js'
@@ -171,7 +171,8 @@ const SettingsDialog = ({
         // dynamic showTagSection_* keys can be written), and the callee takes an exact TDashboardSettingsIn.
         newSettings = setPerspectivesIfJSONChanged((newSettings: any), dashboardSettings, sendActionToPlugin, `Dashboard Settings updated`)
       }
-      onSaveChanges(newSettings)
+      // Cast: read by key only; dashboardSettings is an exact TDashboardSettings
+      onSaveChanges(showNotesSectionIfNoteChanged(newSettings, (dashboardSettings: any)))
     }
     
     // Reset section order change tracking

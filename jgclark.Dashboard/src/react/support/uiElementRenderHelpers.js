@@ -2,7 +2,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Renders UI elements based on their type for the dropdown menu or settings dialog.
-// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
+// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -14,6 +14,7 @@ import InputBox from '../components/InputBox.jsx'
 import TextComponent from '../components/TextComponent.jsx'
 import PerspectiveSettings from '../components/PerspectiveSettings.jsx'
 import MultiSelectSpaces from '../components/MultiSelectSpaces.jsx'
+import NotePickerSetting from '../components/NotePickerSetting.jsx'
 import type { TSettingItem, TPerspectiveDef } from '../../types'
 import DropdownSelect, { type Option } from '@helpers/react/DynamicDialog/DropdownSelect.jsx'
 import { numberFieldDisplayValue } from '@helpers/react/DynamicDialog/numberFieldDisplayValue.js'
@@ -43,11 +44,11 @@ type RenderItemProps = {
 
 /**
  * Whether this settings row should put its control at the end of the row.
- * Switches, choices, and numbers always do. Text fields do only when compact.
+ * Switches, choices, numbers and note pickers always do. Text fields do only when compact.
  */
 function usesControlEnd(item: TSettingItem, controlEnd: boolean): boolean {
   if (!controlEnd) return false
-  if (item.type === 'switch' || item.type === 'dropdown-select' || item.type === 'number') return true
+  if (item.type === 'switch' || item.type === 'dropdown-select' || item.type === 'number' || item.type === 'note-chooser') return true
   if ((item.type === 'input' || item.type === 'input-readonly') && item.compactDisplay) return true
   return false
 }
@@ -171,6 +172,18 @@ export function renderItem({
             compactDisplay={item.compactDisplay || false}
             fixedWidth={item.fixedWidth}
             appearance={controlEndRow ? 'popup' : 'field'}
+          />
+        )
+      case 'note-chooser':
+        return (
+          <NotePickerSetting
+            key={`npk${index}`}
+            label={thisLabel}
+            value={typeof item.value === 'string' ? item.value : ''}
+            disabled={disabled}
+            onChange={(filename: string) => {
+              item.key && handleFieldChange(item.key, filename)
+            }}
           />
         )
       case 'teamspace-multiselect':
