@@ -1,5 +1,5 @@
 // @flow
-// Last updated 2026-12-21 for v2.8.0.b7 by @Claude
+// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
 /* global describe, test, jest, expect, beforeEach */
 
 import React from 'react'

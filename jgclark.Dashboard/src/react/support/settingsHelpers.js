@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Helpers for Settings system.
-// Last updated 2026-08-21 for v2.4.2, @jgclark + @CursorAI
+// Last updated 2026-12-22 for v2.8.0.b8, @jgclark + @CursorAI
 //-----------------------------------------------------------------------------
 import { createDashboardSettingsItems } from '../../dashboardSettings'
 import { createFilterDropdownItems } from '../components/Header/filterDropdownItems.js'

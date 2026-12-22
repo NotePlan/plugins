@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------
 // NOTES section: show the body of one note, chosen per Perspective.
-// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
+// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
 //--------------------------------------------------------------
 
 import pluginJson from '../plugin.json'

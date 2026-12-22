@@ -3,7 +3,7 @@
 // Dashboard React component to show the settings dialog
 // Changes are saved when "Save & Close" is clicked, but not before
 // Called by Header component.
-// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
+// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
