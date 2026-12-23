@@ -49,6 +49,12 @@ debugging: [`.cursor/agents/dashboard-log-debugger.md`](.cursor/agents/dashboard
 5. Prefer `npx flow` for typecheck. Save `flow check` as indented JSON at `/tmp/flow-check-now.json`. Always pass `--no-watch` to jest. Jest/`__tests__` keep `// @flow`; after editing those files, run Flow (`focus-check` or full check) -- jest alone misses `missing-local-annot` and similar.
 6. Wrap React context/child callbacks in `useCallback`; memoize AppContext with
    `useMemo` (see react-html doc).
+7. Never credit an AI agent as the only author. In file header comments (and any
+   other author credit), name the developer you are working for first, by GitHub
+   handle, then the agent: `by @dwertheimer with Claude`. Never put an `@` before an
+   agent's name (Claude, Codex, Cursor, etc.), as that can tag a real GitHub
+   account. If you don't know the developer's handle, work it out from
+   `git config user.name` and `git log`, or ask.
 
 ## Tooling pointers
 

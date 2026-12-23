@@ -3,7 +3,7 @@
 // Settings dialog control to choose one note. Saves the note's filename. Blank = no note.
 // The notes are only loaded when the picker is first opened, as that reads every note in NotePlan.
 // Templates are listed too, but not notes in @Forms.
-// Last updated 2026-12-23 for v2.8.0.b8 by @Claude
+// Last updated 2026-12-23 for v2.8.0.b8 by @dwertheimer with Claude
 //--------------------------------------------------------------------------
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'

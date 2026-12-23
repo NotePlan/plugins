@@ -1,6 +1,6 @@
 // @flow
 // Runs the widgets in the real Templating code, as they are only text here.
-// Last updated 2026-12-23 for v2.8.0.b8 by @Claude
+// Last updated 2026-12-23 for v2.8.0.b8 by @dwertheimer with Claude
 /* global describe, test, jest, expect, beforeAll, beforeEach, afterEach */
 
 import { DataStore, Editor, CommandBar, NotePlan } from '@mocks/index'
@@ -105,11 +105,13 @@ describe('starter template', () => {
     const body = STARTER_TEMPLATE_CONTENT.split('---\n')[2]
       .replace(/weather\(.*\)/, "'SUNNY'")
       .replace('quote()', "'QUOTE'")
+      .replace('verse()', "'> VERSE'")
     const output = await renderOn('2026-12-23', body)
     expect(output).toMatch(/^2 days to 🎄 Christmas\n9 days to 🎆 New Year\n/)
     expect(output).toContain('🗓️ 7 working days left in December')
     expect(output).toContain('SUNNY')
-    expect(output).toContain('> QUOTE')
+    expect(output).toContain('\n> QUOTE\n')
+    expect(output).toMatch(/\n> VERSE$/)
     expect(output).not.toMatch(/<%|%>|rror|getRandomLine|todayProgress/)
   })
 

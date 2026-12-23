@@ -312,13 +312,13 @@ Only the **body** of the note is shown, not its title or any frontmatter. The se
 
 By default it comes near the top of the Dashboard, after any Search section. You can move it using "Reorder Sections" in the settings.
 
-If the note you choose is in the **`@Templates` folder** (or one of its sub-folders), then the [Templating plugin](https://noteplan.co/plugins/np.Templating) renders it, and the section shows the result. This needs the Templating plugin to be installed. The template is run again every time the section refreshes, including automatic refreshes, so:
+If the note you choose is in the **`@Templates` folder** (or one of its sub-folders), then the [Templating plugin](https://noteplan.co/plugins/np.Templating) renders it, and the section shows the result. The template is run again every time the section refreshes, including automatic refreshes, so:
 - avoid templates that ask for input, as they would ask you again on each refresh
 - avoid templates that change notes, as they would make those changes on each refresh
 - avoid templates that are slow to run (for example, that fetch from the web), as the Dashboard waits for them.
 
 #### Widgets for templates
-The **/Create Dashboard Widgets template** command makes a starter template with countdowns, progress bars, the weather and a quote. Edit it as you wish, then choose it as the "Note to show". If you run the command again, it asks before overwriting your version.
+The **/Create Dashboard Widgets template** command makes a starter template with countdowns, progress bars, the weather, a quote and a random Bible verse. Edit it as you wish, then choose it as the "Note to show". If you run the command again, it asks before overwriting your version.
 
 It uses these functions, which for now only work in templates shown in the Dashboard's Notes section:
 

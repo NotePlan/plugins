@@ -2,7 +2,7 @@
 //--------------------------------------------------------------
 // NOTES section: show the body of one note, chosen per Perspective.
 // A note under @Templates is rendered by the Templating plugin first.
-// Last updated 2026-12-23 for v2.8.0.b8 by @Claude
+// Last updated 2026-12-23 for v2.8.0.b8 by @dwertheimer with Claude
 //--------------------------------------------------------------
 
 import pluginJson from '../plugin.json'

@@ -106,6 +106,13 @@
   padding: 0.5rem;
 }
 
+/* The theme CSS has no blockquote rule, so without this a quote is only indented */
+.richMarkdownContent blockquote {
+  border-inline-start: 3px solid var(--tint-color);
+  margin: 0.5rem 0;
+  padding-inline-start: 0.75rem;
+}
+
 /* Bar from widgets.progress() in a template (see notesSectionWidgets.js) */
 .richMarkdownContent .widget-bar {
   background: rgb(from var(--fg-main-color) r g b / 0.15);

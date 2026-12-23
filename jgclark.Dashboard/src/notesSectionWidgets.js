@@ -2,7 +2,7 @@
 //--------------------------------------------------------------
 // 'widgets' functions for templates shown in the NOTES section, and a starter template that uses them.
 // TODO(later): remove WIDGETS_CODE once np.Templating has its own 'widgets' module. See https://github.com/NotePlan/plugins/issues/809
-// Last updated 2026-12-23 for v2.8.0.b8 by @Claude
+// Last updated 2026-12-23 for v2.8.0.b8 by @dwertheimer with Claude
 //--------------------------------------------------------------
 
 import { logError, logInfo } from '@helpers/dev'
@@ -155,10 +155,12 @@ title: ${STARTER_TEMPLATE_TITLE}
 <%- widgets.progress('month') %>
 <%- widgets.progress('year') %>
 
-<%# The weather and quote are fetched each time the Dashboard refreshes. Delete these lines if you don't want them. %>
+<%# The quote, weather and Bible verse are fetched each time the Dashboard refreshes. Delete these lines if you don't want them. %>
+> <%- quote() %>
+
 <%- weather(':emoji: :condition:, :temperature::temperatureUnit: in :cityName:') %>
 
-> <%- quote() %>
+<%- verse() %>
 
 <%# To show a random line from one of your own notes, change the title, and then change the '#' to '-'. %>
 <%# note.getRandomLine('My Favourite Quotes') %>
