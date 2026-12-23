@@ -3,6 +3,12 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.8.0.b8] 2026-12-23
+- New: The Notes section can now show a template. If the note you choose is in the `@Templates` folder, it is rendered by the Templating plugin (which needs to be installed) each time the section refreshes. Templates that ask for input are not recommended, as they would ask on every refresh.
+  - dev: calls the `renderFrontmatter` and `render` commands in `np.Templating`.
+- New: Templates shown in the Notes section can use `widgets.countdown()`, `widgets.progress()` and `widgets.workdaysLeft()`. The new **/Create Dashboard Widgets template** command makes a starter template that uses them.
+  - dev: the code for these is added to the start of the template before it is rendered. This is temporary, until they are part of `np.Templating` (issue #809).
+
 ## [2.8.0.b7] 2026-12-21
 - Improved: The setting for which note to show in the Notes section is now a searchable note picker, rather than having to type its filename. It is now called "Note to show". (The "Edit All Perspectives" table still uses the filename.)
 - Improved: Choosing a note for the Notes section in the settings now also turns on "Show Notes" in the Filter menu.

@@ -105,3 +105,22 @@
   border-radius: 4px;
   padding: 0.5rem;
 }
+
+/* Bar from widgets.progress() in a template (see notesSectionWidgets.js) */
+.richMarkdownContent .widget-bar {
+  background: rgb(from var(--fg-main-color) r g b / 0.15);
+  border-radius: 999px;
+  display: inline-block;
+  height: 0.5em;
+  margin-inline: 0.3em;
+  overflow: hidden;
+  vertical-align: 0.1em;
+  width: min(12em, 40%);
+}
+
+.richMarkdownContent .widget-bar > span {
+  background: var(--tint-color);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+}

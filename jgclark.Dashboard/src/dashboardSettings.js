@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Settings for the dashboard - loaded/set in React Window
-// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
+// Last updated 2026-12-23 for v2.8.0.b8 by @Claude
 //-----------------------------------------------------------------------------
 
 import { DEFAULT_SECTION_DISPLAY_ORDER } from './constants.js'
@@ -498,7 +498,7 @@ export const dashboardSettingDefs: Array<TSettingItem> = [
     type: 'heading',
     iconClass: 'fa-regular fa-file-lines',
     label: 'Notes Section',
-    description: "This will show the contents of a specified note in its own section in the Dashboard. Only the body of the note is shown, not its title or any frontmatter."
+    description: "This will show the contents of a specified note in its own section in the Dashboard. Only the body of the note is shown, not its title or any frontmatter. If you choose a template (a note in the @Templates folder), it is rendered each time the section refreshes."
   },
   {
     key: 'notesSectionFilename',

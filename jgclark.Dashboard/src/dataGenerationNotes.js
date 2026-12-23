@@ -1,18 +1,66 @@
 // @flow
 //--------------------------------------------------------------
 // NOTES section: show the body of one note, chosen per Perspective.
-// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
+// A note under @Templates is rendered by the Templating plugin first.
+// Last updated 2026-12-23 for v2.8.0.b8 by @Claude
 //--------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
 import { getLinkedNoteIconInfoFromNote } from './dashboardHelpers'
+import { addWidgetsToTemplateBody, removeHiddenWidgets } from './notesSectionWidgets'
 import type { TDashboardSettings, TSection } from './types'
 import { logDebug, logError, logWarn } from '@helpers/dev'
 import { renderMarkdownContentToHTML } from '@helpers/markdownContentToHTML'
+import { pluginIsInstalled } from '@helpers/NPConfiguration'
 import { endOfFrontmatterLineIndex } from '@helpers/NPFrontMatter'
 import { getNoteFromFilename } from '@helpers/NPnote'
+import { parseTeamspaceFilename } from '@helpers/teamspace'
 
 const NOTES_SECTION_CODE = 'NOTES'
+const TEMPLATING_PLUGIN_ID = 'np.Templating'
+
+/**
+ * Is this note under the top-level @Templates folder, in Private notes or a Teamspace?
+ * @param {string} filename
+ * @returns {boolean}
+ */
+export function isTemplateFilename(filename: string): boolean {
+  return parseTeamspaceFilename(filename).filename.startsWith('@Templates/')
+}
+
+/**
+ * Get the rendered Markdown body of a template, using the installed Templating plugin.
+ * This makes the same two steps as Templating's 'renderTemplate' command. That command isn't used, as it looks the
+ * template up by name, which shows an error prompt for Teamspace templates (whose filenames are just a UUID).
+ * Note: a template that asks for input will do so every time this section is generated.
+ * @param {CoreNoteFields} note
+ * @returns {Promise<string>} rendered body, or a message to show in its place
+ */
+export async function getRenderedTemplateMarkdown(note: CoreNoteFields): Promise<string> {
+  if (!pluginIsInstalled(TEMPLATING_PLUGIN_ID)) {
+    logWarn('getRenderedTemplateMarkdown', `${TEMPLATING_PLUGIN_ID} is not installed`)
+    return 'This note is a template, so the **Templating** plugin needs to be installed to show it.'
+  }
+  const notRenderedMessage = 'This template was not rendered. Either it was cancelled when it asked for input, or there was an error in the Templating plugin.'
+  try {
+    const frontmatterResult = await DataStore.invokePluginCommandByName('renderFrontmatter', TEMPLATING_PLUGIN_ID, [note.content ?? ''])
+    const frontmatterBody = frontmatterResult?.frontmatterBody
+    if (typeof frontmatterBody !== 'string') return notRenderedMessage
+
+    const attributes = frontmatterResult.frontmatterAttributes ?? {}
+    const rendered = await DataStore.invokePluginCommandByName('render', TEMPLATING_PLUGIN_ID, [addWidgetsToTemplateBody(frontmatterBody), { ...attributes, frontmatter: { ...attributes } }])
+    if (typeof rendered !== 'string') return notRenderedMessage
+
+    // An H1 that repeats the note's title isn't wanted, as the section already shows the title
+    const body = removeHiddenWidgets(rendered).replace(/^(\s*\n)+/, '')
+    const h1Match = body.match(/^#\s+(.+)(\n|$)/)
+    const repeatsTitle = h1Match != null && h1Match[1].trim() === (note.title ?? '').trim()
+    return (repeatsTitle && h1Match ? body.slice(h1Match[0].length) : body).replace(/^(\s*\n)+/, '').trimEnd()
+  } catch (error) {
+    logError('getRenderedTemplateMarkdown', error.message)
+    return notRenderedMessage
+  }
+}
 
 /**
  * Get the Markdown body of a note: everything except its frontmatter and title.
@@ -44,6 +92,7 @@ export function getNoteBodyMarkdown(note: CoreNoteFields): string {
 
 /**
  * Get data for the NOTES section: the body of the note named in the 'notesSectionFilename' setting.
+ * If that note is a template, it is rendered first.
  * If that is blank (or in demo mode) the section has no items, so it isn't displayed. It is still returned, so that
  * it replaces any earlier version of the section still in the window.
  * @param {TDashboardSettings} config
@@ -77,8 +126,9 @@ export async function getNotesSectionData(config: TDashboardSettings, useDemoDat
       const noteToRead: CoreNoteFields = useEditorWherePossible && Editor?.note?.filename === note.filename ? Editor : note
       section.note = { ...getLinkedNoteIconInfoFromNote(note), filename: note.filename, title: note.title ?? note.filename }
       section.sectionFilename = note.filename // makes the section title open the note
-      markdown = getNoteBodyMarkdown(noteToRead)
-      if (markdown === '') markdown = '_This note has nothing in it below its title._'
+      const isTemplate = isTemplateFilename(note.filename)
+      markdown = isTemplate ? await getRenderedTemplateMarkdown(noteToRead) : getNoteBodyMarkdown(noteToRead)
+      if (markdown === '') markdown = isTemplate ? '_This template has no output._' : '_This note has nothing in it below its title._'
       // A blank first line stops a body that starts with a '---' line from being taken as frontmatter
       if (markdown.startsWith('---')) markdown = `\n${markdown}`
     } else {
