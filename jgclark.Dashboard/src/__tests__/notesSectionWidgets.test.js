@@ -104,19 +104,17 @@ describe('starter template', () => {
   test('renders, apart from the parts that need NotePlan or the web', async () => {
     const body = STARTER_TEMPLATE_CONTENT.split('---\n')[2]
       .replace(/weather\(.*\)/, "'SUNNY'")
-      .replace('quote()', "'QUOTE'")
       .replace('verse()', "'> VERSE'")
     const output = await renderOn('2026-12-23', body)
     expect(output).toMatch(/^2 days to 🎄 Christmas\n9 days to 🎆 New Year\n/)
     expect(output).toContain('🗓️ 7 working days left in December')
     expect(output).toContain('SUNNY')
-    expect(output).toContain('\n> QUOTE\n')
     expect(output).toMatch(/\n> VERSE$/)
     expect(output).not.toMatch(/<%|%>|rror|getRandomLine|todayProgress/)
   })
 
   describe('command', () => {
-    const filename = '@Templates/Dashboard Widgets.md'
+    const filename = '@Templates/Dashboard Notes Template Sample.md'
     const newNoteWithContent = jest.fn<Array<any>, any>()
     const prompt = jest.fn<Array<any>, any>()
 
@@ -135,7 +133,7 @@ describe('starter template', () => {
     }
 
     test('creates the note, ignoring one with the same title in another folder', async () => {
-      await runCommand([{ filename: 'Work/Dashboard Widgets.md', content: 'mine' }])
+      await runCommand([{ filename: 'Work/Dashboard Notes Template Sample.md', content: 'mine' }])
       expect(newNoteWithContent).toHaveBeenCalledWith(STARTER_TEMPLATE_CONTENT, '@Templates')
     })
 

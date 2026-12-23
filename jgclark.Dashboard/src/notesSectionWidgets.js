@@ -138,7 +138,7 @@ export function removeHiddenWidgets(rendered: string): string {
 }
 
 export const STARTER_TEMPLATE_FOLDER = '@Templates'
-export const STARTER_TEMPLATE_TITLE = 'Dashboard Widgets'
+export const STARTER_TEMPLATE_TITLE = 'Dashboard Notes Template Sample'
 export const STARTER_TEMPLATE_CONTENT = `---
 title: ${STARTER_TEMPLATE_TITLE}
 ---
@@ -155,9 +155,7 @@ title: ${STARTER_TEMPLATE_TITLE}
 <%- widgets.progress('month') %>
 <%- widgets.progress('year') %>
 
-<%# The quote, weather and Bible verse are fetched each time the Dashboard refreshes. Delete these lines if you don't want them. %>
-> <%- quote() %>
-
+<%# The weather and Bible verse are fetched each time the Dashboard refreshes. Delete these lines if you don't want them. %>
 <%- weather(':emoji: :condition:, :temperature::temperatureUnit: in :cityName:') %>
 
 <%- verse() %>
@@ -174,7 +172,7 @@ title: ${STARTER_TEMPLATE_TITLE}
  * @returns {Promise<void>}
  */
 export async function createWidgetsTemplate(): Promise<void> {
-  const dialogTitle = 'Dashboard Widgets template'
+  const dialogTitle = 'Dashboard Notes Template Sample'
   const howToShow = "To show it in the Dashboard, choose it in the 'Note to show' setting."
   try {
     const existing = (DataStore.projectNoteByTitle(STARTER_TEMPLATE_TITLE, true, false) ?? []).find((note) => note.filename.startsWith(`${STARTER_TEMPLATE_FOLDER}/`))
