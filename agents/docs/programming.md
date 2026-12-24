@@ -56,7 +56,9 @@ NotePlan provides globals available to all plugins (`DataStore`, `CommandBar`, `
   `logError` statements or comments
 - If rewriting a full file, include all import statements
 - If a file has a top comment with date/author/version, update it when changing
-  the file
+  the file. The author is the developer first, then the agent, never the agent
+  alone, and with no `@` before the agent's name:
+  `// Last updated 2026-12-23 for v2.8.0.b8 by @dwertheimer with Claude`
 - Any DIV you create or edit needs a human-understandable class name (easier debugging)
 
 ## Build / test commands

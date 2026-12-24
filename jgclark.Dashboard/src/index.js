@@ -2,7 +2,7 @@
 // ----------------------------------------------------------------------------
 // Dashboard plugin for NotePlan
 // Jonathan Clark
-// Last updated 2026-12-21 for v2.8.0.b7 by @Claude
+// Last updated 2026-12-23 for v2.8.0.b8 by @dwertheimer with Claude
 // ----------------------------------------------------------------------------
 
 /**
@@ -40,6 +40,8 @@ export {
 } from './dashboardHooks.js'
 
 export { generateDiagnosticsFile } from './diagnosticGenerator'
+
+export { createWidgetsTemplate } from './notesSectionWidgets'
 
 export { explainSelectedItemFilters } from './explainSelectedItemFilters'
 

@@ -300,9 +300,9 @@ This finds all **unscheduled** open items with a priority set (with `>>`, `!!!`,
 David's advice is: "Priority tasks float to the tops of their individual sections already. And I go through all overdue tasks and handle them so that section stays small after you bite the bullet and do it once."
 
 ### Notes section
-<img src="notes-VOTD-2.8.0.png" width="719px" margin="8px" border="1px solid grey" alt="Notes section, showing a 'Verse of the Day' note" />
+<img src="Notes-section-example-2.8.0.png" width="650px" margin="8px" border="1px solid grey" alt="Notes section, showing a Template note />
 
-(From v2.8) This optional section shows the contents of one note, with its Markdown formatting. For example, you could use it to show a 'Verse of the Day' note (as above), or to keep your current goals in view. Each Perspective can show a different note.
+(From v2.8) This optional section shows the contents of one note, with its Markdown formatting. For example, you could use it to show a 'Verse of the Day' note, or some Countdowns (as above), or to keep your current goals in view. Each Perspective can show a different note.
 
 To use it:
 1. choose the "Note to show" in the Dashboard's settings (see [Notes Section settings](#notes-section-settings))
@@ -311,6 +311,41 @@ To use it:
 Only the **body** of the note is shown, not its title or any frontmatter. The section is for reading only: to change the note, click on its title under the section heading to open it. Changes to the note are shown the next time the Dashboard refreshes.
 
 By default it comes near the top of the Dashboard, after any Search section. You can move it using "Reorder Sections" in the settings.
+
+If the note you choose is in the **Templates folder** (or one of its sub-folders), then the [Templating plugin](https://noteplan.co/plugins/np.Templating) renders it, and the section shows the result. The template is run again every time the section refreshes, including automatic refreshes, so:
+- avoid templates that ask for input, as they would ask you again on each refresh
+- avoid templates that change notes, as they would make those changes on each refresh
+- avoid templates that are slow to run (for example, that fetch from the web), as the Dashboard waits for them.
+
+#### Widgets for templates
+The **/Create Dashboard Notes Template Sample** command makes a starter template with countdowns, progress bars, the weather and a random Bible verse. Edit it as you wish, then choose it as the "Note to show". If you run the command again, it asks before overwriting your version.
+
+It uses these functions, which for now only work in templates shown in the Dashboard's Notes section:
+
+| Function | What it shows |
+|---|---|
+| `widgets.countdown(label, date, days)` | Days until that date. It only appears when the date is no more than `days` away (default: 60), and disappears once it has passed. Put each one on its own line. |
+| `widgets.progress(period)` | A bar for how much of the `'week'`, `'month'`, `'quarter'` or `'year'` has gone |
+| `widgets.workdaysLeft(period)` | The number of weekdays left in that period, including today. It doesn't know about public holidays. |
+
+A countdown's date can be:
+- a date that happens once, e.g. `'2027-06-01'`
+- a date that happens every year, e.g. `'12-25'` (`YY-DD`)
+- `'chanukah'`, `'passover'`, `'easter'` or `'thanksgiving'` (US), which are worked out for each year. Chanukah and Passover are counted to the evening they begin.
+
+For example:
+```
+<%- widgets.countdown('🎄 Christmas', '12-25', 60) %>
+<%- widgets.countdown('🕎 Chanukah', 'chanukah', 60) %>
+<%- widgets.countdown('✈️ Holiday', '2027-06-01', 90) %>
+<%- widgets.progress('year') %>
+```
+
+If you use the [Habits & Summaries plugin](https://noteplan.co/plugins/jgclark.Summaries), you can also show today's totals for your #tags and @mentions:
+```
+<%- todayProgressFromTemplate({ todayProgressItems: '@exercise,@water', todayProgressHeading: '' }) %>
+```
+Keep the empty `todayProgressHeading`, as otherwise it adds a 'Refresh' link that writes to your daily note. Don't use that plugin's `progressUpdate()` here: it writes to a note rather than returning text, and so would do that on every refresh.
 
 ### Hide Duplicates
 When **Hide duplicates?** is on (Filter menu), the same open item is shown in only one section. Matching is by note filename + task content (or sync block ID / reminder id when present). Which section keeps the item is controlled by a fixed priority order (not necessarily the on-screen section order):
@@ -374,7 +409,7 @@ _The settings in the 'Moving/Scheduling Items' section are covered above_.
 <img width="350px" src="parent+child-markers@2x.png" alt="Examples of Parent and Child markers"/>
 
 ### Notes Section settings
-- **Note to show**: The note to show in the [Notes section](#notes-section) for this Perspective. Click to choose a note, or type part of its title or folder to search for it. Use the 'x' button to clear it. (In the "Edit All Perspectives" table, instead give its full filename, including any folders and the file extension, e.g. `Work/Current focus.md`.) Only the body of the note is shown, not its title or any frontmatter. If left blank (the default), there is no note to show, and so no Notes section.
+- **Note to show**: The note to show in the [Notes section](#notes-section) for this Perspective. Click to choose a note, or type part of its title or folder to search for it. Use the 'x' button to clear it. (In the "Edit All Perspectives" table, instead give its full filename, including any folders and the file extension, e.g. `Work/Current focus.md`.) Only the body of the note is shown, not its title or any frontmatter. Notes in the `@Templates` folder are rendered as templates. If left blank (the default), there is no note to show, and so no Notes section.
 
 ### Tag/Mention settings
 - #tag/@mention(s) to show: If this is set as a #hashtag or @mention, then all open tasks that contain it are shown in a separate section. This is a good way to show all `#next` actions, for example. Further, this can be used to turn this into a 'deferred' section, by setting the tag to show here the same tag that is also set to be ignored in the calendar sections above. May also be more than one, separated by a comma. NOTE: These tasks will only show up in their separate section, unless you have the 'Hide Duplicates' option turned OFF.

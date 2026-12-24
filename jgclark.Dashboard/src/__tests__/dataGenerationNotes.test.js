@@ -1,5 +1,5 @@
 // @flow
-// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
+// Last updated 2026-12-23 for v2.8.0.b8 by @dwertheimer with Claude
 /* global describe, test, jest, expect, beforeAll, beforeEach */
 
 import { DataStore, Editor, CommandBar, NotePlan } from '@mocks/index'
@@ -8,7 +8,7 @@ import { planSectionRefreshAfterDashboardSettingsChange } from '../clickHandlers
 import { DEFAULT_SECTION_DISPLAY_ORDER } from '../constants'
 import { getListOfEnabledSections, mergeSectionsForRefresh } from '../dashboardHelpers'
 import { getDashboardSettingsDefaults } from '../dashboardSettingsDefaults'
-import { getNoteBodyMarkdown, getNotesSectionData } from '../dataGenerationNotes'
+import { getNoteBodyMarkdown, getNotesSectionData, isTemplateFilename } from '../dataGenerationNotes'
 import { mergeDashboardSettingsForPerspectiveDef } from '../perspectiveHelpers'
 import { createFilterDropdownItems } from '../react/components/Header/filterDropdownItems'
 import { sectionWouldDisplayAfterRefresh, sortSections } from '../react/components/Section/sectionHelpers'
@@ -103,6 +103,77 @@ describe('getNotesSectionData', () => {
     const [section] = await getNotesSectionData(config)
     expect(section.sectionItems[0].html).toContain('<code>Work/focus.md</code>')
     expect(section.sectionFilename).toBeUndefined()
+  })
+})
+
+describe('templates', () => {
+  const filename = '@Templates/Daily/verse.md'
+  const config: any = { ...getDashboardSettingsDefaults(), showNotesSection: true, notesSectionFilename: filename }
+  const content = '---\ntitle: My title\nwho: Bob\n---\nHi <%- who %>'
+  const invoke = jest.fn<Array<any>, any>()
+
+  /** Set what Templating's two commands return, and get the section's HTML */
+  const getHTML = async (frontmatterBody: any, rendered: any): Promise<string> => {
+    invoke.mockImplementation((command) =>
+      Promise.resolve(command === 'renderFrontmatter' ? { frontmatterBody, frontmatterAttributes: { title: 'My title', who: 'Bob' } } : rendered),
+    )
+    const [section] = await getNotesSectionData(config)
+    return section.sectionItems[0].html ?? ''
+  }
+
+  beforeEach(() => {
+    invoke.mockReset()
+    ;(getNoteFromFilename: any).mockReset().mockReturnValue({ ...makeNote(content), filename })
+    global.DataStore.invokePluginCommandByName = invoke
+    global.DataStore.installedPlugins = () => [{ id: 'np.Templating', version: '2.4.5' }]
+  })
+
+  test.each([
+    ['@Templates/a.md', true],
+    ['@Templates/Sub/a.md', true],
+    ['%%NotePlanCloud%%/c484b190-77dd-4d40-a05c-e7d7144f24e1/@Templates/0ea1ef7e-60bc-4dd5-a1c7-6dcdbd7a9c43', true],
+    ['Work/a.md', false],
+    ['@TemplatesOld/a.md', false],
+    ['Work/@Templates.md', false],
+  ])('isTemplateFilename %s', (name: string, expected: boolean) => {
+    expect(isTemplateFilename(name)).toBe(expected)
+  })
+
+  test('are rendered by the Templating plugin, with their frontmatter as data', async () => {
+    const html = await getHTML('Hi <%- who %>', '# My title\n\nHi **Bob**')
+    expect(invoke.mock.calls).toEqual([
+      ['renderFrontmatter', 'np.Templating', [content]],
+      ['render', 'np.Templating', ['Hi <%- who %>', { title: 'My title', who: 'Bob', frontmatter: { title: 'My title', who: 'Bob' } }]],
+    ])
+    expect(html).toContain('Hi <strong>Bob</strong>')
+    expect(html).not.toContain('My title')
+  })
+
+  test('a cancelled prompt shows a message', async () => {
+    expect(await getHTML('Hi', null)).toContain('was not rendered')
+    invoke.mockClear()
+    expect(await getHTML(null, 'unused')).toContain('was not rendered')
+    expect(invoke).toHaveBeenCalledTimes(1)
+  })
+
+  test('an error in Templating shows a message', async () => {
+    invoke.mockRejectedValue(new Error('failed'))
+    const [section] = await getNotesSectionData(config)
+    expect(section.sectionItems[0].html).toContain('was not rendered')
+  })
+
+  test('no output, or Templating not installed, shows a message', async () => {
+    expect(await getHTML('Hi', ' \n')).toContain('no output')
+    global.DataStore.installedPlugins = () => []
+    invoke.mockClear()
+    expect(await getHTML('Hi', 'Hi')).toContain('needs to be installed')
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
+  test('other notes are not sent to Templating', async () => {
+    ;(getNoteFromFilename: any).mockReturnValue(makeNote('# My title\nHi <%- who %>'))
+    await getNotesSectionData(config)
+    expect(invoke).not.toHaveBeenCalled()
   })
 })
 

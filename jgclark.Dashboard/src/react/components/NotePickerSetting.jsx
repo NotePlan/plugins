@@ -2,7 +2,8 @@
 //--------------------------------------------------------------------------
 // Settings dialog control to choose one note. Saves the note's filename. Blank = no note.
 // The notes are only loaded when the picker is first opened, as that reads every note in NotePlan.
-// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
+// Templates are listed too, but not notes in @Forms.
+// Last updated 2026-12-24 for v2.8.0.b10 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
@@ -15,6 +16,8 @@ import { logError } from '@helpers/react/reactDev.js'
 const MAX_NOTES_TO_LIST = 100
 // The id that SearchableChooser gives its input when NoteChooser has no label of its own
 const CHOOSER_INPUT_ID = 'note-chooser-default'
+// The top-level @Forms folder, in Private notes or a Teamspace
+const RE_FORMS_FOLDER = /^(%%NotePlanCloud%%\/[^/]+\/)?@Forms\//
 
 type Props = {
   label: string,
@@ -58,7 +61,7 @@ function NotePickerSetting({ label, value, disabled = false, onChange }: Props):
       )
       const notesData = unwrapPluginRequestData(envelope)
       if (!Array.isArray(notesData)) throw new Error('getNotes did not return a list')
-      if (isMountedRef.current) setNotes(notesData)
+      if (isMountedRef.current) setNotes(notesData.filter((note) => !RE_FORMS_FOLDER.test(note.filename)))
     } catch (error) {
       loadStartedRef.current = false // so that opening the picker again retries
       if (!isMountedRef.current) return // dialog was closed while loading
@@ -93,6 +96,7 @@ function NotePickerSetting({ label, value, disabled = false, onChange }: Props):
             includePersonalNotes={true}
             includeRelativeNotes={false}
             includeTeamspaceNotes={true}
+            includeTemplatesAndForms={true}
             showCalendarChooserIcon={false}
             noteOutputFormat="filename"
             maxResults={MAX_NOTES_TO_LIST}

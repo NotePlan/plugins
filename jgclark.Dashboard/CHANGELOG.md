@@ -3,6 +3,13 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 
+## [2.8.0.b10] 2026-12-24
+- New: The Notes section can now show a template. If the note you choose is in the `@Templates` folder, it is rendered by the Templating plugin each time the section refreshes. Templates that ask for input are not recommended, as they would ask on every refresh.
+  - dev: calls the `renderFrontmatter` and `render` commands in `np.Templating`.
+- New: Templates shown in the Notes section can use `widgets.countdown()`, `widgets.progress()` and `widgets.workdaysLeft()`. The new **/Create Dashboard Notes Template Sample** command makes a starter template that uses them, along with the weather and a random Bible verse.
+  - dev: the code for these is added to the start of the template before it is rendered. This is temporary, until they are part of `np.Templating` (issue #809).
+- Improved: Quotes in the Notes and What's New sections now have a bar to their left, rather than just being indented.
+
 ## [2.8.0.b9] 2026-12-22
 - Improved: The Notes and What's New sections now improves typography for punctuation (curly quotes, en- and em-dashes).  dev: new opt-in `smartTypography` option in `getNoteContentAsHTML()` and `renderMarkdownContentToHTML()`, which uses the new `smartypants` package as a showdown extension.
 

@@ -1,5 +1,5 @@
 // @flow
-// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
+// Last updated 2026-12-24 for v2.8.0.b10 by @jgclark with Claude
 /* global describe, test, jest, expect, beforeEach */
 
 import React from 'react'
@@ -62,6 +62,18 @@ describe('NotePickerSetting', () => {
     expect(screen.getByLabelText('Note to show')).toHaveValue('Current focus')
     await openPicker()
     expect(mockRequest).toHaveBeenCalledTimes(1)
+  })
+
+  test('lists templates, but not forms', async () => {
+    mockRequest.mockResolvedValue({
+      success: true,
+      data: [...notes, { title: 'Verse template', filename: '@Templates/verse.md', type: 'Notes' }, { title: 'Survey form', filename: '@Forms/survey.md', type: 'Notes' }],
+    })
+    render(<Harness initial="" />)
+    await openPicker()
+    expect(screen.queryByText(/Survey form/)).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByText(/Verse template/))
+    expect(onFieldChange).toHaveBeenCalledWith('notesSectionFilename', '@Templates/verse.md')
   })
 
   test('clear button blanks the setting', () => {
