@@ -7,12 +7,12 @@
   "plugin.iconColor": "red-600",
   "plugin.description": "A Dashboard for NotePlan, that in one place can show:\n- a compact list of open tasks and checklists from today's note, and scheduled ones from other notes.\n- similarly for yesterday's note, tomorrow's note, and the weekly, monthly and quarterly notes too (if used)\n- open Apple Reminders\n- any timeblocks for today\n- all overdue tasks\n- all open tasks and checklists that contain particular @tags or #mentions of your choosing\n- the next notes ready to review (if you use the 'Projects and Reviews' plugin).\nIt includes many other ways of speeding up managing your tasks: see the website for more details.",
   "plugin.author": "@jgclark",
-  "plugin.version": "2.8.0.b9",
-  "plugin.releaseStatus": "beta",
+  "plugin.version": "2.8.0",
+  "plugin.releaseStatus": "full",
   "plugin.hidden": false,
   "plugin.showLastUpdate": false,
   "plugin.showWhatsNew": true,
-  "plugin.whatsNewMarkdown": "## What's new in Dashboard v2.8.0?\nHighlights:\n- Now a much richer Search Panel, with more options to filter down the results.\n\t\t<img alt=\"Search Panel\" src=\"https://github.com/NotePlan/plugins/raw/main/jgclark.Dashboard/search-panel-2.8.0.png\" width=\"450px\">\n- New **Notes section**, which shows the contents of a note of your choice. Each Perspective can show a different note. To use it, choose the \"Note to show\" in the Settings.\n\t\t<img alt=\"Notes section, showing a 'Verse of the Day' note\" src=\"https://github.com/NotePlan/plugins/raw/main/jgclark.Dashboard/notes-VOTD-2.8.0.png\" width=\"450px\">\n- Improved **tooltips**: they now all have the same style, and are no longer cut off by the header or window edges.\n## What was new in Dashboard v2.7?\nHighlights:\n- Redesigned Edit / Interactive Processing dialogs for Tasks, Projects, and Reminders with more options.\n\t- In particular, **indented lines** under a task can be shown and edited.\n\t\t<img alt=\"Edit Task dialog showing indented lines\" src=\"https://github.com/NotePlan/plugins/raw/main/jgclark.Dashboard/task-dialog-2.7.0.png\" width=\"450px\">\n\t- prettifying of text in the edit dialog when you are not editing\n- expanded '+ Add Item' function.\n\t- You can now swipe-to-skip in Interactive Processing mode on iPhone/iPad.\n\t- It now offers a more useful set of 'Move to' intervals, depending which Calendar period the task lives in.\n- Tightened the definition of priority markers `!`, `!!`, `!!!`, `>>`, to match NP which only allows them at the start of tasks, with whitespace after them.",
+  "plugin.whatsNewMarkdown": "## What's new in Dashboard v2.8.0?\nHighlights:\n- Now a much richer Search Panel, with more options to filter down the results.\n\t\t<img alt=\"Search Panel\" src=\"https://github.com/NotePlan/plugins/raw/main/jgclark.Dashboard/search-panel-2.8.0.png\" width=\"450px\">\n- New **Notes section**, which shows the contents of a note of your choice. Each Perspective can show a different note. To use it, choose a note in \"Note to show\" in the Settings.\n\t\t<img alt=\"Notes section, showing a 'Verse of the Day' note\" src=\"https://github.com/NotePlan/plugins/raw/main/jgclark.Dashboard/Notes-section-example-2.8.0.png\" width=\"450px\">\n\t- It can also show a **template**, for example with countdowns, progress bars, the weather or a Bible verse. Run the **/Create Dashboard Notes Template Sample** command to get a starter template.\n- Improved **tooltips**: they now all have the same style, and are no longer cut off by the header or window edges.\n## What was new in Dashboard v2.7?\nHighlights:\n- Redesigned Edit / Interactive Processing dialogs for Tasks, Projects, and Reminders with more options.\n\t- In particular, **indented lines** under a task can be shown and edited.\n\t\t<img alt=\"Edit Task dialog showing indented lines\" src=\"https://github.com/NotePlan/plugins/raw/main/jgclark.Dashboard/task-dialog-2.7.0.png\" width=\"450px\">\n\t- prettifying of text in the edit dialog when you are not editing\n- expanded '+ Add Item' function.\n\t- You can now swipe-to-skip in Interactive Processing mode on iPhone/iPad.\n\t- It now offers a more useful set of 'Move to' intervals, depending which Calendar period the task lives in.\n- Tightened the definition of priority markers `!`, `!!`, `!!!`, `>>`, to match NP which only allows them at the start of tasks, with whitespace after them.",
   "plugin.script": "script.js",
   "plugin.url": "https://noteplan.co/plugins/jgclark.Dashboard",
   "plugin.changelog": "https://github.com/NotePlan/plugins/blob/main/jgclark.Dashboard/CHANGELOG.md",
@@ -116,6 +116,12 @@
     },
     {
       "hidden": false,
+      "name": "Create Dashboard Notes Template Sample",
+      "description": "Create a starter template with countdowns, progress bars and more, to show in the Dashboard's Notes section",
+      "jsFunction": "createWidgetsTemplate"
+    },
+    {
+      "hidden": false,
       "name": "Generate Diagnostics file",
       "description": "Generate Diagnostic Settings File",
       "jsFunction": "generateDiagnosticsFile"
@@ -194,7 +200,7 @@
     },
     {
       "name": "Make Callback from Current Settings",
-      "description": "Make a callback url or link for the current settings, and copy to the clipboard.",
+      "description": "Make a callback URL to launch Dashboard with the current settings, and copy to the clipboard.",
       "jsFunction": "makeSettingsAsCallback",
       "hidden": false
     },
