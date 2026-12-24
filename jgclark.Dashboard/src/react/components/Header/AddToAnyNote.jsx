@@ -1,7 +1,7 @@
 // @flow
 // --------------------------------------------------------------------------
 // AddToAnyNote Component - One dialog to add a task, checklist, or reminder
-// Last updated: 2026-12-21 for v2.8.0.b6 by @Claude
+// Last updated: 2026-12-24 for v2.8.1 by @jgclark with Claude
 // --------------------------------------------------------------------------
 
 import React, { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
@@ -12,8 +12,9 @@ import type { TSectionCode } from '../../../types'
 import { playDialogEnterAnimation } from '../dialogTransitions.js'
 import { registerOpenAddDialog, type TOpenAddDialogOptions } from './openAddDialog'
 import { labelledTooltip } from '../tooltipHelpers.js'
+import { usePluginRequest } from '../usePluginRequest.js'
 import { logDebug, logError } from '@helpers/dev'
-import { pluginEnvelopeFromResponsePayload, unwrapPluginRequestData } from '@helpers/react/pluginRequestEnvelope'
+import { unwrapPluginRequestData } from '@helpers/react/pluginRequestEnvelope'
 import { getElementCoordinates } from '@helpers/react/reactUtils.js'
 import type { TSettingItem } from '@helpers/react/DynamicDialog/DynamicDialog'
 import DynamicDialog from '@helpers/react/DynamicDialog/DynamicDialog'
@@ -87,6 +88,7 @@ type Props = {
  */
 const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
     const { dispatch, pluginData } = useAppContext()
+    const requestFromPlugin = usePluginRequest()
     // ----------------------------------------------------------------------
     // State
     // ----------------------------------------------------------------------
@@ -108,7 +110,6 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
     const [fieldLoadingStates, setFieldLoadingStates] = useState<{ [fieldKey: string]: boolean }>({}) // Track loading state for note-chooser field
     const currentSpaceRef = useRef<?string>(null) // Track current space for note chooser lazy loading
     const buttonRef = useRef<?HTMLButtonElement>(null) // Ref to the button that opens the dialog
-    const pendingRequestsRef = useRef<Map<string, { resolve: (value: any) => void, reject: (error: Error) => void, timeoutId: TimeoutID }>>(new Map())
     const reminderListTitlesRef = useRef<?Array<string>>(null) // null until getReminderAddOptions returns
     const reminderListsPromiseRef = useRef<?Promise<Array<string>>>(null) // shared so Reminder click waits for the open-dialog fetch
     const sectionCodesRef = useRef<?Array<TSectionCode>>(null) // sections to refresh after a task/checklist save opened from a section button
@@ -118,88 +119,6 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
 
     useEffect(() => {
       setAddDialogPortalTarget(document.querySelector('.dashboard-app'))
-    }, [])
-
-    // ----------------------------------------------------------------------
-    // Request/Response handling
-    // ----------------------------------------------------------------------
-    /**
-     * Request function for plugin communication (promise-based)
-     * CRITICAL: Must use useCallback to prevent unnecessary re-renders and dependency changes.
-     * This function is used as a dependency in other hooks (loadNotes, handleSave) and passed
-     * to DynamicDialog, so it needs a stable reference to avoid recreating dependent functions.
-     */
-    const requestFromPlugin = useCallback(
-      (command: string, dataToSend: any = {}, timeout: number = 10000): Promise<any> => {
-        if (!command) throw new Error('requestFromPlugin: command must be called with a string')
-
-        const correlationId = `req-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-        logDebug('AddToAnyNote', `requestFromPlugin: command="${command}", correlationId="${correlationId}"`)
-
-        return new Promise((resolve, reject) => {
-          const timeoutId = setTimeout(() => {
-            const pending = pendingRequestsRef.current.get(correlationId)
-            if (pending) {
-              pendingRequestsRef.current.delete(correlationId)
-              logDebug('AddToAnyNote', `requestFromPlugin TIMEOUT: command="${command}", correlationId="${correlationId}"`)
-              reject(new Error(`Request timeout: ${command}`))
-            }
-          }, timeout)
-
-          pendingRequestsRef.current.set(correlationId, { resolve, reject, timeoutId })
-
-          const requestData = {
-            ...dataToSend,
-            __correlationId: correlationId,
-            __requestType: 'REQUEST',
-          }
-
-          // REQUEST calls should not update Dashboard global data before the response returns.
-          sendActionToPlugin(command, requestData, `AddToAnyNote: requestFromPlugin: ${String(command)}`, false)
-        })
-          .then((result) => {
-            return result
-          })
-          .catch((error) => {
-            throw error
-          })
-      },
-      [sendActionToPlugin],
-    )
-
-    /**
-     * Listen for RESPONSE messages from plugin
-     * Note: Messages come in format: { type: 'RESPONSE', payload: { correlationId, success, data, error } }
-     */
-    useEffect(() => {
-      const handleMessage = (event: MessageEvent) => {
-        const eventData: any = event.data
-
-        // Check if this is a RESPONSE message (format from sendToHTMLWindow)
-        if (eventData && eventData.type === 'RESPONSE' && eventData.payload) {
-          const { correlationId } = eventData.payload
-
-          if (correlationId && typeof correlationId === 'string') {
-            const pending = pendingRequestsRef.current.get(correlationId)
-            if (pending) {
-              pendingRequestsRef.current.delete(correlationId)
-              clearTimeout(pending.timeoutId)
-              pending.resolve(pluginEnvelopeFromResponsePayload(eventData.payload))
-            }
-          }
-        }
-      }
-
-      window.addEventListener('message', handleMessage)
-      return () => {
-        window.removeEventListener('message', handleMessage)
-        // Clean up any pending requests on unmount
-        pendingRequestsRef.current.forEach((pending) => {
-          clearTimeout(pending.timeoutId)
-          pending.reject(new Error('Component unmounted'))
-        })
-        pendingRequestsRef.current.clear()
-      }
     }, [])
 
     // ----------------------------------------------------------------------

@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Types for Dashboard code
-// Last updated 2026-12-21 for v2.8.0.b5 by @Claude
+// Last updated 2026-12-24 for v2.8.1 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 // Types for Settings
@@ -195,7 +195,7 @@ export type TDashboardPluginSettings = {
   pluginID: string,
   dashboardSettings: Partial<TDashboardSettings>,
   perspectiveSettings: TPerspectiveSettings,
-  /** Set when the user dismisses What's New; section stays hidden until a later version with plugin.showWhatsNew. */
+  /** Set when the user dismisses What's New; holds the plugin.whatsNewVersion they dismissed, and the section stays hidden until that changes. */
   lastDismissedWhatsNewVersion?: string,
 }
 

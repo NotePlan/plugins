@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------
-// What's New section: show release notes until dismissed for this version.
-// Last updated 2026-12-22 for v2.8.0.b9 by @Claude
+// What's New section: show release notes until this version of them is dismissed.
+// Last updated 2026-12-24 for v2.8.1 by @jgclark with Claude
 //--------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -33,13 +33,22 @@ export function getPluginVersionString(): string {
 }
 
 /**
- * Show What's New when the flag is set and this version has not been dismissed.
+ * The version that the What's New notes were written for. Bug-fix releases leave this alone, so the notes
+ * stay hidden for people who have dismissed them, but still show for people upgrading from before that version.
+ * @returns {string} `plugin.whatsNewVersion` from plugin.json, or the plugin's version if that is missing
+ */
+export function getWhatsNewVersionString(): string {
+  return String(pluginJson['plugin.whatsNewVersion'] || getPluginVersionString())
+}
+
+/**
+ * Show What's New when the flag is set and this version of the notes has not been dismissed.
  * @param {?string} lastDismissedVersion - from top-level plugin settings
  * @returns {boolean}
  */
 export function shouldShowWhatsNew(lastDismissedVersion: ?string): boolean {
   if (!isWhatsNewFlagSet()) return false
-  const version = getPluginVersionString()
+  const version = getWhatsNewVersionString()
   if (!version) return false
   return lastDismissedVersion !== version
 }
@@ -55,12 +64,12 @@ export async function getLastDismissedWhatsNewVersion(): Promise<?string> {
 }
 
 /**
- * Persist dismiss for the current plugin version.
+ * Persist dismiss for the current version of the What's New notes.
  * @returns {Promise<boolean>}
  */
 export async function dismissWhatsNewForCurrentVersion(): Promise<boolean> {
   try {
-    const version = getPluginVersionString()
+    const version = getWhatsNewVersionString()
     const settings = (await loadDashboardPluginSettings()) || DataStore.settings || {}
     // Don't trigger NotePlan's onSettingsUpdated hook: that would start a second plugin invocation
     // while this WebView command is still awaiting (the hook does nothing for Dashboard anyway).
@@ -75,7 +84,7 @@ export async function dismissWhatsNewForCurrentVersion(): Promise<boolean> {
       logError('whatsNew', `dismissWhatsNewForCurrentVersion: saveDashboardPluginSettings failed for v${version}`)
       return false
     }
-    logInfo('whatsNew', `Dismissed What's New for v${version} (hidden until a later release with plugin.showWhatsNew)`)
+    logInfo('whatsNew', `Dismissed What's New for v${version} (hidden until plugin.whatsNewVersion changes)`)
     return true
   } catch (error) {
     logError('whatsNew', `dismissWhatsNewForCurrentVersion: ${error.message}`)
@@ -138,7 +147,7 @@ export async function clearWhatsNewDismiss(): Promise<boolean> {
  * @returns {Promise<?TSection>}
  */
 async function buildWhatsNewSection(): Promise<?TSection> {
-  const version = getPluginVersionString()
+  const version = getWhatsNewVersionString()
   const pluginName = String(pluginJson['plugin.name'] ?? 'Dashboard')
   const README_GITHUB_URL = pluginJson['plugin.url'] ?? ''
   const RELEASE_NOTES_GITHUB_URL = pluginJson['plugin.changelog'] ?? ''

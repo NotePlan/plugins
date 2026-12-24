@@ -1,5 +1,5 @@
 /* globals describe, expect, test */
-// Last updated 2026-10-01 for v2.5.0 by @CursorAI
+// Last updated 2026-12-24 for v2.8.1 by @jgclark with Claude
 
 import { planSectionRefreshAfterDashboardSettingsChange } from '../clickHandlers'
 
@@ -63,6 +63,15 @@ describe(`${PLUGIN_NAME}`, () => {
       expect(plan.resultsToHandle).toContain('REFRESH_SECTION_IN_JSON')
       expect(plan.resultsToHandle).not.toContain('REFRESH_ALL_ENABLED_SECTIONS')
       expect(plan.resultExtra.sectionCodes).toEqual(['OVERDUE'])
+    })
+
+    test('choosing a different note refreshes only NOTES, but clearing it regenerates nothing', () => {
+      const before = settings({ showNotesSection: true, notesSectionFilename: 'Old.md' })
+      const changed = planSectionRefreshAfterDashboardSettingsChange(before, { ...before, notesSectionFilename: 'New.md' })
+      expect(changed.resultExtra.sectionCodes).toEqual(['NOTES'])
+      const cleared = planSectionRefreshAfterDashboardSettingsChange(before, { ...before, notesSectionFilename: '' })
+      expect(cleared.diffKeys).toEqual(['notesSectionFilename'])
+      expect(cleared.resultsToHandle).toEqual(['CLOSE_UNNEEDED_SECTIONS'])
     })
 
     test('turning on one tag section refreshes only TAG', () => {

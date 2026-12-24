@@ -40,6 +40,7 @@ import {
   isRecoveryCommand,
   pluginDataLooksBusy,
 } from '../pluginCommandGate.js'
+import { claimRequestForSending } from '../pluginRequestLifecycle.js'
 
 /**
  * Reduces an array of dashboard settings or filter items into an object with keys and values
@@ -301,6 +302,11 @@ export function WebView({ data, dispatch, reactSettings, setReactSettings }: Pro
         return true
       }
       logDebug('WebView', `Not sending "${command}" while another plugin command is in flight (${additionalInfo})`)
+      return false
+    }
+    // Its caller has already reported a withdrawn request as failed, so it must not happen now.
+    if (isPluginRequest && !claimRequestForSending(outbound.__correlationId)) {
+      logDebug('WebView', `Not sending withdrawn REQUEST "${command}" (${additionalInfo})`)
       return false
     }
     if (!isPluginRequest && !isRecoveryCommand(command) && !isLockFreeCommand(command)) {

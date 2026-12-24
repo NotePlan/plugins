@@ -1,5 +1,5 @@
 // @flow
-// Last updated 2026-12-23 for v2.8.0.b8 by @dwertheimer with Claude
+// Last updated 2026-12-24 for v2.8.1 by @jgclark with Claude
 /* global describe, test, jest, expect, beforeAll, beforeEach */
 
 import { DataStore, Editor, CommandBar, NotePlan } from '@mocks/index'
@@ -197,7 +197,8 @@ describe('NOTES section settings', () => {
   test('changing the note, or turning the section on, refreshes only NOTES', () => {
     const on: any = { ...defaults, showNotesSection: true }
     expect(planSectionRefreshAfterDashboardSettingsChange(on, { ...on, notesSectionFilename: 'a.md' }).resultExtra.sectionCodes).toEqual(['NOTES'])
-    expect(planSectionRefreshAfterDashboardSettingsChange({ ...on, notesSectionFilename: 'a.md' }, on).resultExtra.sectionCodes).toEqual(['NOTES'])
+    // Clearing the note regenerates nothing: the save handler removes the section (see clearNotesSection.test.js)
+    expect(planSectionRefreshAfterDashboardSettingsChange({ ...on, notesSectionFilename: 'a.md' }, on).resultExtra.sectionCodes).toBeUndefined()
     expect(planSectionRefreshAfterDashboardSettingsChange(defaults, on).resultExtra.sectionCodes).toEqual(['NOTES'])
   })
 

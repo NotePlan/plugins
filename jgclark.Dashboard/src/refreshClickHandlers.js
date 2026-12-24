@@ -3,7 +3,7 @@
 // clickHandlers.js
 // Handler functions for refresh-related dashboard clicks that come over the bridge.
 // The routing is in pluginToHTMLBridge.js/bridgeClickDashboardItem()
-// Last updated 2026-12-21 for v2.8.0.b2 by @Claude
+// Last updated 2026-12-24 for v2.8.1 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import { SYNTHETIC_SECTION_CODES, WEBVIEW_WINDOW_ID } from './constants'
@@ -444,6 +444,11 @@ export async function refreshSomeSections(
     )
     if (mergeResult !== 'ok') {
       logWarn('refreshSomeSections', `WebView section merge returned "${mergeResult}"`)
+      // The merge also carries the end flags. Send them on their own, or `refreshing` stays set and
+      // the WebView queues every later command (e.g. adding a task) until a Hard Refresh.
+      if (Object.keys(updates).length > 0) {
+        await setPluginData(updates, 'Section merge failed; applying its flags only')
+      }
     }
 
     const totalSectionItems = newSections.reduce((acc, section) => acc + (section.sectionItems?.length ?? 0), 0)

@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions
-// Last updated 2026-12-21 for v2.8.0.b3 by @Claude
+// Last updated 2026-12-24 for v2.8.1 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -1815,19 +1815,21 @@ export async function mergeRefreshedSectionsInWebView(
   const optionsLiteral = JSON.stringify(JSON.stringify(options))
   const reminderLiteral = JSON.stringify(JSON.stringify(reminderDisplayById || null))
   const messageLiteral = JSON.stringify(changeMessage)
+  // Release builds are minified, which renames mergeSectionsForRefresh, so its source must be
+  // assigned to a name fixed in this string rather than called by its original name.
   const jsCode = `
     (function() {
       try {
         if (typeof globalSharedData === 'undefined' || !globalSharedData || !globalSharedData.pluginData) {
           return 'no-data';
         }
-        ${mergeSectionsForRefresh.toString()}
+        const mergeSections = (${mergeSectionsForRefresh.toString()});
         const incoming = JSON.parse(${incomingLiteral});
         const extra = JSON.parse(${extraLiteral});
         const opts = JSON.parse(${optionsLiteral});
         const reminderPatch = JSON.parse(${reminderLiteral});
         const pd = globalSharedData.pluginData;
-        pd.sections = mergeSectionsForRefresh(pd.sections, incoming, opts);
+        pd.sections = mergeSections(pd.sections, incoming, opts);
         if (reminderPatch && typeof reminderPatch === 'object') {
           pd.reminderDisplayById = Object.assign({}, pd.reminderDisplayById || {}, reminderPatch);
         }

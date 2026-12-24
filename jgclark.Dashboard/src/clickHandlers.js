@@ -4,7 +4,7 @@
 // Handler functions for some dashboard clicks that come over the bridge.
 // There are 4+ other clickHandler files now.
 // The routing is in pluginToHTMLBridge.js/bridgeClickDashboardItem()
-// Last updated 2026-12-21 for v2.8.0.b4 by @jgclark + @Claude
+// Last updated 2026-12-24 for v2.8.1 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import {
@@ -24,6 +24,7 @@ import {
   getListOfEnabledSections,
   handlerResult,
   makeDashboardParas,
+  removeSectionsInWebView,
   rereadParagraph,
   setPluginData,
   validateMessageDataForHandler,
@@ -1193,6 +1194,17 @@ function settingKeySkipsSectionRefresh(key: string): boolean {
 }
 
 /**
+ * Has the "Note to show" setting been emptied by this change?
+ * @param {{ [key: string]: any }} previous
+ * @param {{ [key: string]: any }} next
+ * @returns {boolean}
+ */
+function notesSectionNoteWasCleared(previous: { [key: string]: any }, next: { [key: string]: any }): boolean {
+  const filenameIn = (settings: { [key: string]: any }): string => String(settings.notesSectionFilename ?? '').trim()
+  return filenameIn(previous) !== '' && filenameIn(next) === ''
+}
+
+/**
  * Section codes whose generated items can change when `key` changes.
  * Looks up `DASHBOARD_SETTING_KEY_SECTION_CODES` and `DASHBOARD_VISIBILITY_SETTING_TO_SECTION_CODE`.
  * `null` means the key can affect every enabled section (caller should REFRESH_ALL).
@@ -1203,6 +1215,8 @@ function settingKeySkipsSectionRefresh(key: string): boolean {
  */
 function sectionCodesForContentSettingKey(key: string, nextMerged: { [key: string]: any }): ?Array<TSectionCode> {
   if (DASHBOARD_SETTING_KEYS_REQUIRING_ALL_ENABLED_SECTIONS_REFRESH.includes(key)) return null
+  // With no note there is nothing to generate: doSaveDashboardSettingsFromBridge removes the section
+  if (key === 'notesSectionFilename' && String(nextMerged[key] ?? '').trim() === '') return []
   const staticCodes = DASHBOARD_SETTING_KEY_SECTION_CODES[key]
   if (staticCodes) return staticCodes
   const visibilityCode = DASHBOARD_VISIBILITY_SETTING_TO_SECTION_CODE[key]
@@ -1441,6 +1455,9 @@ export async function doSaveDashboardSettingsFromBridge(data: MessageDataObject,
       pluginDataPatch.perspectiveSettings = perspectivesToSave
     }
     await setPluginData(pluginDataPatch, `_Updated ${settingName} in global pluginData`)
+    if (isDashboardSettings && notesSectionNoteWasCleared(priorDashboardSettingsSnapshot, (settingsToSave: any))) {
+      await removeSectionsInWebView(['NOTES'], 'Closed section: [NOTES], as its note was cleared')
+    }
 
     const activeName = getActivePerspectiveDef(pluginSettingsBeforeSave?.perspectiveSettings)?.name || ''
     if (resultsToHandle.includes('ACTIVE_PERSPECTIVE_DEFINITION_CHANGED') && activeName !== '-' && activeName !== '') {
