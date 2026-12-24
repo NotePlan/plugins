@@ -2,13 +2,34 @@
 For more details see the [plugin's documentation](https://noteplan.co/plugins/jgclark.Dashboard/).
 
 <!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
+## [2.8.0] 2026-12-24
+### New
+- A much richer Search panel replaces the simple search bar when you click on the search icon. Its switches control whether to include regular notes, calendar notes and future items, whether to apply Perspective filtering, and whether to match case or full words only. It remembers how you left them, and its "?" icon shows help on the search syntax.
+- A Notes section, which shows the contents of a note of your choice, with its formatting. Choose it in the new "Note to show" setting, which can be different for each Perspective. This also turns on "Show Notes" in the Filter menu.
+- The Notes section can also show a template, which is rendered (by the Templating plugin) each time the section refreshes. Templates can use the new `widgets.countdown()`, `widgets.progress()` and `widgets.workdaysLeft()`. The **/Create Dashboard Notes Template Sample** command makes a starter template for the Notes section, which uses these widgets, the weather and a random Bible verse.
 
+### Improved
+- All tooltips now have the same style, and are no longer cut off at the top or sides of the window.
+- Dashboard searches now work without the Search Extensions plugin being installed. If it is installed, they still use some of its settings.
+- The What's New section now has better typography for punctuation, and quotes better match the NotePlan style (as in the new Notes section).
+- If you have saved your own section order, a section added in a later release now appears in its default position, rather than always at the end.
+- Icon-only buttons now have names for VoiceOver to read out.
+
+### Changed
+- Dashboard searches now use the search code from v3 of the Search Extensions plugin. From NotePlan v3.18.1 this always uses NotePlan's own search syntax, including operators such as `source:` and `date:`. So, the syntax for 'or' terms is now `(termA OR termB)`.
+
+### Fixed
+- Perspective filtering in searches now matches part-names of folders, as in the rest of the Dashboard, and respects `/` in "Folders to Exclude".
+- Changing some settings (e.g. "Number of days to look back for Overdue tasks") could appear to have no effect until the next refresh.
+- Adding a tag or mention to a named Perspective's "#tag/@mention(s) to show" setting now adds it to the tag cache straight away, so its section is quicker to refresh.
+
+<!--
 ## [2.8.0.b10] 2026-12-24
 - New: The Notes section can now show a template. If the note you choose is in the `@Templates` folder, it is rendered by the Templating plugin each time the section refreshes. Templates that ask for input are not recommended, as they would ask on every refresh.
   - dev: calls the `renderFrontmatter` and `render` commands in `np.Templating`.
 - New: Templates shown in the Notes section can use `widgets.countdown()`, `widgets.progress()` and `widgets.workdaysLeft()`. The new **/Create Dashboard Notes Template Sample** command makes a starter template that uses them, along with the weather and a random Bible verse.
   - dev: the code for these is added to the start of the template before it is rendered. This is temporary, until they are part of `np.Templating` (issue #809).
-- Improved: Quotes in the Notes and What's New sections now have a bar to their left, rather than just being indented.
+- Improved: Quotes in the Notes and What's New sections now better match the NP style, with a vertical bar to their left.
 
 ## [2.8.0.b9] 2026-12-22
 - Improved: The Notes and What's New sections now improves typography for punctuation (curly quotes, en- and em-dashes).  dev: new opt-in `smartTypography` option in `getNoteContentAsHTML()` and `renderMarkdownContentToHTML()`, which uses the new `smartypants` package as a showdown extension.
@@ -57,6 +78,7 @@ The "Show Search Panel" feature flag option is now completed ready for testing. 
 - Improved: Dashboard searches now work without the Search Extensions plugin being installed. If it is installed, they still use some of its settings.
 - Changed: Dashboard searches now use the search code from v3 of the Search Extensions plugin. From NotePlan v3.18.1 this always uses NotePlan's own search syntax, including operators such as `source:` and `date:`. Note: this means `term` must now be found; use `(termA OR termB)` to find either.
 - Removed: The "Search settings" section of the Dashboard Settings dialog, and its 2 settings ("Apply current filtering to Search?" and "Don't return future items?"), as the Search panel now has switches for these. The simple search bar and x-callback searches always use what were the defaults: Perspective filtering on, and no future items. dev: stored copies of the 2 settings are removed from `dashboardSettings` and all Perspectives when settings are next saved (including on plugin update), using the new `RETIRED_DASHBOARD_SETTING_KEYS` list.
+-->
 
 ## [2.7.1] 2026-12-21
 ### Fixed

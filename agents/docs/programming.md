@@ -128,3 +128,7 @@ Use `plugin.id` from the relevant `plugin.json` (not the repo folder name if the
 
 Add updates to the first H2 section in the plugin's `CHANGELOG.md`. That section
 should match the release number in the plugin's `plugin.json`.
+
+To summarize betas into a full release entry, use the
+`changelog-release-summary` skill
+(`agents/skills/changelog-release-summary/SKILL.md`).

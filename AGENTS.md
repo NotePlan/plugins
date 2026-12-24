@@ -22,6 +22,8 @@ Root [`docs/`](docs/) is generated helper API HTML -- not agent instructions.
   `--follow --wait-idle 5`.
 - **[debugging-freezes](agents/skills/debugging-freezes/SKILL.md)** -- freezes,
   hangs, infinite loops, JSContext stalls.
+- **[changelog-release-summary](agents/skills/changelog-release-summary/SKILL.md)** --
+  summarize a plugin's beta changelog entries into its full release entry.
 
 Cursor also loads these from `.cursor/skills/` (`SKILL.md` file symlinks into
 `agents/skills/`). Claude Code: same under `.claude/skills/`. Specialized Dashboard
