@@ -125,6 +125,10 @@ describe(`${FILE}`, () => {
       const res = t.fontPropertiesFromNP('IBMPlexSansCond-SemiBoldItalic')
       expect(res).toEqual(['font-family: "IBM Plex Sans Condensed", "IBMPlexSansCond-SemiBoldItalic", sans-serif', 'font-weight: 600', 'font-style: italic'])
     })
+    test("input 'IBMPlexSans-SmBld' is semibold", () => {
+      const res = t.fontPropertiesFromNP('IBMPlexSans-SmBld')
+      expect(res).toEqual(['font-family: "IBM Plex Sans", "IBMPlexSans-SmBld", sans-serif', 'font-weight: 600', 'font-style: normal'])
+    })
     test("input '.AppleSystemUIFont' maps to -apple-system", () => {
       const res = t.fontPropertiesFromNP('.AppleSystemUIFont')
       expect(res[0]).toBe('font-family: -apple-system, system-ui, sans-serif')

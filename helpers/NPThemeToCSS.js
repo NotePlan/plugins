@@ -12,7 +12,8 @@ import { clo, logDebug, logError, logInfo, logWarn, JSP } from '@helpers/dev'
 
 let userFSPref: number // updated later
 let themeBodyFS: number // updated later
-let baseFontSize: number // updated later
+let baseFontSize: number // updated later: the body font size in px, which is 1rem
+let fontDelta: number = 0 // updated later: the user's change from the default font size, which NP adds to every theme font size
 let userFontOverridesTheme: boolean = true // updated later, from the theme's editor.shouldOverwriteFont
 
 // ---------------------------------------------------------
@@ -105,14 +106,19 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
     // const isLightTheme = themeJSON.style === 'Light' // used to be used
 
     // Set 'html':
-    // - main font size (as global variable) from:
-    //   - theme body, or
-    //   - user's NP Editor setting
+    // - main font size (as global variable), which 1rem then is. As NP does it:
+    //   - the user's Editor font size preference, unless the theme sets editor.shouldOverwriteFont to false (it is true by default)
+    //   - otherwise the theme's body size, increased by the user's fontDelta (their change from the default font size)
     //   - or default to 14
-    userFSPref = Number(DataStore.preference('fontSize')) ?? NaN
-    themeBodyFS = Number(themeJSON?.styles?.body?.size) ?? 14
-    baseFontSize = userFSPref ?? themeBodyFS
-    logDebug('generateCSSFromTheme', `baseFontSize -> ${String(baseFontSize)}`)
+    // Other theme font sizes are increased by fontDelta in the same way (see themeFontSizeToRem()).
+    userFontOverridesTheme = themeJSON?.editor?.shouldOverwriteFont !== false
+    userFSPref = Number(DataStore.preference('fontSize'))
+    fontDelta = Number(DataStore.preference('fontDelta'))
+    if (isNaN(fontDelta)) fontDelta = 0
+    themeBodyFS = Number(themeJSON?.styles?.body?.size)
+    baseFontSize = userFontOverridesTheme || isNaN(themeBodyFS) ? userFSPref : themeBodyFS + fontDelta
+    if (isNaN(baseFontSize) || baseFontSize <= 0) baseFontSize = 14
+    logDebug('generateCSSFromTheme', `baseFontSize -> ${String(baseFontSize)} (fontDelta ${String(fontDelta)})`)
     const bgMainColor = themeJSON?.editor?.backgroundColor ?? '#1D1E1F'
     tempSel.push(`background: var(--bg-main-color)`)
     tempSel.push(`font-size: ${baseFontSize}px`)
@@ -144,7 +150,6 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
 
     // Set body:
     // - main font = the user's Editor font preference, unless the theme sets editor.shouldOverwriteFont to false (it is true by default), in which case styles.body.font. See https://help.noteplan.co/article/44-customize-themes
-    userFontOverridesTheme = themeJSON?.editor?.shouldOverwriteFont !== false
     const userFontPref = String(DataStore.preference('fontFamily') ?? '')
     const tempBodyFont = (userFontOverridesTheme ? userFontPref : themeJSON.styles.body.font) || '.AppleSystemUIFont'
     const bodyFontCssProps = fontPropertiesFromNP(tempBodyFont)
@@ -262,7 +267,8 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
     tempSel = []
     styleObj = themeJSON.styles.italic
     if (styleObj) {
-      tempSel.push(`color: ${RGBColourConvert(styleObj.color ?? '#96CBFE')}`)
+      // Without a colour in the theme, NP keeps the text colour
+      if (styleObj.color) tempSel.push(`color: ${RGBColourConvert(styleObj.color)}`)
       tempSel = tempSel.concat(convertStyleObjectBlock(styleObj))
       output.push(makeCSSSelector('p emph', tempSel)) // not 'i' as otherwise it can mess up the fontawesome icons
     }
@@ -270,7 +276,8 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
     tempSel = []
     styleObj = themeJSON.styles.bold
     if (styleObj) {
-      tempSel.push(`color: ${RGBColourConvert(styleObj.color ?? '#CC6666')}`)
+      // Without a colour in the theme, NP keeps the text colour
+      if (styleObj.color) tempSel.push(`color: ${RGBColourConvert(styleObj.color)}`)
       tempSel = tempSel.concat(convertStyleObjectBlock(styleObj))
       output.push(makeCSSSelector('b, strong', tempSel))
     }
@@ -288,7 +295,16 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
       // hack: easier to add second definition than to undo the last one
       tempSel.push('line-height: var(--body-line-height)')
       output.push(makeCSSSelector('.todo', tempSel))
+      // An open task's icon keeps the 'todo' colour, even where its text is set to the main text colour (as np.Preview does)
+      output.push(makeCSSSelector('li.task-list-item.todo:not(.priority1):not(.priority2):not(.priority3):not(.priority4) > i', ['color: var(--item-icon-color)']))
     }
+
+    // Lists, as NP draws them:
+    // - first-level bullet just in from the left edge, rather than the browser's 40px indent
+    // - the same bullet at every level, in the theme's 'todo' colour
+    output.push(makeCSSSelector('ul:not(li ul), ol:not(li ol)', ['margin-inline-start: 0.1rem', 'padding-inline-start: 1em']))
+    output.push(makeCSSSelector('ul:not(.task-list)', ['list-style-type: disc']))
+    output.push(makeCSSSelector('ul:not(.task-list) > li::marker', ['color: var(--item-icon-color)']))
 
     // Set class for completed tasks ('checked') if present
     tempSel = []
@@ -366,7 +382,9 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
       tempSel.push(`background-color: ${RGBColourConvert(styleObj.backgroundColor ?? 'inherit')}`)
       tempSel.push('border-radius: 5px')
       tempSel.push('padding-inline: 3px')
-      tempSel = tempSel.concat(convertStyleObjectBlock(styleObj))
+      // Size is reduced by 10%, as otherwise it looks larger than NP's
+      tempSel = tempSel.concat(convertStyleObjectBlock({ ...styleObj, size: undefined }))
+      if (styleObj.size) tempSel.push(`font-size: ${themeFontSizeToRem(Number(styleObj.size), 0.9)}`)
       output.push(makeCSSSelector('code, .code', tempSel))
     }
 
@@ -484,14 +502,14 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
     const themeQuoteHeadIndent = Number(quoteContentStyle.headIndent ?? quoteMarkStyle.headIndent ?? NaN)
     // If the theme doesn't give an indent, use one that leaves a 12px gap after any bar
     const quoteHeadIndentPx = themeQuoteHeadIndent > 0 ? themeQuoteHeadIndent : (showQuoteBar ? quoteBarWidthPx : 0) + 12
-    const quoteBarOffsetPx = showQuoteBar ? Math.round(quoteHeadIndentPx * 0.1 * 10) / 10 : 0 // to match NP's rendering, where the bar is drawn a little in from the left edge of the quote line
+    const quoteBarOffsetPx = showQuoteBar ? indentOffsetPxFromHeadIndent(quoteHeadIndentPx) : 0 // to match NP's rendering, where the bar is drawn a little in from the left edge of the quote line
     tempSel = []
     if (showQuoteBar) tempSel.push('position: relative') // for the bar, drawn by ::before below
     tempSel.push('margin-block: 0.5rem')
     tempSel.push('margin-inline-end: 0')
-    tempSel.push(`margin-inline-start: ${quoteBarOffsetPx}px`)
+    tempSel.push(`margin-inline-start: 0.2rem`)
     // Any bar sits inside the padding
-    tempSel.push(`padding-inline-start: ${Math.max(quoteHeadIndentPx - quoteBarOffsetPx, showQuoteBar ? quoteBarWidthPx : 0)}px`)
+    tempSel.push(`padding-inline-start: calc(${quoteHeadIndentPx}px - 0.2rem)`) // to match NP's rendering, where the bar is drawn a little in from the left edge of the quote line
     if (quoteContentStyle.color) {
       tempSel.push(`color: ${RGBColourConvert(quoteContentStyle.color)}`)
     }
@@ -512,8 +530,8 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
       output.push(makeCSSSelector('blockquote::before', tempSel))
     }
     tempSel = []
-    if (paragraphSpacingBefore != null) tempSel.push(`margin-top: ${pxToRem(Number(paragraphSpacingBefore), userFSPref)}`)
-    if (paragraphSpacing != null) tempSel.push(`margin-bottom: ${pxToRem(Number(paragraphSpacing), userFSPref)}`)
+    if (paragraphSpacingBefore != null) tempSel.push(`margin-top: ${pxToRem(Number(paragraphSpacingBefore), baseFontSize)}`)
+    if (paragraphSpacing != null) tempSel.push(`margin-bottom: ${pxToRem(Number(paragraphSpacing), baseFontSize)}`)
     if (tempSel.length > 0) output.push(makeCSSSelector('blockquote p', tempSel))
 
     // Reminder due-time chip colours (measured from NP 3.20.2+ native reminder time lozenge).
@@ -550,6 +568,16 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
 }
 
 /**
+ * How far in from the left edge NP draws the blockquote bar, given the quote's headIndent from the theme.
+ * Measured by eye as 10% of the headIndent.
+ * @param {number} headIndentPx
+ * @returns {number} px, to 1 decimal place
+ */
+function indentOffsetPxFromHeadIndent(headIndentPx: number): number {
+  return Math.round(headIndentPx * 0.1 * 10) / 10
+}
+
+/**
  * Get the tint color from the current theme.
  * @author @jgclark
  * @returns {string} tint color, as #RRGGBB[AA]
@@ -575,7 +603,7 @@ export function getTintColor(): string {
 function convertStyleObjectBlock(styleObject: any, includeFontDetails: boolean = true): Array<string> {
   let cssStyleLinesOutput: Array<string> = []
   if (styleObject?.size) {
-    cssStyleLinesOutput.push(`font-size: ${pxToRem(styleObject?.size, userFSPref)}`)
+    cssStyleLinesOutput.push(`font-size: ${themeFontSizeToRem(Number(styleObject.size))}`)
   }
   if (includeFontDetails) {
     if (styleObject?.font) {
@@ -584,10 +612,10 @@ function convertStyleObjectBlock(styleObject: any, includeFontDetails: boolean =
     cssStyleLinesOutput = cssStyleLinesOutput.concat(fontTypePropertiesFromNP(styleObject?.type))
   }
   if (styleObject?.paragraphSpacingBefore) {
-    cssStyleLinesOutput.push(`margin-top: ${pxToRem(styleObject?.paragraphSpacingBefore, userFSPref)}`)
+    cssStyleLinesOutput.push(`margin-top: ${pxToRem(styleObject?.paragraphSpacingBefore, baseFontSize)}`)
   }
   if (styleObject?.paragraphSpacing) {
-    cssStyleLinesOutput.push(`margin-bottom: ${pxToRem(styleObject?.paragraphSpacing, userFSPref)}`)
+    cssStyleLinesOutput.push(`margin-bottom: ${pxToRem(styleObject?.paragraphSpacing, baseFontSize)}`)
   }
   if (styleObject?.lineSpacing) {
     const lineSpacingRem = (Number(styleObject?.lineSpacing) * 1.5).toPrecision(3) // this fudge factor seems to be required
@@ -670,6 +698,10 @@ function convertStyleObjectBlock(styleObject: any, includeFontDetails: boolean =
       cssStyleLinesOutput.push(`text-decoration-style: overline`)
       cssStyleLinesOutput.push(`text-decoration-thickness: ${String(themeStyleNumber - 8192)}px`)
     }
+  }
+  if (cssStyleLinesOutput.includes('text-decoration: underline')) {
+    // NP leaves about twice the browser's default gap between text and underline
+    cssStyleLinesOutput.push('text-underline-offset: 0.2em')
   }
   if (styleObject?.underlineColor) {
     cssStyleLinesOutput.push(`text-decoration-color: ${RGBColourConvert(styleObject.underlineColor ?? 'var(--fg-main-color)')}`)
@@ -762,8 +794,19 @@ export function textDecorationFromNP(selector: string, value: number): string {
 }
 
 /**
+ * Convert a font size from a theme style to rem (as a string), as NP sizes it: the theme size plus the user's fontDelta.
+ * 1rem is the body font size (baseFontSize).
+ * @param {number} themeFontSize in px
+ * @param {number} scale (optional) to multiply the result by, to tweak how it looks next to NP's rendering
+ * @returns {string} size including 'rem' units
+ */
+function themeFontSizeToRem(themeFontSize: number, scale: number = 1): string {
+  return `${String((((themeFontSize + fontDelta) / baseFontSize) * scale).toPrecision(3))}rem`
+}
+
+/**
  * Convert a font size (in px) to rem (as a string).
- * Note: assumes userFSPref (in px) is the basis for 1.0rem.
+ * Note: assumes baseFontSize (in px) is the basis for 1.0rem.
  * Then uses the ratio between the input size and the body size.
  * e.g. if body = 16, then H1 at 24 => 24/16 = 1.5rem
  * @param {number} thisFontSize
@@ -952,6 +995,11 @@ export function fontPropertiesFromNP(fontNameNP: string): Array<string> {
       break
     }
     case 'semibold': {
+      translatedWeight = '600'
+      break
+    }
+    case 'smbld': {
+      // as in IBM Plex fonts
       translatedWeight = '600'
       break
     }
