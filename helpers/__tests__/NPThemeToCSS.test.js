@@ -127,8 +127,12 @@ describe(`${FILE}`, () => {
     })
     test("input '.AppleSystemUIFont' maps to -apple-system", () => {
       const res = t.fontPropertiesFromNP('.AppleSystemUIFont')
-      expect(res[0]).toBe('font-family: "-apple-system"')
+      expect(res[0]).toBe('font-family: -apple-system, system-ui, sans-serif')
       expect(res).toContain('font-weight: 400')
+    })
+    test("input 'System' (the user's Editor font preference) maps to -apple-system", () => {
+      const res = t.fontPropertiesFromNP('System')
+      expect(res[0]).toBe('font-family: -apple-system, system-ui, sans-serif')
     })
   })
 

@@ -13,6 +13,7 @@ import { clo, logDebug, logError, logInfo, logWarn, JSP } from '@helpers/dev'
 let userFSPref: number // updated later
 let themeBodyFS: number // updated later
 let baseFontSize: number // updated later
+let userFontOverridesTheme: boolean = true // updated later, from the theme's editor.shouldOverwriteFont
 
 // ---------------------------------------------------------
 
@@ -142,8 +143,10 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
     output.push(makeCSSSelector('.settings-dialog input[type="number"], .settings-dialog .input-box-wrapper > input[type="text"], .dynamic-dialog .input-box-input-number, .generic-date-picker-input', [`color-scheme: ${npColorScheme}`]))
 
     // Set body:
-    // - main font = styles.body.font
-    const tempBodyFont = themeJSON.styles.body.font ?? '.AppleSystemUIFont'
+    // - main font = the user's Editor font preference, unless the theme sets editor.shouldOverwriteFont to false (it is true by default), in which case styles.body.font. See https://help.noteplan.co/article/44-customize-themes
+    userFontOverridesTheme = themeJSON?.editor?.shouldOverwriteFont !== false
+    const userFontPref = String(DataStore.preference('fontFamily') ?? '')
+    const tempBodyFont = (userFontOverridesTheme ? userFontPref : themeJSON.styles.body.font) || '.AppleSystemUIFont'
     const bodyFontCssProps = fontPropertiesFromNP(tempBodyFont)
     const bodyFontFamilyDecl = bodyFontCssProps.find((p) => p.startsWith('font-family:')) ?? 'font-family: -apple-system'
     logDebug('generateCSSFromTheme', `bodyFont: ${tempBodyFont} -> ${bodyFontFamilyDecl}`)
@@ -155,7 +158,7 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
     if (styleObj) {
       const thisColor = RGBColourConvert(themeJSON?.editor?.textColor ?? '#CC6666')
       tempSel.push(`color: var(--fg-main-color)`)
-      tempSel = tempSel.concat(convertStyleObjectBlock(styleObj))
+      tempSel = tempSel.concat(convertStyleObjectBlock({ ...styleObj, font: tempBodyFont }))
       tempSel.push(`font-size: ${baseFontSize}px`)
       output.push(makeCSSSelector('body, .body', tempSel))
       rootSel.push(`--fg-main-color: ${thisColor}`)
@@ -189,7 +192,7 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
       tempSel.push(`color: ${thisColor}`)
       const thisBackgroundColor = RGBColourConvert(themeJSON.styles.title1.backgroundColor ?? bgMainColor)
       tempSel.push(`background-color: ${thisBackgroundColor}`)
-      tempSel = tempSel.concat(convertStyleObjectBlock(styleObj))
+      tempSel = tempSel.concat(convertStyleObjectBlock(withoutOverriddenFont(styleObj)))
       output.push(makeCSSSelector('h1, .h1', tempSel)) // allow this same style to be used as a class too
       rootSel.push(`--h1-color: ${thisColor}`)
     }
@@ -201,7 +204,7 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
       tempSel.push(`color: ${thisColor}`)
       const thisBackgroundColor = RGBColourConvert(themeJSON.styles.title2.backgroundColor ?? bgMainColor)
       tempSel.push(`background-color: ${thisBackgroundColor}`)
-      tempSel = tempSel.concat(convertStyleObjectBlock(styleObj))
+      tempSel = tempSel.concat(convertStyleObjectBlock(withoutOverriddenFont(styleObj)))
       output.push(makeCSSSelector('h2, .h2', tempSel))
       rootSel.push(`--h2-color: ${thisColor}`)
     }
@@ -213,7 +216,7 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
       tempSel.push(`color: ${thisColor}`)
       const thisBackgroundColor = RGBColourConvert(themeJSON.styles.title3.backgroundColor ?? bgMainColor)
       tempSel.push(`background-color: ${thisBackgroundColor}`)
-      tempSel = tempSel.concat(convertStyleObjectBlock(styleObj))
+      tempSel = tempSel.concat(convertStyleObjectBlock(withoutOverriddenFont(styleObj)))
       output.push(makeCSSSelector('h3, .h3', tempSel))
       rootSel.push(`--h3-color: ${thisColor}`)
     }
@@ -578,6 +581,7 @@ function convertStyleObjectBlock(styleObject: any, includeFontDetails: boolean =
     if (styleObject?.font) {
       cssStyleLinesOutput = cssStyleLinesOutput.concat(fontPropertiesFromNP(styleObject?.font))
     }
+    cssStyleLinesOutput = cssStyleLinesOutput.concat(fontTypePropertiesFromNP(styleObject?.type))
   }
   if (styleObject?.paragraphSpacingBefore) {
     cssStyleLinesOutput.push(`margin-top: ${pxToRem(styleObject?.paragraphSpacingBefore, userFSPref)}`)
@@ -671,6 +675,38 @@ function convertStyleObjectBlock(styleObject: any, includeFontDetails: boolean =
     cssStyleLinesOutput.push(`text-decoration-color: ${RGBColourConvert(styleObject.underlineColor ?? 'var(--fg-main-color)')}`)
   }
   return cssStyleLinesOutput
+}
+
+/**
+ * Return the style without its 'font', if the user's Editor font preference overrides the theme's fonts (see editor.shouldOverwriteFont). NP does this for body and title1-3.
+ * @param {Object} styleObject from JSON theme
+ * @returns {Object}
+ */
+function withoutOverriddenFont(styleObject: Object): Object {
+  if (!userFontOverridesTheme) return styleObject
+  const { font: _font, ...rest } = styleObject
+  return rest
+}
+
+/**
+ * Convert a theme style's 'type' ('italic', 'bold' or 'bolditalic') to CSS.
+ * NP applies it to the user's Editor font preference, so it is ignored when the theme sets its own fonts (editor.shouldOverwriteFont false).
+ * Other 'type' values (e.g. 'link', 'noteLink') are not about fonts, and give nothing.
+ * @param {?string} typeIn from a theme style
+ * @returns {Array<string>} CSS properties
+ */
+function fontTypePropertiesFromNP(typeIn: ?string): Array<string> {
+  if (!userFontOverridesTheme) return []
+  switch (String(typeIn ?? '').toLowerCase()) {
+    case 'italic':
+      return ['font-style: italic']
+    case 'bold':
+      return ['font-weight: 700']
+    case 'bolditalic':
+      return ['font-weight: 700', 'font-style: italic']
+    default:
+      return []
+  }
 }
 
 /**
@@ -840,8 +876,9 @@ export function fontPropertiesFromNP(fontNameNP: string): Array<string> {
 
   // Deal with special case of Apple's System font
   // See https://www.webkit.org/blog/3709/using-the-system-font-in-web-content/ for more info
-  if (fontNameNP.startsWith('.AppleSystemUIFont') || fontNameNP === '-apple-system') {
-    outputArr.push(`font-family: "-apple-system"`)
+  // ('System' is how the user's Editor font preference names it)
+  if (fontNameNP.startsWith('.AppleSystemUIFont') || fontNameNP === '-apple-system' || fontNameNP === 'System') {
+    outputArr.push(`font-family: -apple-system, system-ui, sans-serif`) // unquoted, as quoted names are treated as font names, not the system-font keyword
     outputArr.push(`line-height: 1.2rem`)
     if (fontNameNP.includes('Bold')) {
       outputArr.push(`font-weight: 700`)
