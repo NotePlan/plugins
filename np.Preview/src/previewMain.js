@@ -2,7 +2,7 @@
 
 //--------------------------------------------------------------
 // Main rendering function for Preview
-// by Jonathan Clark, last updated 2026-12-22 for v0.6.1 by @Claude
+// by Jonathan Clark, last updated 2026-12-26 for v0.6.2 by @jgclark with Claude
 //--------------------------------------------------------------
 
 
@@ -94,6 +94,30 @@ Button a { text-decoration: none; font-size: 0.9rem; }
   padding: 0.35rem 0.6rem;
   background-color: var(--bg-alt-color);
   }
+/* Frontmatter can be opened and hidden; it starts hidden */
+details.frontmatter-toggle > summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  color: #808080;
+  user-select: none;
+}
+details.frontmatter-toggle > summary::-webkit-details-marker {
+  display: none;
+}
+details.frontmatter-toggle > summary::before {
+  content: '>';
+  display: inline-block;
+  margin-right: 0.4em;
+  transition: transform 0.15s;
+}
+details.frontmatter-toggle[open] > summary::before {
+  transform: rotate(90deg);
+}
+details.frontmatter-toggle[open] > summary {
+  margin-bottom: 0.3rem;
+}
 .frontmatter table.frontmatter-fields {
   border: none;
   border-collapse: collapse;
@@ -193,7 +217,8 @@ export async function previewNote(noteSpec?: string | TNote | null, mermaidTheme
         ? 'dark'
         : 'default'
     const { html, includesMermaid } = await renderMarkdownContentToHTML(lines.join('\n'), note, { mermaid: true, smartTypography: true })
-    let body = html
+    // Let the frontmatter box be opened and hidden, starting hidden
+    let body = html.replace(/<div class="frontmatter">[\s\S]*?<\/div>/, (frontmatterHtml) => `<details class="frontmatter-toggle"><summary>PROPERTIES</summary>${frontmatterHtml}</details>`)
 
     // Add mermaid script if needed (CDN then offline UMD next to preview.html)
     if (includesMermaid) {
@@ -202,7 +227,7 @@ export async function previewNote(noteSpec?: string | TNote | null, mermaidTheme
     // Add sticky button at top right offering to print
     // (But printing doesn't work on i(Pad)OS ...)
     if (NotePlan.environment.platform === 'macOS') {
-      body = `<div class="stickyButton"><button class="nonPrinting" type="printButton"><a href="preview.html" onclick="window.open(this.href).print(); return false;">Print (opens in system browser)</a></button></div>\n${body}` // Note: seems to need the .print() even though it doesn't activate in the browser.
+      body = `<div class="stickyButton"><button class="nonPrinting" type="printButton"><a href="preview.html" onclick="window.open(this.href).print(); return false;">Print (opens in<br />system browser)</a></button></div>\n${body}` // Note: seems to need the .print() even though it doesn't activate in the browser.
     }
 
     const headerTags = `<meta name="generator" content="np.Preview plugin by @jgclark v${pluginJson['plugin.version'] ?? '?'}">
