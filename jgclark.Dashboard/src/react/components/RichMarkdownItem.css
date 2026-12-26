@@ -1,6 +1,6 @@
 /* Layout for a Markdown body (What's New and Notes share this; neither has its own stylesheet).
    Colour comes from the theme CSS already used by other sections:
-   h1–h4, code/.code, b/strong, and .externalLink in Dashboard.css.
+   h1–h4, code/.code, b/strong, blockquote, and .externalLink in Dashboard.css.
    Those rules do not set document spacing, image size, or a fenced-code box
    (NotePlan draws that box itself; theme .code is only the inline chip). */
 
@@ -104,13 +104,6 @@
   background: var(--bg-alt-color);
   border-radius: 4px;
   padding: 0.5rem;
-}
-
-/* The theme CSS has no blockquote rule, so without this a quote is only indented */
-.richMarkdownContent blockquote {
-  border-inline-start: 3px solid var(--tint-color);
-  margin: 0.5rem 0;
-  padding-inline-start: 0.75rem;
 }
 
 /* Bar from widgets.progress() in a template (see notesSectionWidgets.js) */

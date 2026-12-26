@@ -2,7 +2,7 @@
 // ---------------------------------------------------------
 // HTML helper functions to create CSS from NP Themes
 // by @jgclark
-// Last updated 2026-12-11 by @jgclark and @CursorAI
+// Last updated 2026-12-26 by @jgclark with Claude
 // ---------------------------------------------------------
 
 import { clo, logDebug, logError, logInfo, logWarn, JSP } from '@helpers/dev'
@@ -466,6 +466,52 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
     tempSel.push('border-radius: 5px')
     tempSel.push('padding-inline: 3px')
     output.push(makeCSSSelector('.scheduledDate', tempSel))
+
+    // Blockquotes: a bar to the left, as NP draws for '> ' lines, from the theme's 'quote-mark' and 'quote-content' styles.
+    // - quote-mark.color -> bar colour. As in NP, there is no bar if the theme doesn't give this colour (e.g. 'Tokyo Midnight Avenir').
+    // - quote-mark.headIndent / quote-content.headIndent -> where the text starts, measured from the quote's left edge
+    // - quote-content -> text colour, size, font, line and paragraph spacing
+    // Themes don't give a width for the bar, so it is fixed. I have measured it by eye.
+    // As in NP, the bar is set in from the left edge by 10% of the indent (and the text doesn't move, so the gap between them shrinks by the same amount).
+    const quoteMarkStyle = themeJSON.styles['quote-mark'] ?? {}
+    const quoteContentStyle = themeJSON.styles['quote-content'] ?? {}
+    const showQuoteBar = Boolean(quoteMarkStyle.color)
+    const quoteBarWidthPx = 5
+    const quoteBarEndRadiusPx = 2 // slight rounding of the bar's ends, as in NP
+    const themeQuoteHeadIndent = Number(quoteContentStyle.headIndent ?? quoteMarkStyle.headIndent ?? NaN)
+    // If the theme doesn't give an indent, use one that leaves a 12px gap after any bar
+    const quoteHeadIndentPx = themeQuoteHeadIndent > 0 ? themeQuoteHeadIndent : (showQuoteBar ? quoteBarWidthPx : 0) + 12
+    const quoteBarOffsetPx = showQuoteBar ? Math.round(quoteHeadIndentPx * 0.1 * 10) / 10 : 0 // to match NP's rendering, where the bar is drawn a little in from the left edge of the quote line
+    tempSel = []
+    if (showQuoteBar) tempSel.push('position: relative') // for the bar, drawn by ::before below
+    tempSel.push('margin-block: 0.5rem')
+    tempSel.push('margin-inline-end: 0')
+    tempSel.push(`margin-inline-start: ${quoteBarOffsetPx}px`)
+    // Any bar sits inside the padding
+    tempSel.push(`padding-inline-start: ${Math.max(quoteHeadIndentPx - quoteBarOffsetPx, showQuoteBar ? quoteBarWidthPx : 0)}px`)
+    if (quoteContentStyle.color) {
+      tempSel.push(`color: ${RGBColourConvert(quoteContentStyle.color)}`)
+    }
+    // Size, font and line spacing (paragraph spacing goes on the paragraphs inside, below)
+    const { paragraphSpacing, paragraphSpacingBefore, ...quoteTextStyle } = quoteContentStyle
+    tempSel = tempSel.concat(convertStyleObjectBlock(quoteTextStyle))
+    output.push(makeCSSSelector('blockquote', tempSel))
+    // The bar itself: a pseudo-element rather than a border, so that both sides of its ends can be rounded
+    if (showQuoteBar) {
+      tempSel = []
+      tempSel.push("content: ''")
+      tempSel.push('position: absolute')
+      tempSel.push('inset-block: 0')
+      tempSel.push('inset-inline-start: 0')
+      tempSel.push(`width: ${quoteBarWidthPx}px`)
+      tempSel.push(`background-color: ${RGBColourConvert(quoteMarkStyle.color)}`)
+      tempSel.push(`border-radius: ${quoteBarEndRadiusPx}px`)
+      output.push(makeCSSSelector('blockquote::before', tempSel))
+    }
+    tempSel = []
+    if (paragraphSpacingBefore != null) tempSel.push(`margin-top: ${pxToRem(Number(paragraphSpacingBefore), userFSPref)}`)
+    if (paragraphSpacing != null) tempSel.push(`margin-bottom: ${pxToRem(Number(paragraphSpacing), userFSPref)}`)
+    if (tempSel.length > 0) output.push(makeCSSSelector('blockquote p', tempSel))
 
     // Reminder due-time chip colours (measured from NP 3.20.2+ native reminder time lozenge).
     // Layout for .reminderMarker lives in ReminderItem.css (Dashboard).
