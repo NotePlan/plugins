@@ -1,10 +1,10 @@
 # What's Changed in 🖥️ Previews plugin?
 See [website README for more details](https://github.com/NotePlan/plugins/tree/main/np.Preview), and how to configure it.
 
-## [0.6.2] - 2026-12-26
+## [0.6.2] - 2026-12-???
 - quotes (`> ...` lines) now have a bar to their left if the theme has one, as in the Editor, rather than only being indented. The bar colour, indent, and the quote text's colour, size, font and spacing come from the theme's `quote-mark` and `quote-content` styles. dev: the `blockquote` rule now comes from `generateCSSFromTheme()`, so it is shared with Dashboard and other HTML windows.
 - the frontmatter box can now be opened and hidden. It starts hidden, showing just '> PROPERTIES'.
-- the Print button's text is now on two lines.
+- improved position of Print button
 
 ## [0.6.1] - 2026-12-22
 - improved typography for punctuation (curly quotes, en- and em-dashes). Code, Mermaid diagrams, MathJax, URLs and frontmatter fields are left as they are. dev: uses the new `smartTypography` option in `renderMarkdownContentToHTML()`.

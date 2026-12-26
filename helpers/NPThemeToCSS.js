@@ -295,8 +295,8 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
       // hack: easier to add second definition than to undo the last one
       tempSel.push('line-height: var(--body-line-height)')
       output.push(makeCSSSelector('.todo', tempSel))
-      // An open task's icon keeps the 'todo' colour, even where its text is set to the main text colour (as np.Preview does)
-      output.push(makeCSSSelector('li.task-list-item.todo:not(.priority1):not(.priority2):not(.priority3):not(.priority4) > i', ['color: var(--item-icon-color)']))
+      // An open task's icon keeps the 'todo' colour, even where its text has another colour: the main text colour (as np.Preview sets it), or a priority colour
+      output.push(makeCSSSelector('li.task-list-item.todo > i', ['color: var(--item-icon-color)']))
     }
 
     // Lists, as NP draws them:
