@@ -11,6 +11,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 - Improved: Calendar event links now look more like they do in the Editor, with a dot in the calendar's colour, and now also work in the Notes section.
   - dev: the `.event-link` CSS now comes from `generateCSSFromTheme()`, so it is shared with Preview and other HTML windows.
 - Fixed: In the Notes section, a line of text straight after a list was indented as part of the last list item.
+- Fixed: In the Notes section, a list, task, heading, table or code block straight after a quote was shown as part of the quote.
 - Improved: The What's New section no longer comes back after a bug-fix release if you have already dismissed it.
   - dev: new `plugin.whatsNewVersion` in `plugin.json`: the version the What's New notes were written for. Only change it when the notes change.
 

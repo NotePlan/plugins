@@ -673,6 +673,32 @@ describe('getNoteContentAsHTML() text after lists', () => {
   })
 })
 
+describe('getNoteContentAsHTML() lines after blockquotes', () => {
+  const note = { filename: 'Notes/Example.md' }
+  const afterQuote = async (rest) => (await h.getNoteContentAsHTML(`> quote\n${rest}`, note)).split('</blockquote>')[1]
+
+  test.each([
+    ['bullet', '- item', '<li>item'],
+    ['task', '* [ ] item', 'task-list-item'],
+    ['numbered item', '1. item', '<ol>'],
+    ['heading', '## Heading', '<h2'],
+    ['code fence', '```\ncode\n```', '<pre><code>code'],
+    ['table', '| a | b |\n| --- | --- |\n| c | d |', '<table>'],
+    ['mermaid block', "<pre class='mermaid'>\ngraph TD\n</pre>", "<pre class='mermaid'>"],
+    ['horizontal rule', '---', '<hr />'],
+    ['bullet after a wrapped text line', 'more\n- item', '<li>item'],
+  ])('a %s ends the quote', async (_name, rest, expected) => {
+    expect(await afterQuote(rest)).toContain(expected)
+  })
+
+  test('text and further quote lines stay in the quote', async () => {
+    const html = await h.getNoteContentAsHTML('> quote\nmore\n> - item\n> last', note)
+    expect(html.match(/<blockquote>/g)).toHaveLength(1)
+    expect(html.trim().endsWith('</blockquote>')).toBe(true)
+    expect(html).toContain('more')
+  })
+})
+
 describe('NP calendar event links', () => {
   const note = { filename: 'Notes/Example.md' }
   const link = (title, id = '8A2C2207-98C9-40C1-9489-242CFFF95435') => `![📅](2023-10-26 14:00:::${id}:::NA:::${title}:::#1BADF8)`

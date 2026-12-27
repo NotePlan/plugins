@@ -7,6 +7,7 @@ See [website README for more details](https://github.com/NotePlan/plugins/tree/m
 - improved position of Print button
 - calendar event links now show as in the Editor: a calendar icon, then the event's title in a box, with a dot in the calendar's colour.
 - fix: a line of text straight after a list is no longer indented as part of the last list item.
+- fix: a list, task, heading, table or code block straight after a quote is no longer shown as part of the quote. (A line of ordinary text still is, as in standard Markdown.)
 
 ## [0.6.1] - 2026-12-22
 - improved typography for punctuation (curly quotes, en- and em-dashes). Code, Mermaid diagrams, MathJax, URLs and frontmatter fields are left as they are. dev: uses the new `smartTypography` option in `renderMarkdownContentToHTML()`.

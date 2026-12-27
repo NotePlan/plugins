@@ -127,12 +127,16 @@ export function getCallbackCodeString(jsFunctionName: string, commandName: strin
 const RE_HORIZONTAL_RULE = /^ {0,3}-{3,}[ \t]*$/
 const RE_UNQUOTED_LIST_LINE = /^[ \t]*([*+-]|\d+\.)[ \t]+/
 const RE_CODE_FENCE = /^ {0,3}(`{3,}|~{3,})/
+// Lines that start something other than ordinary text: list item or task, heading, code fence, table row, or `<pre>`. (Horizontal rules are dealt with separately.)
+const RE_NON_TEXT_LINE = /^(?:[ \t]*(?:[*+-]|\d+\.)[ \t]+| {0,3}#{1,6}[ \t]+| {0,3}(?:`{3,}|~{3,})| {0,3}\||<pre[\s>])/i
 
 /**
  * Showdown treats a text line immediately followed by `---` as a setext h2.
  * Insert a blank line before body horizontal rules so they render as `<hr>`.
  * It also treats an unindented text line straight after a list as part of the last list item.
  * In NotePlan that line ends the list, so insert a blank line there too.
+ * It also keeps every line after a blockquote in the quote, until a blank line. As in CommonMark, only allow that for text lines:
+ * insert a blank line before anything else (e.g. a list or heading), so that it ends the quote.
  * Frontmatter fences are left as already processed. Lines inside fenced code or `<pre>` stay put.
  * @param {Array<string>} lines
  * @param {number} bodyStart - index of the first line after the frontmatter block (0 when there is none)
@@ -143,9 +147,18 @@ function separateBodyBlocks(lines: Array<string>, bodyStart: number): Array<stri
   let inFence = false
   let inPre = false
   let inList = false
+  let inQuote = false
   for (let i = bodyStart; i < lines.length; i++) {
     const line = lines[i]
     if (!inFence && !inPre) {
+      if (line.startsWith('>')) {
+        inQuote = true
+      } else if (line.trim() === '') {
+        inQuote = false
+      } else if (inQuote && RE_NON_TEXT_LINE.test(line)) {
+        out.push('')
+        inQuote = false
+      }
       if (RE_UNQUOTED_LIST_LINE.test(line)) {
         inList = true
       } else if (inList && /^\S/.test(line)) {
@@ -456,7 +469,7 @@ export async function getNoteContentAsHTML(content: string, note: TNote, options
       }
     }
 
-    // Text straight after a list should not be part of its last item. And body `---` after the frontmatter pair (or anywhere, when there is no frontmatter) should be an <hr>, not a setext heading
+    // Text straight after a list should not be part of its last item, nor a list, heading etc. straight after a quote be part of the quote. And body `---` after the frontmatter pair (or anywhere, when there is no frontmatter) should be an <hr>, not a setext heading
     lines = separateBodyBlocks(lines, bodyStart)
 
     // Make some necessary changes before conversion to HTML
