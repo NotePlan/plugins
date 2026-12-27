@@ -5,6 +5,7 @@
 // Last updated 2026-12-27 by @jgclark with Claude
 // ---------------------------------------------------------
 
+import { CODE_FENCE_THEMES } from '@helpers/codeFenceThemes'
 import { clo, logDebug, logError, logInfo, logWarn, JSP } from '@helpers/dev'
 
 // ---------------------------------------------------------
@@ -405,6 +406,9 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
       if (styleObj.size) tempSel.push(`font-size: ${themeFontSizeToRem(Number(styleObj.size), 0.9)}`)
       output.push(makeCSSSelector('code, .code', tempSel))
     }
+
+    // Set classes for fenced code blocks (from the 'code-fence' style if present)
+    output.push(...makeCodeFenceCSS(themeJSON.styles, currentThemeMode))
 
     // Set class for ==highlights== ('highlighted') if present
     tempSel = []
@@ -1089,6 +1093,61 @@ function cssFontFamilyStack(translatedFamily: string, originalName: string): str
   }
   families.push('sans-serif')
   return `font-family: ${families.join(', ')}`
+}
+
+/**
+ * Make the CSS for fenced code blocks, whose HTML comes from codeBlockToHtml().
+ * As NP does, use the theme's 'code-fence' style. Its 'theme' is the name of a highlight.js theme, which sets the colours, including the background.
+ * If that isn't set, or isn't one that NP ships, use NP's default for light or dark themes.
+ * See https://help.noteplan.co/article/44-customize-themes and https://help.noteplan.co/article/85-code-fencing-themes
+ * Note: must be called after the base font size has been worked out in generateCSSFromTheme().
+ * @param {Object} styles - the NP theme's 'styles'
+ * @param {string} themeMode - 'light' or 'dark'
+ * @returns {Array<string>} CSS rules
+ */
+export function makeCodeFenceCSS(styles: Object, themeMode: string): Array<string> {
+  const fenceStyle = styles['code-fence'] ?? {}
+  const bodyStyle = fenceStyle.body ?? {}
+  const languageStyle = fenceStyle['language-specifier'] ?? {}
+  const defaultThemeName = themeMode === 'dark' ? 'atom-one-dark' : 'xcode'
+  const wantedThemeName = fenceStyle.theme ?? defaultThemeName
+  const isKnownTheme = Object.keys(CODE_FENCE_THEMES).includes(wantedThemeName)
+  if (!isKnownTheme) logWarn('makeCodeFenceCSS', `Code fence theme '${wantedThemeName}' isn't one that NotePlan ships, so will use '${defaultThemeName}'`)
+  const codeTheme = CODE_FENCE_THEMES[isKnownTheme ? wantedThemeName : defaultThemeName]
+
+  const font = bodyStyle.font ?? styles.code?.font ?? 'Menlo-Regular'
+  const size = Number(bodyStyle.size ?? styles.code?.size ?? styles.body?.size ?? 14)
+  const cornerRadius = Number(fenceStyle['corner-radius'] ?? 5)
+  const box = [
+    `color: ${bodyStyle.color ? RGBColourConvert(bodyStyle.color) : codeTheme.color}`,
+    `background-color: ${bodyStyle.backgroundColor ? RGBColourConvert(bodyStyle.backgroundColor) : codeTheme.background}`,
+    `border-radius: ${String(isNaN(cornerRadius) ? 5 : cornerRadius)}px`,
+    'margin-block: 0.5rem',
+    'padding: 0.5rem 0.65rem',
+    // Relative to the code's own font size, as the inherited body line height is too loose for it. The theme's lineSpacing (next) overrides this.
+    'line-height: 1.2',
+    // Paragraph spacing is left out, as in NP each line of code is a paragraph
+    ...convertStyleObjectBlock({ font, lineSpacing: bodyStyle.lineSpacing }),
+    // Size is reduced by 10%, as for inline code
+    `font-size: ${themeFontSizeToRem(isNaN(size) ? 14 : size, 0.9)}`,
+  ]
+  const language = [
+    `color: ${languageStyle.color ? RGBColourConvert(languageStyle.color) : 'inherit'}`,
+    ...convertStyleObjectBlock({ font: languageStyle.font ?? font }),
+    `font-size: ${themeFontSizeToRem(Number(languageStyle.size) || size || 14, 0.9)}`,
+    'margin-bottom: 0.25rem',
+  ]
+  if (!languageStyle.color) language.push('opacity: 0.6')
+
+  return [
+    makeCSSSelector('.code-fence', box),
+    makeCSSSelector('.code-fence .code-fence-language', language),
+    // Long lines wrap, as in NP
+    makeCSSSelector('.code-fence pre', ['font: inherit', 'margin: 0', 'overflow-wrap: anywhere', 'tab-size: 4', 'white-space: pre-wrap']),
+    // Undo the inline code style
+    makeCSSSelector('.code-fence pre code', ['background: none', 'border-radius: 0', 'color: inherit', 'font: inherit', 'margin: 0', 'padding: 0']),
+    `\t${codeTheme.rules}`,
+  ]
 }
 
 /**

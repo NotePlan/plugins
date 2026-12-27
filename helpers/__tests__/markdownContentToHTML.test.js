@@ -62,8 +62,7 @@ describe('markdownStringToHtml', () => {
 
   test('keeps a fenced block as pre and code', () => {
     const html = markdownStringToHtml('```\nconst x = 1\n```', false)
-    expect(html).toContain('<pre>')
-    expect(html).toContain('<code>')
+    expect(html).toContain('<pre><code class="hljs">const x = 1</code></pre>')
     expect(html).not.toContain('<span class="code">')
   })
 })

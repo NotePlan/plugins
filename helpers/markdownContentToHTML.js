@@ -7,6 +7,7 @@
 //--------------------------------------------------------------
 
 import showdown from 'showdown'
+import { extractCodeFences, restoreCodeFences } from '@helpers/codeFences'
 import { getNoteContentAsHTML, smartTypographyExtension } from '@helpers/HTMLView'
 import { logWarn } from '@helpers/dev'
 
@@ -203,7 +204,8 @@ export function normalizeListIndentation(markdown: string): string {
  */
 export function markdownStringToHtml(markdown: string, includeImgStyle: boolean = true, smartTypography: boolean = false): string {
   const converter = new showdown.Converter({ ...SHOWDOWN_CONVERTER_OPTIONS, extensions: smartTypography ? [smartTypographyExtension] : [] })
-  let body = applyThemeClassesToMarkdownHtml(converter.makeHtml(normalizeListIndentation(markdown)))
+  const { markdown: markdownWithoutCode, codeBlocksHtml } = extractCodeFences(markdown)
+  let body = restoreCodeFences(applyThemeClassesToMarkdownHtml(converter.makeHtml(normalizeListIndentation(markdownWithoutCode))), codeBlocksHtml)
   if (includeImgStyle) {
     body = `<style>img { background: white; max-width: 100%; max-height: 100%; }</style>${body}`
   }
@@ -265,7 +267,9 @@ export async function renderMarkdownContentToHTML(
 
   let html: string
   if (note) {
-    html = applyThemeClassesToMarkdownHtml((await getNoteContentAsHTML(working, note, { smartTypography: options.smartTypography === true })) ?? '')
+    const { markdown: markdownWithoutCode, codeBlocksHtml } = extractCodeFences(working)
+    const noteHtml = (await getNoteContentAsHTML(markdownWithoutCode, note, { smartTypography: options.smartTypography === true })) ?? ''
+    html = restoreCodeFences(applyThemeClassesToMarkdownHtml(noteHtml), codeBlocksHtml)
     // This style applies to every image in the window, not just this content
     if (options.includeImgStyle === false) html = html.replace(/^<style>[^<]*<\/style>/, '')
   } else {

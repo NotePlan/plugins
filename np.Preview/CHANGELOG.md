@@ -7,6 +7,8 @@ See [website README for more details](https://github.com/NotePlan/plugins/tree/m
 - improved position of Print button
 - links now use the theme's `link` colour if it sets one, otherwise its tint colour, rather than the browser's default blue, and are no longer underlined, as in the Editor, unless the theme's `URL-link` style sets `underlineStyle`. dev: the `.externalLink` rule now comes from `generateCSSFromTheme()`, so it is shared with Dashboard and other HTML windows.
 - calendar event links now show as in the Editor: a calendar icon, then the event's title in a box, with a dot in the calendar's colour.
+- code blocks (between ` ``` ` lines) are now shown in a box with syntax highlighting, as in the Editor, rather than as inline code. The colours, font, size and corner radius come from the theme's `code-fence` style, including its `theme` setting (see [the list of code themes](https://help.noteplan.co/article/85-code-fencing-themes)). Code is only highlighted if a language is given after the opening ` ``` `. dev: new `helpers/codeFences.js`, which uses the highlight.js library, as NotePlan does.
+- fix: code blocks inside list items are now shown as code blocks, and `#` and `@` words in code are no longer shown as tags and mentions.
 - fix: a line of text straight after a list is no longer indented as part of the last list item.
 - fix: a list, task, heading, table or code block straight after a quote is no longer shown as part of the quote. (This now follows CommonMark standard.)
 

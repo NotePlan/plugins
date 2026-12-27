@@ -11,6 +11,8 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 - Improved: Links now use the theme's `link` colour if it sets one, otherwise its tint colour as before. They are no longer underlined, to match the Editor, unless the theme's `URL-link` style sets `underlineStyle`.
 - Improved: Calendar event links now look more like they do in the Editor, with a dot in the calendar's colour, and now also work in the Notes section.
   - dev: the `.event-link` CSS now comes from `generateCSSFromTheme()`, so it is shared with Preview and other HTML windows.
+- Improved: Code blocks in the Notes and What's New sections are now shown in a box with syntax highlighting, as in the Editor. The colours, font and size come from the theme's `code-fence` style.
+  - dev: uses the new `helpers/codeFences.js` and the highlight.js library. The CSS comes from `generateCSSFromTheme()`, so it is shared with Preview.
 - Fixed: In the Notes section, a line of text straight after a list was indented as part of the last list item.
 - Fixed: In the Notes section, a list, task, heading, table or code block straight after a quote was shown as part of the quote.
 - Improved: The What's New section no longer comes back after a bug-fix release if you have already dismissed it.

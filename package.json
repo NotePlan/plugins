@@ -156,6 +156,7 @@
     "front-matter": "4.0.2",
     "fuse.js": "^6.5.3",
     "git-state": "4.1.0",
+    "highlight.js": "^11.11.1",
     "html-minifier": "^4.0.0",
     "js-yaml": "^4.1.0",
     "json-edit-react": "^1.15.4",

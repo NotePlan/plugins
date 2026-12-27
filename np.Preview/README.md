@@ -3,6 +3,7 @@ This plugin provides the **/preview note** and **/start live preview** commands 
 - standard Markdown conversion (including referenced images)
 - [Mermaid diagrams](https://mermaid.js.org) (e.g. flowcharts, gantt charts, sequence diagrams ...)
 - [MathJax](https://www.mathjax.org/) fragments or lines (for mathematical equations and notation)
+- code blocks, with syntax highlighting if a language is given after the opening ` ``` `. The colours come from the `code-fence` style in your theme.
 - all open task and checklist types are rendered using as far as possible the same styles and colours as used in your theme, including priorities.
 - some non-standard Markdown conversion (e.g. strikethrough, footnotes, tasklists and tables)
 - smart punctuation: straight quotes show as curly ones, `--` as an en dash, and `---` within a line as an em dash (but not in code, diagrams or equations)

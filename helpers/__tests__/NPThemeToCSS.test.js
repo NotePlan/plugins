@@ -25,6 +25,30 @@ beforeAll(() => {
 const FILE = `${colors.yellow('helpers/NPThemeToCSS')}`
 
 describe(`${FILE}`, () => {
+  describe('makeCodeFenceCSS()', () => {
+    test("should use NP's default code themes if the theme has no code-fence style", () => {
+      expect(t.makeCodeFenceCSS({}, 'dark')[0]).toContain('background-color: #282c34') // atom-one-dark
+      expect(t.makeCodeFenceCSS({}, 'light')[0]).toContain('background-color: #fff') // xcode
+    })
+    test('should use the named code theme and corner radius', () => {
+      const res = t.makeCodeFenceCSS({ 'code-fence': { theme: 'nord', 'corner-radius': 8 } }, 'dark')
+      expect(res[0]).toContain('background-color: #2E3440')
+      expect(res[0]).toContain('border-radius: 8px')
+      expect(res.join('\n')).toContain('.hljs-string{color:#A3BE8C}')
+    })
+    test("should let the body style override the code theme's colours", () => {
+      const res = t.makeCodeFenceCSS({ 'code-fence': { theme: 'nord', body: { backgroundColor: '#2a2c3c', color: '#80FFFFFF' } } }, 'dark')
+      expect(res[0]).toContain('background-color: #2a2c3c')
+      expect(res[0]).toContain('color: #FFFFFF80')
+    })
+    test("should set a line height, which the theme's lineSpacing comes after and so overrides", () => {
+      expect(t.makeCodeFenceCSS({}, 'dark')[0]).toContain('line-height: 1.2;')
+      expect(t.makeCodeFenceCSS({ 'code-fence': { body: { lineSpacing: 1 } } }, 'dark')[0]).toMatch(/line-height: 1\.2;[\s\S]*line-height: 1\.50rem/)
+    })
+    test('should fall back to the default for an unknown code theme', () => {
+      expect(t.makeCodeFenceCSS({ 'code-fence': { theme: 'constructor' } }, 'dark')[0]).toContain('background-color: #282c34')
+    })
+  })
   describe('textDecorationFromNP()', () => {
     test('should return empty from unsupported selector', () => {
       const res = t.textDecorationFromNP('unsupported', 'ignore')
