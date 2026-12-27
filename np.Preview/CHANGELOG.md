@@ -1,16 +1,20 @@
 # What's Changed in 🖥️ Previews plugin?
 See [website README for more details](https://github.com/NotePlan/plugins/tree/main/np.Preview), and how to configure it.
 
-## [0.6.2] - 2026-12-???
-- quotes (`> ...` lines) now have a bar to their left if the theme has one, as in the Editor, rather than only being indented. The bar colour, indent, and the quote text's colour, size, font and spacing come from the theme's `quote-mark` and `quote-content` styles. dev: the `blockquote` rule now comes from `generateCSSFromTheme()`, so it is shared with Dashboard and other HTML windows.
-- the frontmatter box can now be opened and hidden. It starts hidden, showing just '> PROPERTIES'.
-- improved position of Print button
-- links now use the theme's `link` colour if it sets one, otherwise its tint colour, rather than the browser's default blue, and are no longer underlined, as in the Editor, unless the theme's `URL-link` style sets `underlineStyle`. dev: the `.externalLink` rule now comes from `generateCSSFromTheme()`, so it is shared with Dashboard and other HTML windows.
-- calendar event links now show as in the Editor: a calendar icon, then the event's title in a box, with a dot in the calendar's colour.
-- code blocks (between ` ``` ` lines) are now shown in a box with syntax highlighting, as in the Editor, rather than as inline code. The colours, font, size and corner radius come from the theme's `code-fence` style, including its `theme` setting (see [the list of code themes](https://help.noteplan.co/article/85-code-fencing-themes)). Code is only highlighted if a language is given after the opening ` ``` `. dev: new `helpers/codeFences.js`, which uses the highlight.js library, as NotePlan does.
-- fix: code blocks inside list items are now shown as code blocks, and `#` and `@` words in code are no longer shown as tags and mentions.
-- fix: a line of text straight after a list is no longer indented as part of the last list item.
-- fix: a list, task, heading, table or code block straight after a quote is no longer shown as part of the quote. (This now follows CommonMark standard.)
+## [0.7.0] - 2026-12-27
+### New
+- The frontmatter box can now be opened and hidden. It starts hidden, showing just '> PROPERTIES'.
+### Improved
+- Size/Position of Print button
+- Lots of improvements to the Markdown rendering, including more things picked up from your currently-active theme:
+  - quotes (`> ...` lines) now have a bar to their left if the theme has one, as in the Editor, rather than only being indented. dev: The bar colour, indent, and the quote text's colour, size, font and spacing come from the theme's `quote-mark` and `quote-content` styles. The `blockquote` rule now comes from `generateCSSFromTheme()`, so it is shared with Dashboard and other HTML windows.
+  - standalone links. dev: now use the theme's `link` colour if it sets one, otherwise its tint colour, rather than the browser's default blue, and are no longer underlined, as in the Editor, unless the theme's `URL-link` style sets `underlineStyle`. The `.externalLink` rule now comes from `generateCSSFromTheme()`, so it is shared with Dashboard and other HTML windows.
+  - calendar event links now show as in the Editor: a calendar icon, then the event's title in a box, with a dot in the calendar's colour.
+  - code blocks (between ` ``` ` lines) are now shown in a box with syntax highlighting, as in the Editor, rather than as inline code. dev: The colours, font, size and corner radius come from the theme's `code-fence` style, including its `theme` setting (see [the list of code themes](https://help.noteplan.co/article/85-code-fencing-themes)). Code is only highlighted if a language is given after the opening ` ``` `. New `helpers/codeFences.js`, which uses the highlight.js library, as NotePlan does.
+### Fixed
+- code blocks inside list items are now shown as code blocks, and `#` and `@` words in code are no longer shown as tags and mentions.
+- a line of text straight after a list is no longer indented as part of the last list item.
+- a list, task, heading, table or code block straight after a quote is no longer shown as part of the quote. (This now follows CommonMark standard.)
 
 ## [0.6.1] - 2026-12-22
 - improved typography for punctuation (curly quotes, en- and em-dashes). Code, Mermaid diagrams, MathJax, URLs and frontmatter fields are left as they are. dev: uses the new `smartTypography` option in `renderMarkdownContentToHTML()`.
