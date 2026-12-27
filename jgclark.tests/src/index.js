@@ -3,13 +3,15 @@
 //-----------------------------------------------------------------------------
 // Tests for API calls etc.
 // Jonathan Clark
-// Last updated 24.6.2022
+// Last updated 2026-12-27 for v0.4.0 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import { log } from '@helpers/dev'
 import { printNote } from '@helpers/NPnote'
 import { findStartOfActivePartOfNote } from '@helpers/paragraph'
 import { chooseNote } from '@helpers/userInput'
+
+export { testSearchOperators } from './searchOperatorsTest' // TEMPORARY: for issue 807
 
 export function init(): void {
   // Placeholder only

@@ -2,6 +2,7 @@
 //-----------------------------------------------------------------------------
 // String Manipulation functions
 // by @jgclark, @dwertheimer
+// Last updated 2026-12-27 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import { trimString } from '@helpers/dataManipulation'
@@ -26,6 +27,9 @@ import {
   RE_BARE_URI_MATCH_G,
   RE_SYNC_MARKER,
 } from '@helpers/regex'
+
+/** Icon shown before the title of links that open outside NotePlan. Its colour comes from generateCSSFromTheme(). */
+export const EXTERNAL_LINK_ICON_HTML = '<i class="fa-regular fa-globe externalLinkIcon"></i>'
 
 /**
  * Collapse repeated spaces to a single space and remove trailing whitespace.
@@ -134,7 +138,7 @@ export function changeBareLinksToHTMLLink(original: string, addWebIcon: boolean 
       const URLForDisplay = getLinkDisplayTextFromBareURL(linkURL)
       if (addWebIcon) {
         // not displaying icon
-        output = output.replace(linkURL, `<a class="externalLink" href="${linkURL}"><i class="fa-regular fa-globe externalLinkIcon"></i>${URLForDisplay}</a>`)
+        output = output.replace(linkURL, `<a class="externalLink" href="${linkURL}">${EXTERNAL_LINK_ICON_HTML}${URLForDisplay}</a>`)
       } else {
         output = output.replace(linkURL, `<a class="externalLink" href="${linkURL}">${URLForDisplay}</a>`)
       }
@@ -193,7 +197,7 @@ export function changeMarkdownLinksToHTMLLink(original: string, addWebIcon: bool
       const linkURL = capture[2]
       if (addWebIcon) {
         // not displaying icon
-        output = output.replace(`[${linkTitle}](${linkURL})`, `<a class="externalLink" href="${linkURL}"><i class="fa-regular fa-globe externalLinkIcon"></i>${linkTitle}</a>`)
+        output = output.replace(`[${linkTitle}](${linkURL})`, `<a class="externalLink" href="${linkURL}">${EXTERNAL_LINK_ICON_HTML}${linkTitle}</a>`)
       } else {
         output = output.replace(`[${linkTitle}](${linkURL})`, `<a class="externalLink" href="${linkURL}">${linkTitle}</a>`)
       }

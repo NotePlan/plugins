@@ -52,6 +52,16 @@ describe('markdownStringToHtml', () => {
     expect(html).toContain('href="https://example.com"')
   })
 
+  test('adds a globe icon to links that open outside NotePlan', () => {
+    const icon = '<i class="fa-regular fa-globe externalLinkIcon"></i>'
+    const html = markdownStringToHtml('[web](https://example.com) and [mail](mailto:a@example.com)', false)
+    expect(html).toContain(`<a class="externalLink" href="https://example.com">${icon}web</a>`)
+    expect(html).toContain(`${icon}mail</a>`)
+    // but not to these
+    const others = '[np](noteplan://x-callback-url/openNote?noteTitle=x) [here](#part) [![badge](https://example.com/b.png)](https://example.com) `<a href="https://example.com">`'
+    expect(markdownStringToHtml(others, false)).not.toContain('externalLinkIcon')
+  })
+
   test('leaves code and strong tags for the theme selectors', () => {
     const html = markdownStringToHtml('Use `!` and **bold**', false)
     expect(html).toContain('<code>!</code>')

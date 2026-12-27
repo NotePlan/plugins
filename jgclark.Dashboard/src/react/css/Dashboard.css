@@ -466,10 +466,6 @@ button,
 		text-decoration: underline;
 	}
 
-	.externalLinkIcon {
-		color: var(--fg-placeholder-color);
-	}
-
 	/* Project items */
 	.projectProgress {
 		color: rgba(from var(--fg-main-color) r g b/.65);

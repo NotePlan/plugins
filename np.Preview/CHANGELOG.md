@@ -1,6 +1,9 @@
 # What's Changed in 🖥️ Previews plugin?
 See [website README for more details](https://github.com/NotePlan/plugins/tree/main/np.Preview), and how to configure it.
 
+## [0.7.1] - 2026-12-27
+- links that open outside NotePlan now have a globe icon before their title, as in Dashboard. Links to NotePlan itself, links within the note, and linked images don't. dev: the icon's HTML is now shared as `EXTERNAL_LINK_ICON_HTML` in `helpers/stringTransforms.js`, and its colour comes from `generateCSSFromTheme()`.
+
 ## [0.7.0] - 2026-12-27
 ### New
 - The frontmatter box can now be opened and hidden. It starts hidden, showing just '> PROPERTIES'.

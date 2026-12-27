@@ -9,6 +9,7 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
   - dev: `usePluginRequest()` now starts its timeout when the WebView sends the request, rather than when it is queued. `AddToAnyNote` now uses this hook, instead of its own copy.
 - Improved: Clearing the "Note to show" setting now removes the Notes section straight away, without waiting for a refresh.
 - Improved: Links now use the theme's `link` colour if it sets one, otherwise its tint colour as before. They are no longer underlined, to match the Editor, unless the theme's `URL-link` style sets `underlineStyle`.
+- Improved: Links in the Notes and What's New sections that open outside NotePlan now have a globe icon before their title, as in other sections. dev: the `.externalLinkIcon` CSS now comes from `generateCSSFromTheme()`, so it is shared with Preview.
 - Improved: Calendar event links now look more like they do in the Editor, with a dot in the calendar's colour, and now also work in the Notes section.
   - dev: the `.event-link` CSS now comes from `generateCSSFromTheme()`, so it is shared with Preview and other HTML windows.
 - Improved: Code blocks in the Notes and What's New sections are now shown in a box with syntax highlighting, as in the Editor. The colours, font and size come from the theme's `code-fence` style.

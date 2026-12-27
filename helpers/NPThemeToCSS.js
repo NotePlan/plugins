@@ -382,6 +382,8 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
     // Any underline comes after the 'none', so overrides it
     if (underlineStyle) tempSel = tempSel.concat(convertStyleObjectBlock({ underlineStyle, underlineColor }))
     output.push(makeCSSSelector('.externalLink', tempSel))
+    // The globe icon before them (EXTERNAL_LINK_ICON_HTML)
+    output.push(makeCSSSelector('.externalLinkIcon', ['color: var(--fg-placeholder-color)']))
 
     // Calendar event links, as NP draws them: icon in the same colour as bullets, then the title in a box, starting with a dot in the calendar's colour.
     // The HTML, including --event-color, comes from simplifyNPEventLinksForHTML().

@@ -32,6 +32,12 @@
       "name": "test:show start active",
       "description": "show first active line in the editor",
       "jsFunction": "showStartActive"
+    },
+    {
+      "name": "test:search operators",
+      "description": "TEMPORARY: test the fix for issue 807 (DataStore.search with search operators)",
+      "jsFunction": "testSearchOperators",
+      "parameters": ["word to search for", "part to run: 1, 2, 3 or 4 (default: all)"]
     }
   ],
   "plugin.settings": []

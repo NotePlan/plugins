@@ -10,6 +10,7 @@ import showdown from 'showdown'
 import { extractCodeFences, restoreCodeFences } from '@helpers/codeFences'
 import { getNoteContentAsHTML, smartTypographyExtension } from '@helpers/HTMLView'
 import { logWarn } from '@helpers/dev'
+import { EXTERNAL_LINK_ICON_HTML } from '@helpers/stringTransforms'
 
 export const MERMAID_OFFLINE_FILENAME = 'mermaid@11.16.1.min.js'
 
@@ -127,12 +128,19 @@ export function getMathJaxScriptTag(src: string = 'tex-chtml.js'): string {
 
 /**
  * Add `.externalLink` so Markdown links use the same rule (from generateCSSFromTheme()) as Dashboard's task rows.
+ * Links that open outside NotePlan also get the same globe icon before their title. Links within the page (e.g. footnotes), to NotePlan itself, or that start with an image don't.
  * `<code>` and `<strong>` stay as showdown emits them; theme CSS styles `code, .code` and `b, strong`.
  * @param {string} html
  * @returns {string}
  */
 export function applyThemeClassesToMarkdownHtml(html: string): string {
-  return html.replace(/<a\b([^>]*?)>/gi, (open, attrs) => addClassToOpenTag(open, attrs, 'externalLink'))
+  return html.replace(/<a\b([^>]*?)>(\s*<img\b|\s*<i\b[^>]*\bexternalLinkIcon\b)?/gi, (_match, attrs, imageOrIcon = '') => {
+    const openTag = addClassToOpenTag(`<a${attrs}>`, attrs, 'externalLink')
+    const href = attrs.match(/\bhref=(["'])(.*?)\1/i)?.[2] ?? ''
+    // Has a scheme (e.g. https:, mailto:) other than NotePlan's, or is a bare web address
+    const opensOutsideNP = /^(?:(?!noteplan:)[a-z][a-z0-9+.-]*:|www\.)/i.test(href)
+    return `${openTag}${opensOutsideNP && !imageOrIcon ? EXTERNAL_LINK_ICON_HTML : ''}${imageOrIcon}`
+  })
 }
 
 /**
