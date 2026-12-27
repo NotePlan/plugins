@@ -2,7 +2,7 @@
 // ---------------------------------------------------------
 // HTML helper functions for use with HTMLView API
 // by @jgclark, @dwertheimer
-// Last updated 2026-12-22 by @Claude, directed by @jgclark
+// Last updated 2026-12-27 by @jgclark with Claude
 // ---------------------------------------------------------
 import showdown from 'showdown' // for Markdown -> HTML from https://github.com/showdownjs/showdown
 import { smartypantsu } from 'smartypants' // for smart punctuation, output as Unicode characters
@@ -125,22 +125,36 @@ export function getCallbackCodeString(jsFunctionName: string, commandName: strin
 
 // A line of three or more hyphens at the start of a line (optional indent of up to 3 spaces).
 const RE_HORIZONTAL_RULE = /^ {0,3}-{3,}[ \t]*$/
+const RE_UNQUOTED_LIST_LINE = /^[ \t]*([*+-]|\d+\.)[ \t]+/
 const RE_CODE_FENCE = /^ {0,3}(`{3,}|~{3,})/
 
 /**
  * Showdown treats a text line immediately followed by `---` as a setext h2.
  * Insert a blank line before body horizontal rules so they render as `<hr>`.
- * Frontmatter fences are left as already processed. Rules inside fenced code or `<pre>` stay put.
+ * It also treats an unindented text line straight after a list as part of the last list item.
+ * In NotePlan that line ends the list, so insert a blank line there too.
+ * Frontmatter fences are left as already processed. Lines inside fenced code or `<pre>` stay put.
  * @param {Array<string>} lines
  * @param {number} bodyStart - index of the first line after the frontmatter block (0 when there is none)
  * @returns {Array<string>}
  */
-function separateBodyHorizontalRules(lines: Array<string>, bodyStart: number): Array<string> {
+function separateBodyBlocks(lines: Array<string>, bodyStart: number): Array<string> {
   const out = lines.slice(0, bodyStart)
   let inFence = false
   let inPre = false
+  let inList = false
   for (let i = bodyStart; i < lines.length; i++) {
     const line = lines[i]
+    if (!inFence && !inPre) {
+      if (RE_UNQUOTED_LIST_LINE.test(line)) {
+        inList = true
+      } else if (inList && /^\S/.test(line)) {
+        if (out[out.length - 1].trim() !== '') {
+          out.push('')
+        }
+        inList = false
+      }
+    }
     if (!inFence && !inPre && /<pre[\s>]/i.test(line)) {
       inPre = true
     }
@@ -442,8 +456,8 @@ export async function getNoteContentAsHTML(content: string, note: TNote, options
       }
     }
 
-    // Body `---` after the frontmatter pair (or anywhere, when there is no frontmatter) should be an <hr>, not a setext heading
-    lines = separateBodyHorizontalRules(lines, bodyStart)
+    // Text straight after a list should not be part of its last item. And body `---` after the frontmatter pair (or anywhere, when there is no frontmatter) should be an <hr>, not a setext heading
+    lines = separateBodyBlocks(lines, bodyStart)
 
     // Make some necessary changes before conversion to HTML
     let inCodeFence = false
@@ -455,6 +469,11 @@ export async function getNoteContentAsHTML(content: string, note: TNote, options
       if (RE_CODE_FENCE.test(lines[i])) {
         inCodeFence = !inCodeFence
       } else if (!inCodeFence) {
+        // Show calendar event links as NotePlan does, except in `inline code` (the odd-numbered parts of the split)
+        lines[i] = lines[i]
+          .split(/(`[^`]+`)/)
+          .map((part, p) => (p % 2 === 1 ? part : simplifyNPEventLinksForHTML(part)))
+          .join('')
         // Rewrite NotePlan tasks and checklists so showdown emits a task list item. The checkbox is replaced later.
         lines[i] = rewriteTaskLineForPreview(lines[i])
       }
@@ -1386,24 +1405,20 @@ export function findNoteLinksForDisplay(input: string, maxLength: number = NOTE_
   return results.sort((a, b) => b.startIndex - a.startIndex)
 }
 
-// Simplify NP event links
-// of the form `![📅](2023-01-13 18:00:::F9766457-9C4E-49C8-BC45-D8D821280889:::NA:::Contact X about Y:::#63DA38)`
+/**
+ * Simplify NP event links, showing them as NotePlan does: a calendar icon, then the event's title in a box, with a dot in the calendar's colour.
+ * They have the form `![📅](2023-01-13 18:00:::F9766457-9C4E-49C8-BC45-D8D821280889:::NA:::Contact X about Y:::#63DA38)`
+ * The dot, box and icon colour come from the `.event-link` rules in generateCSSFromTheme().
+ * @param {string} input
+ * @returns {string}
+ */
 export function simplifyNPEventLinksForHTML(input: string): string {
   try {
-    let output = input
-    const captures = output.match(RE_EVENT_LINK)
-    if (captures) {
-      clo(captures, 'results from NP event link matches:')
-      // Matches come in threes (plus full match), so process four at a time
-      for (let c = 0; c < captures.length; c = c + 3) {
-        const eventLink = captures[c]
-        const eventTitle = captures[c + 1]
-        const eventColor = captures[c + 2]
-        output = output.replace(eventLink, `<i class="fa-light fa-calendar" style="color: ${eventColor}"></i> <span class="event-link">${eventTitle}</span>`)
-      }
-    }
-    // logDebug('simplifyNPEventLinksForHTML', `{${input}} -> {${output}}`)
-    return output
+    return input.replace(
+      new RegExp(RE_EVENT_LINK.source, 'g'),
+      (_match, eventTitle, eventColor) =>
+        `<i class="fa-regular fa-calendar event-link-icon"></i> <span class="event-link" style="--event-color: ${eventColor}">${eventTitle}</span>`,
+    )
   } catch (error) {
     logError(pluginJson, `simplifyNPEventLinksForHTML: ${error.message}`)
     return input

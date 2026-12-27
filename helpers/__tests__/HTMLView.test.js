@@ -654,6 +654,49 @@ describe('getNoteContentAsHTML() tasks and checklists', () => {
   })
 })
 
+describe('getNoteContentAsHTML() text after lists', () => {
+  const note = { filename: 'Notes/Example.md' }
+
+  test('unindented text straight after a nested list is a new paragraph', async () => {
+    const html = await h.getNoteContentAsHTML('- one\n\t- two\nText after\n- three', note)
+    expect(html).toMatch(/two<\/li><\/ul><\/li>\s*<\/ul>\s*<p>Text after<\/p>\s*<ul>\s*<li>three/)
+  })
+
+  test('indented text after a bullet stays in the list item', async () => {
+    const html = await h.getNoteContentAsHTML('- one\n  more', note)
+    expect(html).not.toContain('<p>')
+  })
+
+  test('code fence content that looks like a list is unchanged', async () => {
+    const html = await h.getNoteContentAsHTML('```\n- one\ntext\n```', note)
+    expect(html).toContain('- one\ntext')
+  })
+})
+
+describe('NP calendar event links', () => {
+  const note = { filename: 'Notes/Example.md' }
+  const link = (title, id = '8A2C2207-98C9-40C1-9489-242CFFF95435') => `![📅](2023-10-26 14:00:::${id}:::NA:::${title}:::#1BADF8)`
+
+  test('getNoteContentAsHTML() shows icon and title, not the raw link', async () => {
+    const html = await h.getNoteContentAsHTML(`- one\n\t- two\nA calendar event: ${link('1CB Team #meeting')}`, note, { smartTypography: true })
+    expect(html).toContain(
+      '<p>A calendar event: <i class="fa-regular fa-calendar event-link-icon"></i> <span class="event-link" style="--event-color: #1BADF8">1CB Team <span class="hashtag">#meeting</span></span></p>',
+    )
+    expect(html).not.toContain('8A2C2207')
+  })
+
+  test('getNoteContentAsHTML() leaves event links in code alone', async () => {
+    const html = await h.getNoteContentAsHTML(`\`${link('A')}\`\n\n\`\`\`\n${link('B')}\n\`\`\``, note)
+    expect(html).not.toContain('event-link')
+  })
+
+  test('simplifyNPEventLinksForHTML() handles several links, colons in titles, and non-UUID ids', () => {
+    const html = h.simplifyNPEventLinksForHTML(`${link('Call: Bob')} and ${link('Lunch', '6qr6nbulhd7k3aakvf61atfsrd@google.com')}`)
+    expect(html).toContain('>Call: Bob</span> and <i')
+    expect(html).toContain('>Lunch</span>')
+  })
+})
+
 describe('findNoteLinksForDisplay()', () => {
   test('returns empty array when no note links', () => {
     expect(h.findNoteLinksForDisplay('no links here')).toEqual([])

@@ -1,5 +1,5 @@
 /* CSS specific to showDashboard() from jgclark.Dashboard plugin */
-/* Last updated 2026-12-21 for v2.8.0.b6 by @Claude */
+/* Last updated 2026-12-27 for v2.8.1 by @jgclark with Claude */
 
 /* ------------------------------------------------------------------ */
 /* Custom properties and section-title colors */
@@ -473,15 +473,6 @@ button,
 	}
 	.externalLinkIcon {
 		color: var(--fg-placeholder-color);
-	}
-
-	.event-link {
-		font-weight: 500;
-		border-color: var(--divider-color);
-		border-radius: 3px;
-		border-width: 1px;
-		border-style: solid;
-		padding: 0px 3px;
 	}
 
 	/* Project items */

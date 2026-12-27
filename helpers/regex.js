@@ -2,7 +2,7 @@
 // @flow
 //---------------------------------------------------------------------
 // Regex definitions for NotePlan and its plugins
-// Last updated 2026-08-28 by @jgclark
+// Last updated 2026-12-27 by @jgclark with Claude
 //---------------------------------------------------------------------
 //
 // This file holds definitions that don't live in more specific helper files, and also lists other files with useful regexes.
@@ -83,7 +83,8 @@ export const RE_ARROW_DATES_G: RegExp = />(today|tomorrow|yesterday|(([0-9]{4})(
 // - RE_DONE_DATE_OPT_TIME
 
 // Calendar / Event items
-export const RE_EVENT_LINK: RegExp = /!\[.*\]\(\d{4}-[01]\d-[0123]\d\s[0-2]\d:[0-5]\d:.*?:.*?:[A-F0-9-]{36,37}:.*?:.*?:.*?:.*?:.*?:(.+?):.*?:.*?:(#[A-F0-9]{6})\)/
+// Captures: 1 = title (which can include single colons), 2 = calendar colour. The ID is a UUID, or for some calendars like `abc123@google.com`.
+export const RE_EVENT_LINK: RegExp = /!\[[^\]]*\]\(\d{4}-[01]\d-[0123]\d\s[0-2]\d:[0-5]\d:::[^:\s]+:::.*?:::(.+?):::(#[A-F0-9]{6})\)/
 // In helpers / calendar.js:
 // - RE_EVENT_ID
 

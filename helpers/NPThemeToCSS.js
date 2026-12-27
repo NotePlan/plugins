@@ -2,7 +2,7 @@
 // ---------------------------------------------------------
 // HTML helper functions to create CSS from NP Themes
 // by @jgclark
-// Last updated 2026-12-26 by @jgclark with Claude
+// Last updated 2026-12-27 by @jgclark with Claude
 // ---------------------------------------------------------
 
 import { clo, logDebug, logError, logInfo, logWarn, JSP } from '@helpers/dev'
@@ -371,6 +371,14 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
       tempSel = tempSel.concat(convertStyleObjectBlock(styleObj))
       output.push(makeCSSSelector('.attag', tempSel))
     }
+
+    // Calendar event links, as NP draws them: icon in the same colour as bullets, then the title in a box, starting with a dot in the calendar's colour.
+    // The HTML, including --event-color, comes from simplifyNPEventLinksForHTML().
+    output.push(makeCSSSelector('.event-link-icon', ['color: var(--item-icon-color, var(--tint-color))']))
+    output.push(makeCSSSelector('.event-link', ['font-weight: 500', 'border: 1px solid var(--divider-color)', 'border-radius: 5px', 'padding: 0px 5px']))
+    output.push(makeCSSSelector('.event-link::before', ["content: '\\2022'", 'color: var(--event-color, inherit)', 'margin-inline-end: 0.3em']))
+    // NP doesn't style tags and mentions in event titles
+    output.push(makeCSSSelector('.event-link .hashtag, .event-link .attag', ['color: inherit', 'background-color: inherit', 'font: inherit', 'padding-inline: 0']))
 
     // Set class for `pre-formatted text` ('code') if present
     tempSel = []

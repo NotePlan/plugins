@@ -149,14 +149,14 @@ describe('jgclark.Dashboard/dashboardLineToNPDisplayHTML', () => {
         taskPriority: 0,
         startTime: 'none',
       })
-      expect(html).toContain('fa-light fa-calendar')
+      expect(html).toContain('fa-regular fa-calendar')
       expect(html).toContain('event-link')
       expect(html).toContain('Call ')
       expect(html).toContain('@PeterS')
       expect(html).not.toContain('814B23B7')
       expect(html).not.toContain('class="hashtag"')
       expect(html).not.toContain('class="timeBlock')
-      expect(html).toContain('style="color: #D06B64"')
+      expect(html).toContain('style="--event-color: #D06B64"')
     })
 
     test('inline note link drops #heading and truncates long titles in display text', () => {

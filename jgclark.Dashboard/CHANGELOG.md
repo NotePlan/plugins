@@ -8,6 +8,9 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 - Fixed: Adding a task, checklist or reminder while the Dashboard was refreshing could report that it had failed, but then add it anyway. It now waits for the refresh to finish. If that takes over a minute it reports a failure, and does not add it later.
   - dev: `usePluginRequest()` now starts its timeout when the WebView sends the request, rather than when it is queued. `AddToAnyNote` now uses this hook, instead of its own copy.
 - Improved: Clearing the "Note to show" setting now removes the Notes section straight away, without waiting for a refresh.
+- Improved: Calendar event links now look more like they do in the Editor, with a dot in the calendar's colour, and now also work in the Notes section.
+  - dev: the `.event-link` CSS now comes from `generateCSSFromTheme()`, so it is shared with Preview and other HTML windows.
+- Fixed: In the Notes section, a line of text straight after a list was indented as part of the last list item.
 - Improved: The What's New section no longer comes back after a bug-fix release if you have already dismissed it.
   - dev: new `plugin.whatsNewVersion` in `plugin.json`: the version the What's New notes were written for. Only change it when the notes change.
 
