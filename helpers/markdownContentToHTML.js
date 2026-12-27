@@ -3,7 +3,7 @@
 // Shared Markdown -> HTML helpers for Preview, Dashboard, and others.
 // Mermaid fence prep + boot scripts lifted from np.Preview; conversion via showdown
 // (same options as getNoteContentAsHTML) or full note path when a TNote is available.
-// Last updated 2026-12-22 for Dashboard v2.8.0.b9 by @Claude
+// Last updated 2026-12-27 for Dashboard v2.8.1 by @jgclark with Claude
 //--------------------------------------------------------------
 
 import showdown from 'showdown'
@@ -125,7 +125,7 @@ export function getMathJaxScriptTag(src: string = 'tex-chtml.js'): string {
 }
 
 /**
- * Add `.externalLink` so Markdown links use the same Dashboard.css rule as task rows.
+ * Add `.externalLink` so Markdown links use the same rule (from generateCSSFromTheme()) as Dashboard's task rows.
  * `<code>` and `<strong>` stay as showdown emits them; theme CSS styles `code, .code` and `b, strong`.
  * @param {string} html
  * @returns {string}

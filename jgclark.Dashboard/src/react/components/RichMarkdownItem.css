@@ -1,6 +1,6 @@
 /* Layout for a Markdown body (What's New and Notes share this; neither has its own stylesheet).
    Colour comes from the theme CSS already used by other sections:
-   h1–h4, code/.code, b/strong, blockquote, and .externalLink in Dashboard.css.
+   h1–h4, code/.code, b/strong, blockquote, and .externalLink.
    Those rules do not set document spacing, image size, or a fenced-code box
    (NotePlan draws that box itself; theme .code is only the inline chip). */
 

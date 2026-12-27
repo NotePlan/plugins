@@ -5,9 +5,10 @@ See [website README for more details](https://github.com/NotePlan/plugins/tree/m
 - quotes (`> ...` lines) now have a bar to their left if the theme has one, as in the Editor, rather than only being indented. The bar colour, indent, and the quote text's colour, size, font and spacing come from the theme's `quote-mark` and `quote-content` styles. dev: the `blockquote` rule now comes from `generateCSSFromTheme()`, so it is shared with Dashboard and other HTML windows.
 - the frontmatter box can now be opened and hidden. It starts hidden, showing just '> PROPERTIES'.
 - improved position of Print button
+- links now use the theme's `link` colour if it sets one, otherwise its tint colour, rather than the browser's default blue, and are no longer underlined, as in the Editor, unless the theme's `URL-link` style sets `underlineStyle`. dev: the `.externalLink` rule now comes from `generateCSSFromTheme()`, so it is shared with Dashboard and other HTML windows.
 - calendar event links now show as in the Editor: a calendar icon, then the event's title in a box, with a dot in the calendar's colour.
 - fix: a line of text straight after a list is no longer indented as part of the last list item.
-- fix: a list, task, heading, table or code block straight after a quote is no longer shown as part of the quote. (A line of ordinary text still is, as in standard Markdown.)
+- fix: a list, task, heading, table or code block straight after a quote is no longer shown as part of the quote. (This now follows CommonMark standard.)
 
 ## [0.6.1] - 2026-12-22
 - improved typography for punctuation (curly quotes, en- and em-dashes). Code, Mermaid diagrams, MathJax, URLs and frontmatter fields are left as they are. dev: uses the new `smartTypography` option in `renderMarkdownContentToHTML()`.

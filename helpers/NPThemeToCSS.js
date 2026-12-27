@@ -372,6 +372,16 @@ export function generateCSSFromTheme(themeNameIn: string = ''): string {
       output.push(makeCSSSelector('.attag', tempSel))
     }
 
+    // Links to URLs, in the theme's 'link' colour if it has one, otherwise its tint colour (rather than the browser's default blue).
+    // As in NP's Editor, not underlined unless the theme's 'URL-link' style asks for it. (NP ignores 'underlineStyle' on 'link'.)
+    const themeLinkColor = themeJSON.styles.link?.color
+    rootSel.push(`--link-color: ${themeLinkColor ? RGBColourConvert(themeLinkColor) : 'var(--tint-color)'}`)
+    const { underlineStyle, underlineColor } = themeJSON.styles['URL-link'] ?? {}
+    tempSel = ['color: var(--link-color)', 'cursor: pointer', 'text-decoration: none']
+    // Any underline comes after the 'none', so overrides it
+    if (underlineStyle) tempSel = tempSel.concat(convertStyleObjectBlock({ underlineStyle, underlineColor }))
+    output.push(makeCSSSelector('.externalLink', tempSel))
+
     // Calendar event links, as NP draws them: icon in the same colour as bullets, then the title in a box, starting with a dot in the calendar's colour.
     // The HTML, including --event-color, comes from simplifyNPEventLinksForHTML().
     output.push(makeCSSSelector('.event-link-icon', ['color: var(--item-icon-color, var(--tint-color))']))

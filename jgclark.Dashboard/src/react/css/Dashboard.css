@@ -466,11 +466,6 @@ button,
 		text-decoration: underline;
 	}
 
-	.externalLink {
-		text-decoration: underline;
-		cursor: pointer;
-		color: var(--tint-color);
-	}
 	.externalLinkIcon {
 		color: var(--fg-placeholder-color);
 	}
