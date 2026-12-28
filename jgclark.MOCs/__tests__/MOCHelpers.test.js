@@ -1,7 +1,7 @@
 // @flow
 /* globals describe, expect, test */
 
-import { isInSpecialFolder, isWholeWordMatch } from '../src/MOCHelpers'
+import { countTermMatches, isInSpecialFolder, isWholeWordMatch } from '../src/MOCHelpers'
 
 describe('isWholeWordMatch()', () => {
   test.each([
@@ -38,6 +38,20 @@ describe('isWholeWordMatch()', () => {
     ['foo', 'see https://example.com/foo/bar'],
   ])('%s does not match in: %s', (term: string, content: string) => {
     expect(isWholeWordMatch(term, content)).toBe(false)
+  })
+})
+
+describe('countTermMatches()', () => {
+  test.each([
+    ['foo', 'foo foo, Foo (foo) food', true, 4],
+    ['foo', 'foo foo, Foo (foo) food', false, 5],
+    ['foo', 'nothing here', true, 0],
+    ['C++', 'C++ and c++', true, 2],
+    ['C++', 'C++ and c++', false, 2],
+    ['foo', 'foo [foo](https://example.com/foo)', true, 2],
+    ['', 'anything', false, 0],
+  ])('%s in: %s (whole words: %s) -> %d', (term: string, content: string, wholeWords: boolean, expected: number) => {
+    expect(countTermMatches(term, content, wholeWords)).toBe(expected)
   })
 })
 

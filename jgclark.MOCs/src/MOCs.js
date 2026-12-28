@@ -5,7 +5,7 @@
 
 import moment from 'moment/min/moment-with-locales'
 import pluginJson from '../plugin.json'
-import { isInSpecialFolder, isWholeWordMatch } from './MOCHelpers'
+import { countTermMatches, isInSpecialFolder, isWholeWordMatch } from './MOCHelpers'
 import { clo, logDebug, logError, logInfo, logWarn, timer } from '@helpers/dev'
 import {  getFolderFromFilename } from '@helpers/folders'
 import { createRunPluginCallbackUrl, displayTitle } from '@helpers/general'
@@ -197,6 +197,19 @@ export async function makeMOC(filenameArg?: string, termsArg?: string): Promise<
           case 'createdDate':
             uniqNotes.sort((a, b) => (a.createdDate > b.createdDate ? -1 : 1))
             break
+          case 'matchCount': {
+            // Most occurrences of the search term first; where equal, then alphabetical
+            const matchCounts: Map<string, number> = new Map()
+            for (const r of results) {
+              const filename = r.note?.filename ?? ''
+              matchCounts.set(filename, (matchCounts.get(filename) ?? 0) + countTermMatches(searchTerm, r.content, config.matchWholeWords))
+            }
+            uniqNotes.sort((a, b) => {
+              const countDiff = (matchCounts.get(b.filename) ?? 0) - (matchCounts.get(a.filename) ?? 0)
+              return countDiff !== 0 ? countDiff : displayTitle(a).toUpperCase() < displayTitle(b).toUpperCase() ? -1 : 1
+            })
+            break
+          }
           default: // updatedDate
             uniqNotes.sort((a, b) => (a.changedDate > b.changedDate ? -1 : 1))
             break

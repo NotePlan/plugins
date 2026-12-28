@@ -10,7 +10,7 @@
   "plugin.url": "https://noteplan.co/plugins/jgclark.MOCs/",
   "plugin.changelog": "https://github.com/NotePlan/plugins/tree/main/jgclark.MOCs/CHANGELOG.md",
   "plugin.version": "0.4.0",
-  "plugin.lastUpdateInfo": "v0.4.0: fix 'Match whole words?' missing many valid matches, stop a refreshed MOC listing itself, and always exclude @Archive, @Templates and @Trash.\nv0.3.3: rebuild to use more advanced folder picker, and add frontmatter to generated MOC.\nv0.3.2: version bump only.\nv0.3.1: new 'MOC: update plugin settings' command, and minor tweaks.\nv0.3.0: speed up, added refresh button, fix, support Chinese character searches, new setting for heading prefix.\nv0.2.3: Under-the-hood change: now ignores notes in Archive and Templates.",
+  "plugin.lastUpdateInfo": "v0.4.0: new default 'matchCount' sort order that lists notes with the most matches first. Fix 'Match whole words?' missing many valid matches, stop a refreshed MOC listing itself, and always exclude @Archive, @Templates and @Trash.\nv0.3.3: rebuild to use more advanced folder picker, and add frontmatter to generated MOC.\nv0.3.2: version bump only.\nv0.3.1: new 'MOC: update plugin settings' command, and minor tweaks.\nv0.3.0: speed up, added refresh button, fix, support Chinese character searches, new setting for heading prefix.\nv0.2.3: Under-the-hood change: now ignores notes in Archive and Templates.",
   "plugin.dependencies": [],
   "plugin.script": "script.js",
   "plugin.isRemote": "false",
@@ -81,14 +81,15 @@
     {
       "key": "resultSortOrder",
       "title": "Sort order for results",
-      "description": "Whether results are sorted alphabetically (the default), by created date, or by last updated date",
+      "description": "Whether results are sorted by match count (the default: notes that contain the search term most often come first), alphabetically, by created date, or by last updated date",
       "type": "string",
       "choices": [
+        "matchCount",
         "alphabetical",
         "createdDate",
         "updatedDate"
       ],
-      "default": "alphabetical",
+      "default": "matchCount",
       "required": true
     },
     {

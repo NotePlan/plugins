@@ -2,6 +2,9 @@
 For more details see the [plugin's README](https://noteplan.co/plugins/jgclark.MOCs/).
 
 ## [0.4.0] - 2026-12-28
+### New
+- new `matchCount` option for the 'Sort order for results' setting, which lists the notes that contain the search term most often first. This is now the default for new installs; existing users keep their current setting.
+
 ### Fixed
 - 'Match whole words?' now finds terms at the start or end of a line, or next to punctuation. Previously it only found them with a space on both sides, so many notes were missed.
 - search terms can now include special characters (e.g. `C++`) when 'Match whole words?' is on
@@ -9,7 +12,6 @@ For more details see the [plugin's README](https://noteplan.co/plugins/jgclark.M
 - notes in @Archive, @Templates and @Trash are now always excluded, as the settings say
 
 ### Changed
-- corrected the README about the default sort order (it is alphabetical)
 - the plugin now has an icon, rather than an emoji in its name
 - removed the **/MOC: update plugin settings** command
 

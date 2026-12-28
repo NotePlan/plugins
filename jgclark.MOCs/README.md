@@ -2,7 +2,7 @@
 
 This will be particularly of interest to Zettelkasten/PKM users, who are used to the idea of 'Map of Content' (MOC) to be a contents page into a topic.
 
-The plugin has a single command **/make MOC** that runs iteratively, asking the user for search term(s) to look for across all notes. It then creates (or updates) the MOC note, inserting `[[note links]]` to all notes it finds with those search term(s).  These are by default sorted alphabetically, though they can instead be sorted by created or last updated date.
+The plugin has a single command **/make MOC** that runs iteratively, asking the user for search term(s) to look for across all notes. It then creates (or updates) the MOC note, inserting `[[note links]]` to all notes it finds with those search term(s).  These are by default sorted by how many times the search term occurs in each note (most first), though they can instead be sorted alphabetically, or by created or last updated date.
 
 ## Configuration
 On macOS, click the gear button on the 'MOCs' line in the Plugin Preferences panel to configure this plugin. Each setting has an explanation:
@@ -12,7 +12,7 @@ On macOS, click the gear button on the 'MOCs' line in the Plugin Preferences pan
 - Heading level Heading level (1-5) to use when writing search term headings in notes.
 - Subheading prefix Subheading text to go before the search term. (Default is 'Notes matching'.)
 - Prefix for note links Optional string to put at the start of each note link. (Default is '- '.)
-- Sort order for results Whether results are sorted alphabetically (the default), by created date, or by last updated date
+- Sort order for results Whether results are sorted by match count (the default), alphabetically, by created date, or by last updated date. With `matchCount`, the notes that contain the search term most often come first, and notes with the same count are sorted alphabetically.
 - Show empty matches? If no matches of the search term(s) are found, setting this true will still show a heading for the term(s).
 
 ## Support

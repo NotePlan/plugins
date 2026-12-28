@@ -12,18 +12,36 @@ import { getFilenameWithoutTeamspaceID } from '@helpers/teamspace'
 const WORD_CHARS = '\\p{L}\\p{M}\\p{N}'
 
 /**
+ * Count how many times 'term' occurs in 'content'. Not case sensitive. Any regex special characters in the term are treated literally.
+ * If 'wholeWords' is true, then only count whole word matches, as defined in isWholeWordMatch().
+ * Note: avoids regex lookbehind, as it isn't supported by JavaScriptCore on older macOS versions.
+ * @tests in jest file
+ * @param {string} term
+ * @param {string} content
+ * @param {boolean} wholeWords
+ * @returns {number}
+ */
+export function countTermMatches(term: string, content: string, wholeWords: boolean): number {
+  if (term === '') return 0
+  const escapedTerm = escapeRegExp(term)
+  if (!wholeWords) {
+    return (content.match(new RegExp(escapedTerm, 'giu')) ?? []).length
+  }
+  const re = new RegExp(`(?:^|[^${WORD_CHARS}])${escapedTerm}(?![${WORD_CHARS}])`, 'giu')
+  return ((term.includes('://') ? content : stripLinksFromString(content)).match(re) ?? []).length
+}
+
+/**
  * Does 'content' contain 'term' as whole word(s)? Not case sensitive.
  * The term can be at the start or end of the line, or next to punctuation. Any regex special characters in it are treated literally.
  * Ignores matches in URLs and the paths of markdown links, unless the term is itself a URL.
- * Note: avoids regex lookbehind, as it isn't supported by JavaScriptCore on older macOS versions.
  * @tests in jest file
  * @param {string} term
  * @param {string} content
  * @returns {boolean}
  */
 export function isWholeWordMatch(term: string, content: string): boolean {
-  const re = new RegExp(`(?:^|[^${WORD_CHARS}])${escapeRegExp(term)}(?![${WORD_CHARS}])`, 'iu')
-  return re.test(term.includes('://') ? content : stripLinksFromString(content))
+  return countTermMatches(term, content, true) > 0
 }
 
 /**
