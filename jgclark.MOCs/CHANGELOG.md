@@ -1,5 +1,17 @@
-# What's Changed in 🕸 Map of Contents plugin?
-For more details see the [plugin's README](https://github.com/NotePlan/plugins/tree/main/jgclark.MOCs/).
+# What's Changed in Map of Contents plugin?
+For more details see the [plugin's README](https://noteplan.co/plugins/jgclark.MOCs/).
+
+## [0.4.0] - 2026-12-28
+### Fixed
+- 'Match whole words?' now finds terms at the start or end of a line, or next to punctuation. Previously it only found them with a space on both sides, so many notes were missed.
+- search terms can now include special characters (e.g. `C++`) when 'Match whole words?' is on
+- refreshing a MOC no longer lists the MOC note in its own results
+- notes in @Archive, @Templates and @Trash are now always excluded, as the settings say
+
+### Changed
+- corrected the README about the default sort order (it is alphabetical)
+- the plugin now has an icon, rather than an emoji in its name
+- removed the **/MOC: update plugin settings** command
 
 ## [0.3.3] - 2025-09-22
 - rebuild to use more advanced folder picker

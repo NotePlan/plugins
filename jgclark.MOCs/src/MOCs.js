@@ -1,10 +1,11 @@
 // @flow
 //-----------------------------------------------------------------------------
-// Last updated 2025-09-22 for v0.3.0+, @jgclark
+// Last updated 2026-12-28 for v0.4.0 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
 import pluginJson from '../plugin.json'
+import { isInSpecialFolder, isWholeWordMatch } from './MOCHelpers'
 import { clo, logDebug, logError, logInfo, logWarn, timer } from '@helpers/dev'
 import {  getFolderFromFilename } from '@helpers/folders'
 import { createRunPluginCallbackUrl, displayTitle } from '@helpers/general'
@@ -170,9 +171,7 @@ export async function makeMOC(filenameArg?: string, termsArg?: string): Promise<
 
       // If matchWholeWords is true, then now filter out those that don't align to word boundaries
       if (config.matchWholeWords) {
-        const stringToLookForWithDelimiters = `[\\b\\s^]${searchTerm}[\\b\\s$]`
-        const re = new RegExp(stringToLookForWithDelimiters, 'i')
-        results = results.filter((t) => re.test(t.content))
+        results = results.filter((t) => isWholeWordMatch(searchTerm, t.content))
         logDebug('makeMOC', `- after matchWholeWords,  ${results.length} matches for [${searchTerm}]`)
       }
 
@@ -187,8 +186,8 @@ export async function makeMOC(filenameArg?: string, termsArg?: string): Promise<
           ))
         )
         logDebug('makeMOC', `-> ${uniqNotes.length} different notes`)
-        // remove this output note title (if it exists)
-        uniqNotes = uniqNotes.filter((n) => (displayTitle(n) !== requestedTitle))
+        // remove this output note. (Test on filename, as requestedTitle isn't set when refreshing.) Also remove notes in special folders.
+        uniqNotes = uniqNotes.filter((n) => n.filename !== noteFilename && !isInSpecialFolder(n.filename, NotePlan.environment.templateFolder))
 
         // Sort by whatever the user's setting says
         switch (config.resultSortOrder) {

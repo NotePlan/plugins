@@ -3,14 +3,13 @@
 //-----------------------------------------------------------------------------
 // Map of Contents plugin
 // Jonathan Clark
-// Last updated 16.6.2023 for v0.3.1
+// Last updated 2026-12-28 for v0.4.0 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 // allow changes in plugin.json to trigger recompilation
 import pluginJson from '../plugin.json'
-import { JSP, logDebug, logInfo, logError } from '@helpers/dev'
+import { logInfo } from '@helpers/dev'
 import { pluginUpdated, updateSettingData } from '@helpers/NPConfiguration'
-import { editSettings } from '@helpers/NPSettings'
 import { showMessage } from '@helpers/userInput'
 
 export { makeMOC } from './MOCs'
@@ -38,18 +37,4 @@ export async function onUpdateOrInstall(): Promise<void> {
     console.log(error)
   }
   console.log(`${pluginID}: onUpdateOrInstall finished`)
-}
-
-/**
- * Update Settings/Preferences (for iOS etc)
- * Plugin entrypoint for command: "/<plugin>: Update Plugin Settings/Preferences"
- * @author @dwertheimer
- */
-export async function updateSettings() {
-  try {
-    logDebug(pluginJson, `updateSettings running`)
-    await editSettings(pluginJson)
-  } catch (error) {
-    logError(pluginJson, JSP(error))
-  }
 }
