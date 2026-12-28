@@ -4,7 +4,7 @@
 //-----------------------------------------------------------------------------
 // Progress update on some key goals to include in notes
 // Jonathan Clark, @jgclark
-// Last updated 2026-12-15 for v1.3.0 by @Claude & @jgclark
+// Last updated 2026-12-28 for v1.3.1 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -27,13 +27,20 @@ import { getDateStrForEndofPeriodFromCalendarFilename, getPeriodStartEndDates } 
 import { showMessage } from '@helpers/userInput'
 
 //-------------------------------------------------------------------------------
+// Constants
+
+/** 'progressDestination' param value that returns the text to the caller, rather than writing it to a note. Not offered in the plugin's settings. */
+const DESTINATION_RETURN = 'return'
+
+//-------------------------------------------------------------------------------
 // Main entry points
 
 /**
  * There are 3 ways to invoke Progress updates:
  * 1. "/appendProgressUpdate" command -- uses settings, and writes to current note
  * 2. callback to progressUpdate&arg0=... -- can give params to override settings if wanted; writes to current note
- * 3. template call to progressUpdate( { ... JSON ...} ) -- can give params to override settings; doesn't write to a note, but returns text to Templating. Under hood calls progressUpdate()
+ * 3. template call to progressUpdate( { ... JSON ...} ) -- can give params to override settings. By default this writes to a note, in the same way as the command, and returns an empty string.
+ *    With param progressDestination: 'return' it doesn't write to a note, but returns text to Templating.
  */
 
 /**
@@ -48,7 +55,7 @@ import { showMessage } from '@helpers/userInput'
  * Determines if called from template (object passed) or callback (string passed).
  * @param {any} params - Parameters as JS object or JSON string
  * @param {string} sourceIn - Source: 'template' | 'callback' | empty string
- * @returns {Promise<string>} Output string for template, empty string otherwise
+ * @returns {Promise<string>} Output string if param progressDestination is 'return' (or an error message), empty string otherwise
  * @throws {Error} If refresh is called without an open note
  */
 export async function progressUpdate(params: any = '', sourceIn: string = ''): Promise<string> {
@@ -71,7 +78,7 @@ export async function progressUpdate(params: any = '', sourceIn: string = ''): P
       logDebug('progressUpdate', `- end of period date string: '${endOfPeriodDateStr}'`)
     }
 
-    // If run from a template, then return the output string. Otherwise there is no return value.
+    // If asked to return the output, then pass back the string. Otherwise it has been written to a note, and there is no return value.
     return (await makeProgressUpdate(params, source)) ?? ''
   } catch (err) {
     logError(pluginJson, `progressUpdate (for template) Error: ${err.message}`)
@@ -87,7 +94,7 @@ export async function progressUpdate(params: any = '', sourceIn: string = ''): P
  *
  * @param {any} paramsIn - Parameter string (in JSON format) e.g. '{"period": "mtd", "progressHeading": "Progress"}' or as a JS object. Defaults to empty string.
  * @param {string} source - Source of this call: 'callback', 'template', 'refresh' or 'command' (the default). Defaults to 'command'.
- * @returns {Promise<string|void>} Returns string to Template if source is 'template', otherwise void
+ * @returns {Promise<string|void>} Returns string if param progressDestination is 'return' (and this isn't a refresh), otherwise void
  * @throws {Error} If date range calculation fails or note operations fail
  */
 export async function makeProgressUpdate(paramsIn: any = '', source: string = 'command'): Promise<string | void> {
@@ -100,6 +107,12 @@ export async function makeProgressUpdate(paramsIn: any = '', source: string = 'c
     const paramsObj = paramsStr.length >= 2 ? JSON.parse(paramsStr) : {}
     config = await applyParamOverrides(config, paramsStr)
     config.progressRenderMode = resolveRenderMode(config, paramsObj)
+    // A refresh always writes to the current note, even if its params came from a call that returned its output
+    const returnOutput = config.progressDestination === DESTINATION_RETURN && source !== 'refresh'
+    if (returnOutput && config.progressRenderMode !== RENDER_TEXT_NO_CHARTS) {
+      // The image modes need a note to save the image in, and briefly open a window
+      config.progressRenderMode = RENDER_TEXT_BARS
+    }
 
     const period = await resolvePeriod(config, paramsStr)
     logDebug('makeProgressUpdate', `Starting for period '${period}' with title '${config.progressHeading}' / paramsStr '${paramsStr}' / source '${source}'`)
@@ -121,12 +134,16 @@ export async function makeProgressUpdate(paramsIn: any = '', source: string = 'c
       logDebug('makeProgressUpdate', `- overriding periodAndPartStr with '${periodAndPartStr}'`)
     }
 
-    const { output, occObjs } = await createProgressOutput(settingsForGO, periodString, fromDateStr, toDateStr, config)
+    const { output, occObjs } = await createProgressOutput(settingsForGO, periodString, fromDateStr, toDateStr, config, !returnOutput)
 
     const { thisHeading, headingAndXCBStr } = buildHeadingAndLink(config, period, periodString, periodAndPartStr, fromDateStr, toDateStr, paramsObj)
 
-    const routed = await routeOutput(source, config, output, occObjs, thisHeading, headingAndXCBStr, periodString, periodAndPartStr)
-    return routed
+    if (returnOutput) {
+      logDebug('makeProgressUpdate', `-> returning text for '${thisHeading}' ('${periodAndPartStr}' for '${periodString}')`)
+      return (config.progressHeading ?? '') !== '' ? `${'#'.repeat(config.headingLevel)} ${headingAndXCBStr}\n${output}` : output
+    }
+
+    await routeOutput(source, config, output, occObjs, thisHeading, headingAndXCBStr, periodString, periodAndPartStr)
   } catch (error) {
     logError('makeProgressUpdate', `Failed to generate progress update: ${error.message}`)
     throw error
@@ -251,9 +268,10 @@ async function createProgressOutput(
   fromDateStr: string,
   toDateStr: string,
   config: SummariesConfig,
+  showProgress: boolean = true,
 ): Promise<{ output: string, occObjs: Array<TMOccurrences> }> {
   const startTime = new Date()
-  const tmOccurrencesArray = await gatherOccurrencesAsync(periodString, fromDateStr, toDateStr, settingsForGO)
+  const tmOccurrencesArray = await gatherOccurrencesAsync(periodString, fromDateStr, toDateStr, settingsForGO, showProgress)
   // Text output has ASCII-art bar charts unless 'Text with no charts' is chosen. (Image modes only use the text if the image can't be made.)
   const showTextCharts = config.progressRenderMode !== RENDER_TEXT_NO_CHARTS
   const output = (await generateProgressUpdate(tmOccurrencesArray, periodString, fromDateStr, toDateStr, 'markdown', showTextCharts, false)).join('\n')
@@ -276,6 +294,11 @@ function buildHeadingAndLink(
   const params: any = { ...paramsObjIn, period, periodString, fromDateStr, toDateStr }
   // Don't save headingLevel in the Refresh link, so a refresh uses the 'Heading level' setting (unless a callback's own JSON gives one)
   delete params.headingLevel
+  if (params.progressDestination === DESTINATION_RETURN) {
+    // A refresh writes to the current note, so drop this. Keep the text render mode, so a refresh doesn't replace the text with an image.
+    delete params.progressDestination
+    params.progressRenderMode = config.progressRenderMode
+  }
   // Remove duplicate keys in params
   const paramsUniqueByKey = Object.fromEntries(new Map(Object.entries(params)))
   // clo(paramsUniqueByKey, 'buildHeadingAndLink: paramsUniqueByKey:')
@@ -329,12 +352,12 @@ async function addChartImage(output: string, occObjs: Array<TMOccurrences>, dest
 }
 
 /**
- * Routes output to the appropriate destination based on source and config.
+ * Writes output to the appropriate note, based on source and config.
+ * Note: progressDestination 'return' is dealt with earlier, in makeProgressUpdate().
  * 
  * Handles routing for:
- * - 'template': Returns formatted string
  * - 'refresh': Updates current note section
- * - 'command'/'callback': Writes to configured destination (current/daily/weekly)
+ * - 'command'/'callback'/'template': Writes to configured destination (current/daily/weekly)
  * 
  * @param {string} source - Source of call: 'template' | 'refresh' | 'command' | 'callback'
  * @param {SummariesConfig} config - Configuration object
@@ -344,7 +367,7 @@ async function addChartImage(output: string, occObjs: Array<TMOccurrences>, dest
  * @param {string} headingAndXCBStr - Heading with refresh link
  * @param {string} periodString - Human-readable period string
  * @param {string} periodAndPartStr - Period and part string
- * @returns {Promise<string|void>} Returns string for template, void otherwise
+ * @returns {Promise<void>}
  */
 async function routeOutput(
   source: string,
@@ -355,14 +378,7 @@ async function routeOutput(
   headingAndXCBStr: string,
   periodString: string,
   periodAndPartStr: string,
-): Promise<string | void> {
-  // if (source === 'template') {
-  //   // FIXME: currently this means a template call has to route its output to the current note, which doesn't match when used as a command.
-  //   logDebug('routeOutput', `-> returning text to template for '${thisHeading}' ('${periodAndPartStr}' for '${periodString}')`)
-  //   return (config.progressHeading !== '')
-  //     ? `${'#'.repeat(config.headingLevel)} ${headingAndXCBStr}\n${output}`
-  //     : output
-  // } else
+): Promise<void> {
   if (source === 'refresh') {
     config.progressDestination = 'current'
     logDebug('routeOutput', `- will refresh section '${thisHeading}' in current note for '${periodAndPartStr}'`)

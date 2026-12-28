@@ -345,7 +345,13 @@ If you use the [Habits & Summaries plugin](https://noteplan.co/plugins/jgclark.S
 ```
 <%- todayProgressFromTemplate({ todayProgressItems: '@exercise,@water', todayProgressHeading: '' }) %>
 ```
-Keep the empty `todayProgressHeading`, as otherwise it adds a 'Refresh' link that writes to your daily note. Don't use that plugin's `progressUpdate()` here: it writes to a note rather than returning text, and so would do that on every refresh.
+Keep the empty `todayProgressHeading`, as otherwise it adds a 'Refresh' link that writes to your daily note.
+
+Or, to show a summary of a longer period, such as the last 7 days (this needs v1.3.1 or later of that plugin):
+```
+<%- progressUpdate({ period: 'last7d', progressDestination: 'return', progressHeading: '' }) %>
+```
+Keep both `progressDestination: 'return'` and the empty `progressHeading`. Without the first (or with an earlier version of that plugin) it writes to a note on every refresh, rather than showing the text here. Without the second it adds a 'Refresh' link that writes to the open note.
 
 ### Hide Duplicates
 When **Hide duplicates?** is on (Filter menu), the same open item is shown in only one section. Matching is by note filename + task content (or sync block ID / reminder id when present). Which section keeps the item is controlled by a fixed priority order (not necessarily the on-screen section order):

@@ -198,6 +198,13 @@ You can add many parameters, _which if present override all the main settings de
 4. `progressChartTheme`: `"current mode"` (default), `"dark mode"` or `"light mode"`.
 5. `progressChartWidth`: width in pixels (default `600`).
 6. `excludeToday`: `false` (default) or `true` (applies when you set a date for period and you don't want to include today in the visualization -- e.g. if you use this template as part of your /dayStart routine and you haven't had time to do the habit yet!)
+7. `progressDestination`: where to write the output: `"current"`, `"daily"` or `"weekly"` note. Or use `"return"` to return the text to the template instead (see below).
+
+By default the output is written to a note, not to the place in the template where the tag is. To return the text to the template instead, add `progressDestination: 'return'` (from v1.3.1). For example, to show it in the Dashboard plugin's Notes section:
+```
+<%- progressUpdate({period: 'last7d', progressDestination: 'return', progressHeading: ''}) %>
+```
+This always returns text: if you have chosen one of the image options, it uses `"Text with bar charts"` instead. With an empty `progressHeading` the heading and its 'Refresh' link are left out. (The 'Refresh' link always writes to the note that's open in the Editor.)
 
 The more complex ones are the settings that take **lists** of hashtags or mentions: E.g. `{... progressYesNo:"#read,#pray,#exercise", ...}`. If any are of these are set, then only this list will be used. Each must be a `key:"value"` pair, with string values enclosed in double quotes, with following pairs separated by commas, and all enclosed in curly brackets (i.e. in [JSON5 format](https://json5.org)). The possible 'key' names are:
 - "progressYesNo": Yes/No items    

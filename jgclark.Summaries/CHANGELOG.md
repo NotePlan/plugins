@@ -1,6 +1,12 @@
 # What's Changed in ⏱ Habits and Summaries plugin?
 (And see the full [README](https://github.com/NotePlan/plugins/tree/main/jgclark.Summaries).)
 
+## [1.3.1] - 2026-12-28
+- new: `progressUpdate(...)` can now return its text to a template, rather than write it to a note, by adding the param `progressDestination: 'return'`. This means it can be used in a template shown in the Dashboard's Notes section. Existing templates work as before. (Thanks to @dwertheimer for the suggestion.)
+  - It always returns text, so if an image is chosen in 'How to render summaries?', it uses "Text with bar charts" instead.
+  - If `progressHeading` is empty, the heading and its 'Refresh' link are left out.
+  - dev: this doesn't show the progress dialog, through a new `showProgress` param on `gatherOccurrencesAsync()`.
+
 ## [1.3.0] - 2026-12-15
 - new: **/progress update** can now write a chart image instead of its text output, with a small sparkline chart or bar graph for each item, plus its counts/totals/averages. (To make it, a small window briefly opens and closes. If the image can't be made, the text output is used.)
   - New 'How to render summaries?' setting to select the type of output: "Image (with 'sparkline' graphs)" (the default), "Image (with bar charts)", "Text with bar charts" (the previous output) or "Text with no charts". In templates and callbacks, the `progressRenderMode` param sets it; the older `showSparklines: false` still gives text with no charts.

@@ -3,7 +3,7 @@
 //-----------------------------------------------------------------------------
 // Summary commands for notes
 // Jonathan Clark
-// Last updated 2026-09-25 for v1.2.0 by @jgclark
+// Last updated 2026-12-28 for v1.3.1 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -131,6 +131,7 @@ export function gatherOccurrences(
  * @param {string} fromDateStr - Start date in YYYY-MM-DD format
  * @param {string} toDateStr - End date in YYYY-MM-DD format
  * @param {OccurrencesToLookFor} occToLookFor - Configuration object specifying which occurrences to gather
+ * @param {boolean} showProgress - Whether to show the progress dialog while scanning (default: true)
  * @returns {Promise<Array<TMOccurrences>>} Array of TMOccurrences objects, one per term being tracked
  */
 export async function gatherOccurrencesAsync(
@@ -138,6 +139,7 @@ export async function gatherOccurrencesAsync(
   fromDateStr: string,
   toDateStr: string,
   occToLookFor: OccurrencesToLookFor,
+  showProgress: boolean = true,
 ): Promise<Array<TMOccurrences>> {
   try {
     const calendarNotesInPeriod = selectCalendarNotesInPeriod(fromDateStr, toDateStr)
@@ -149,13 +151,13 @@ export async function gatherOccurrencesAsync(
     // Side-channel: do not return large arrays from runOnAsyncThread (can hang the Promise).
     let holder: ?Array<TMOccurrences> = null
     await runSyncWorkOnAsyncThread('gatherOccurrences', () => {
-      holder = gatherOccurrencesFromNotesSync(periodString, fromDateStr, toDateStr, occToLookFor, calendarNotesInPeriod, referenceNote)
+      holder = gatherOccurrencesFromNotesSync(periodString, fromDateStr, toDateStr, occToLookFor, calendarNotesInPeriod, referenceNote, showProgress)
       return true
     })
     const result: Array<TMOccurrences> =
       holder != null
         ? holder
-        : gatherOccurrencesFromNotesSync(periodString, fromDateStr, toDateStr, occToLookFor, calendarNotesInPeriod, referenceNote)
+        : gatherOccurrencesFromNotesSync(periodString, fromDateStr, toDateStr, occToLookFor, calendarNotesInPeriod, referenceNote, showProgress)
     if (holder == null) {
       logWarn('gatherOccurrences', 'async result missing; gathered on main thread')
     }
@@ -246,6 +248,7 @@ function reportScanProgress(label: string, index: number, total: number): boolea
  * @param {OccurrencesToLookFor} occToLookFor
  * @param {Array<TNote>} calendarNotesInPeriod
  * @param {?TNote} referenceNote - Checklist reference note, or null
+ * @param {boolean} showProgress - Whether to show the progress dialog (default: true)
  * @returns {Array<TMOccurrences>}
  */
 function gatherOccurrencesFromNotesSync(
@@ -255,6 +258,7 @@ function gatherOccurrencesFromNotesSync(
   occToLookFor: OccurrencesToLookFor,
   calendarNotesInPeriod: Array<TNote>,
   referenceNote: ?TNote,
+  showProgress: boolean = true,
 ): Array<TMOccurrences> {
   let loadingShown = false
   try {
@@ -281,13 +285,13 @@ function gatherOccurrencesFromNotesSync(
       const thisOcc = new TMOccurrences(wantedItem, 'yesno', fromDateStr, toDateStr)
       const noteTotal = calendarNotesInPeriod.length
       const phaseLabel = `Gathering yes/no items (${wantedItem})`
-      if (beginScanPhase(phaseLabel, noteTotal)) loadingShown = true
+      if (showProgress && beginScanPhase(phaseLabel, noteTotal)) loadingShown = true
 
       // For each daily note in the period
       let noteIndex = 0
       for (const n of calendarNotesInPeriod) {
         noteIndex += 1
-        if (reportScanProgress(phaseLabel, noteIndex, noteTotal)) loadingShown = true
+        if (showProgress && reportScanProgress(phaseLabel, noteIndex, noteTotal)) loadingShown = true
         const thisDateStr = getISODateStringFromYYYYMMDD(getDateStringFromCalendarFilename(n.filename))
 
         // Look at hashtags first ...
@@ -344,9 +348,9 @@ function gatherOccurrencesFromNotesSync(
     if ((occToLookFor.GOChecklistRefNote ?? '') !== '') {
       startTime = new Date()
       const checklistLabel = 'Gathering checklist items'
-      if (beginScanPhase(checklistLabel, calendarNotesInPeriod.length)) loadingShown = true
+      if (showProgress && beginScanPhase(checklistLabel, calendarNotesInPeriod.length)) loadingShown = true
       const CompletedChecklistItems = gatherCompletedChecklistItems(calendarNotesInPeriod, fromDateStr, toDateStr, occToLookFor, referenceNote, (index, total) => {
-        if (reportScanProgress(checklistLabel, index, total)) loadingShown = true
+        if (showProgress && reportScanProgress(checklistLabel, index, total)) loadingShown = true
       })
       tmOccurrencesArr = tmOccurrencesArr.concat(CompletedChecklistItems)
       logTimer('gatherOccurrences', startTime, `Gathered CompletedChecklistItems data`)
@@ -369,7 +373,7 @@ function gatherOccurrencesFromNotesSync(
     // Process all hashtags using helper function. Dialog updates once per hashtag, not per note.
     const hashtagLabel = 'Gathering hashtags'
     const hashtagOccurrences = processTerms(combinedHashtags, calendarNotesInPeriod, fromDateStr, toDateStr, true, (termName, termIndex, termTotal) => {
-      if (reportTermProgress(hashtagLabel, termName, termIndex, termTotal)) loadingShown = true
+      if (showProgress && reportTermProgress(hashtagLabel, termName, termIndex, termTotal)) loadingShown = true
     })
     tmOccurrencesArr.push(...hashtagOccurrences)
     logTimer('gatherOccurrences', startTime, `Gathered ${String(combinedHashtags.length)} combinedHashtags`)
@@ -392,7 +396,7 @@ function gatherOccurrencesFromNotesSync(
     // Process all mentions using helper function. Dialog updates once per mention, not per note.
     const mentionLabel = 'Gathering mentions'
     const mentionOccurrences = processTerms(combinedMentions, calendarNotesInPeriod, fromDateStr, toDateStr, false, (termName, termIndex, termTotal) => {
-      if (reportTermProgress(mentionLabel, termName, termIndex, termTotal)) loadingShown = true
+      if (showProgress && reportTermProgress(mentionLabel, termName, termIndex, termTotal)) loadingShown = true
     })
     tmOccurrencesArr.push(...mentionOccurrences)
     logTimer('gatherOccurrences', startTime, `Gathered ${String(combinedMentions.length)} combinedMentions`)
