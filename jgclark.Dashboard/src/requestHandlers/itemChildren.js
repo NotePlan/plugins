@@ -9,6 +9,7 @@
 // only logged: a wrong read-back (e.g. the old type-based block scan that missed indented
 // headings) must never be able to trigger removing lines.
 // Created 2026-12-06 by @dwertheimer & Claude (POC)
+// Last updated 2026-12-27 for v2.8.1 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 import { childBlockToEditableText, detectTaskMarkersFromParas, editableTextToChildLines, effectiveIndentOf, getChildBlock, planChildBlockWrite, sameChildLines } from '../taskChildrenText'
@@ -95,9 +96,10 @@ export async function updateItemChildren(params: TUpdateParams, pluginJson: any)
     const firstChildIndex = parentLineIndex + 1
     const plan = planChildBlockWrite(oldBlock.map((p) => p.rawContent), newLines)
 
-    // 1. Rewrite changed lines in place. rawContent is read-only, and updateParagraph drops .indents on list and quote
-    //    lines (#803), so write each as a 'text' line whose content is the whole raw line,
+    // 1. Rewrite changed lines in place. rawContent is read-only, and before NotePlan v3.23 updateParagraph dropped
+    //    .indents on list and quote lines (#803), so write each as a 'text' line whose content is the whole raw line,
     //    tabs and markdown included, and let NotePlan parse it into its real type.
+    //    Note: #803 is fixed in v3.23 (build 1560). This way of writing still works there, and is needed for older versions.
     if (plan.rewrite.length > 0) {
       const toUpdate = plan.rewrite.map(({ offset, raw }) => {
         const p = oldBlock[offset]

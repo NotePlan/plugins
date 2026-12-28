@@ -1721,7 +1721,9 @@ lineIndex: number;
   /**
    * Paragraph.indents
    * Get/Set the amount of indentations.
-   * WARNING: Long-standing BUG: updateParagraph() keeps .indents for type 'text', and drops it when the line is recognized as 'list' or 'quote' (content starts with `- ` or `> `). See https://github.com/NotePlan/plugins/issues/803, raised 2026-12-04
+   * To change only the indent, set .indents, leave .type alone, and call updateParagraph(): the line keeps its own marker (`- `, `1. `, `> `, etc.).
+   * Note: setting .type = 'text' on a list or quote line removes its marker, but keeps the indent.
+   * Note: before v3.23, updateParagraph() dropped .indents on 'list' and 'quote' lines. Fixed in v3.23 (tested in build 1560). See https://github.com/NotePlan/plugins/issues/803
    */
   indents: number;
   /**
