@@ -151,26 +151,26 @@ export function scheduleItem(origPara: TParagraph, dateStrToAdd: string, newTask
       logDebug('scheduleItem', `- Adding line '${newContent}' to start of active part of note '${displayTitle(destNote)}' using smartAppendPara()`)
       smartAppendPara(destNote, newContent, origType)
     }
-    else if (heading !== '' && newTaskSectionHeadingLevel === 0) {
-      // If the heading exists, then use it, but don't create a new one if it doesn't exist
-      // FIXME: doesn't get here
-      logDebug('scheduleItem', `- Heading ${heading} is wanted, but only if it already exists.`)
-      const wantedHeadingPara = findHeading(destNote, newTaskSectionHeading)
-      if (wantedHeadingPara) {
-        logDebug('scheduleItem', `- Adding line '${newContent}' type '${newType}' under heading ${heading} using addParagraphBelowHeadingTitle()`)
-        destNote.addParagraphBelowHeadingTitle(newContent, newType, heading, true, true)
-      } else {
-        logDebug('scheduleItem', `- Heading '${newTaskSectionHeading}' doesn't exist in note '${displayTitle(destNote)}'. Will add line to start of note using smartPrependPara() instead.`)
-        smartPrependPara(destNote, newContent, origType)
-      }
-    }
     else if (heading === '<<carry forward>>') {
       // Get preceding headings for origPara
       const headingHierarchy = getHeadingHierarchyForThisPara(origPara).reverse()
       logDebug('scheduleItem', `- Calling smartCreateSectionsAndPara() to add line '${newContent}' to '${displayTitle(destNote)}' with headingHierarchy: [${String(headingHierarchy)}]`)
-      const firstHeadingPara = findHeading(originNote, headingHierarchy[0])
-      const firstHeadingLevel = firstHeadingPara?.headingLevel ?? newTaskSectionHeadingLevel
-      smartCreateSectionsAndPara(destNote, newContent, origType, headingHierarchy, firstHeadingLevel)
+      const firstHeadingPara = findHeading(originNote, headingHierarchy.find((h) => h.trim() !== '') ?? '')
+      const firstHeadingLevel = firstHeadingPara?.headingLevel ?? (newTaskSectionHeadingLevel || 2)
+      // A level of 0 means only use headings that already exist
+      smartCreateSectionsAndPara(destNote, newContent, origType, headingHierarchy, firstHeadingLevel, false, newTaskSectionHeadingLevel !== 0)
+    }
+    else if (heading !== '' && newTaskSectionHeadingLevel === 0) {
+      // If the heading exists, then use it, but don't create a new one if it doesn't exist
+      logDebug('scheduleItem', `- Heading ${heading} is wanted, but only if it already exists.`)
+      const wantedHeadingPara = findHeading(destNote, newTaskSectionHeading)
+      if (wantedHeadingPara) {
+        logDebug('scheduleItem', `- Adding line '${newContent}' type '${newType}' under heading ${heading} using addParagraphBelowHeadingTitle()`)
+        destNote.addParagraphBelowHeadingTitle(newContent, newType, wantedHeadingPara.content, true, true)
+      } else {
+        logDebug('scheduleItem', `- Heading '${newTaskSectionHeading}' doesn't exist in note '${displayTitle(destNote)}'. Will add line to start of note using smartPrependPara() instead.`)
+        smartPrependPara(destNote, newContent, origType)
+      }
     } else {
       logDebug('scheduleItem', `- Adding line '${newContent}' type '${newType}' under heading ${heading} using addParagraphBelowHeadingTitle()`)
       destNote.addParagraphBelowHeadingTitle(newContent, newType, heading, true, true)

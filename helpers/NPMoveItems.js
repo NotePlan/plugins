@@ -275,6 +275,11 @@ export function moveItemBetweenCalendarNotes(
     newContent = newContent.replace(new RegExp(escapedRawContent), matchedParaRawContentWithoutDateTags)
     clo(newContent, 'moveItems... newContent after replace=')
 
+    // Note how many copies of the parent line are in destNote already, so we can check later that it has been added
+    const newParentLine = newContent.split('\n')[0].trim()
+    const countParentLines = (note: TNote): number => note.paragraphs.filter((p) => p.rawContent.trim() === newParentLine).length
+    const numCopiesBefore = countParentLines(destNote)
+
     // Add to destNote
     // Handle options for where to insert the new lines (see also NPScheduleItems::scheduleItem())
     if (heading === '<<top of note>>') {
@@ -286,28 +291,31 @@ export function moveItemBetweenCalendarNotes(
       logDebug('moveItemBetweenCalendarNotes', `- Adding line '${newContent}' to start of active part of note '${displayTitle(destNote)}' using smartAppendPara()`)
       smartAppendPara(destNote, newContent, 'text')
     }
+    else if (heading === '<<carry forward>>') {
+      // Get preceding headings for matchedPara. (Blank ones are ignored, as they can't be matched in destNote.)
+      const headingHierarchy = getHeadingHierarchyForThisPara(matchedPara)
+        .reverse()
+        .filter((h) => h.trim() !== '')
+      logDebug('moveItemBetweenCalendarNotes', `- Calling smartCreateSectionsAndPara() for ${String(matchedParaAndChildren.length)} para(s) to '${displayTitle(destNote)}' with headingHierarchy: [${String(headingHierarchy)}]`)
+      if (headingHierarchy.length > 0) {
+        const firstHeadingPara = findHeading(originNote, headingHierarchy[0])
+        const firstHeadingLevel = firstHeadingPara?.headingLevel ?? (newTaskSectionHeadingLevel || 2)
+        // A level of 0 means only use headings that already exist
+        smartCreateSectionsAndPara(destNote, newContent, 'text', headingHierarchy, firstHeadingLevel, false, newTaskSectionHeadingLevel !== 0)
+      } else {
+        logDebug('moveItemBetweenCalendarNotes', `- No heading hierarchy found. So will just add the line to the start of the note.`)
+        smartPrependPara(destNote, newContent, 'text')
+      }
+    }
     else if (heading !== '' && newTaskSectionHeadingLevel === 0) {
       // If the heading exists, then use it, but don't create a new one if it doesn't exist
       logDebug('moveItemBetweenCalendarNotes', `- Heading ${heading} is wanted, but only if it already exists.`)
       const wantedHeadingPara = findHeading(destNote, heading)
       if (wantedHeadingPara) {
         logDebug('moveItemBetweenCalendarNotes', `- Adding line '${newContent}' under heading ${heading} using addParagraphBelowHeadingTitle()`)
-        destNote.addParagraphBelowHeadingTitle(newContent, 'text', heading, true, true)
+        destNote.addParagraphBelowHeadingTitle(newContent, 'text', wantedHeadingPara.content, true, true)
       } else {
         logDebug('moveItemBetweenCalendarNotes', `- Heading '${heading}' doesn't exist in note '${displayTitle(destNote)}'. Will add line to start of note using smartPrependPara() instead.`)
-        smartPrependPara(destNote, newContent, 'text')
-      }
-    }
-    else if (heading === '<<carry forward>>') {
-      // Get preceding headings for matchedPara
-      const headingHierarchy = getHeadingHierarchyForThisPara(matchedPara).reverse()
-      logDebug('moveItemBetweenCalendarNotes', `- Calling smartCreateSectionsAndPara() for ${String(matchedParaAndChildren.length)} para(s) to '${displayTitle(destNote)}' with headingHierarchy: [${String(headingHierarchy)}]`)
-      if (headingHierarchy.length > 0) {
-        const firstHeadingPara = findHeading(originNote, headingHierarchy[0])
-        const firstHeadingLevel = firstHeadingPara?.headingLevel ?? newTaskSectionHeadingLevel
-        smartCreateSectionsAndPara(destNote, newContent, 'text', headingHierarchy, firstHeadingLevel)
-      } else {
-        logDebug('moveItemBetweenCalendarNotes', `- No heading hierarchy found. So will just add the line to the start of the note.`)
         smartPrependPara(destNote, newContent, 'text')
       }
     }
@@ -344,7 +352,14 @@ export function moveItemBetweenCalendarNotes(
       }
     }
 
-    // Assuming that's not thrown an error, now remove from originNote
+    // Only remove from originNote if the item has definitely been added, as otherwise it would be lost
+    if (countParentLines(destNote) <= numCopiesBefore) {
+      const refreshedDestNote = DataStore.updateCache(destNote, false)
+      if (!refreshedDestNote || countParentLines(refreshedDestNote) <= numCopiesBefore) {
+        logError('moveItemBetweenCalendarNotes', `- Couldn't find {${newParentLine}} in '${displayTitle(destNote)}' after adding it, so leaving the original in '${displayTitle(originNote)}'`)
+        return false
+      }
+    }
     logDebug('moveItemBetweenCalendarNotes', `- Removing line(s) from '${displayTitle(originNote)}'`)
     originNote.removeParagraphs(matchedParaAndChildren)
 

@@ -461,8 +461,51 @@ export function smartPrependParas(note: CoreNoteFields, paraTextArr: Array<strin
 }
 
 /**
+ * Find which of a hierarchy of headings already exist in a note. Blank headings in the note are never matched.
+ * An exact match is preferred to one that only differs in case. Trailing fold ellipses are ignored.
+ * A sub-heading only matches within the section of its parent, so the same sub-heading under a different parent isn't used by mistake.
+ * The exception is when the parent is an H1, as that's normally the note's title, which will differ between notes.
+ * @author @jgclark with Claude
+ * @param {CoreNoteFields} note
+ * @param {Array<string>} headingArray - from highest level to lowest
+ * @param {number} firstHeadingLevel - level of the first heading
+ * @returns {Array<TParagraph | null>} parallel array to headingArray, with null for any that don't exist
+ */
+function findHeadingHierarchyInNote(note: CoreNoteFields, headingArray: Array<string>, firstHeadingLevel: number): Array<TParagraph | null> {
+  const paras = note.paragraphs
+  const found: Array<TParagraph | null> = []
+  headingArray.forEach((heading, i) => {
+    const wanted = stripFoldedHeadingEllipsis(heading)
+    const bestMatch = (candidates: $ReadOnlyArray<TParagraph>): TParagraph | null => {
+      const titles = candidates.filter((p) => p.type === 'title' && stripFoldedHeadingEllipsis(p.content) !== '')
+      return (
+        titles.find((p) => stripFoldedHeadingEllipsis(p.content) === wanted) ??
+        titles.find((p) => stripFoldedHeadingEllipsis(p.content).toLowerCase() === wanted.toLowerCase()) ??
+        null
+      )
+    }
+    if (i === 0) {
+      found.push(bestMatch(paras))
+      return
+    }
+    const parent = found[i - 1]
+    let match: TParagraph | null = null
+    if (parent) {
+      const parentIndex = parent.lineIndex
+      const parentLevel = parent.headingLevel ?? 1
+      const sectionLength = paras.slice(parentIndex + 1).findIndex((p) => p.type === 'title' && (p.headingLevel ?? 1) <= parentLevel)
+      match = bestMatch(paras.slice(parentIndex + 1, sectionLength === -1 ? paras.length : parentIndex + 1 + sectionLength))
+    }
+    if (!match && firstHeadingLevel + i - 1 === 1) match = bestMatch(paras)
+    found.push(match)
+  })
+  return found
+}
+
+/**
  * Add a new paragraph and preceding heading(s) to a note. If the headings already exist, then don't add them again, but insert the paragraph after the existing headings.
- * @test in jgclark.QuickCapture/index.js
+ * Note: blank headings in headingArray are ignored. See findHeadingHierarchyInNote() for how existing headings are matched.
+ * @test in jgclark.QuickCapture/index.js, and helpers/__tests__/NPMoveItems.test.js
  *
  * @param {TNote} destNote
  * @param {string} paraText
@@ -470,6 +513,7 @@ export function smartPrependParas(note: CoreNoteFields, paraTextArr: Array<strin
  * @param {Array<string>} headingArray - the headings from H1 (or H2) downwards
  * @param {number} firstHeadingLevel - the level of the first heading given (1, 2, 3, etc.)
  * @param {boolean?} shouldAppend? - whether to append the paragraph after the headings or not. (Default: false)
+ * @param {boolean} createMissingHeadings? - if false, then use the lowest heading in the hierarchy that already exists, or the start of the note if none do (default: true)
  */
 export function smartCreateSectionsAndPara(
   destNote: TNote,
@@ -478,59 +522,72 @@ export function smartCreateSectionsAndPara(
   headingArray: Array<string>,
   firstHeadingLevel: number,
   shouldAppend: boolean = false,
+  createMissingHeadings: boolean = true,
 ): void {
   try {
-    // Work out which of the given headings already exist.
-    // Form a parallel array of existing headings, with empty strings for any that don't exist.
-    const existingHeadingParas: Array<TParagraph | string> = []
-    let notExistingHeadings = 0
-    for (const h of headingArray) {
-      const existingHeading = findHeading(destNote, h)
-      if (existingHeading) {
-        existingHeadingParas.push(existingHeading)
-      } else {
-        // Heading doesn't exist, so add an empty string to the array
-        existingHeadingParas.push('')
-        notExistingHeadings++
-      }
-    }
+    // Ignore blank headings, as they can never be matched, and so would be added again on every call
+    const headings = headingArray.filter((h) => stripFoldedHeadingEllipsis(h ?? '') !== '')
 
-    logDebug('paragraph/smartCreateSectionsAndPara', `existingHeadingParas: [${String(existingHeadingParas.map((p) => p.content || ''))}]`)
-    let latestInsertionLineIndex = findStartOfActivePartOfNote(destNote)
+    // Note: call this before reading paragraphs, as it can add a line to an empty note
+    const startOfActive = findStartOfActivePartOfNote(destNote)
+    const parasBefore = destNote.paragraphs
+    const existingHeadingParas = findHeadingHierarchyInNote(destNote, headings, firstHeadingLevel)
+    logDebug('paragraph/smartCreateSectionsAndPara', `existingHeadingParas: [${String(existingHeadingParas.map((p) => p?.content ?? ''))}]`)
 
-    // Now use insertHeading() to add any headings that don't already exist
-    if (notExistingHeadings > 0) {
-      // Get start of active part of note
-      // Add the headings
-      for (let i = 0; i < existingHeadingParas.length; i++) {
-        if (typeof existingHeadingParas[i] !== 'string') {
-          const thisHeadingPara = existingHeadingParas[i]
-          latestInsertionLineIndex = thisHeadingPara.lineIndex + 1
-          logDebug(
-            'paragraph/smartCreateSectionsAndPara',
-            `noting existing heading "${thisHeadingPara.content}" at line ${String(latestInsertionLineIndex - 1)} level ${String(thisHeadingPara.headingLevel)}`,
-          )
+    // The heading to add the para under: its text as it is in destNote, and its line
+    let targetHeading = ''
+    let targetLineIndex = NaN
+
+    if (createMissingHeadings) {
+      let latestInsertionLineIndex = startOfActive
+      const insertedAt: Array<number> = []
+      // Allow for any headings added above a line since we read its lineIndex
+      const currentLineIndex = (originalLineIndex: number): number =>
+        insertedAt.reduce((lineIndex, inserted) => (inserted <= lineIndex ? lineIndex + 1 : lineIndex), originalLineIndex)
+      for (let i = 0; i < headings.length; i++) {
+        const thisHeadingPara = existingHeadingParas[i]
+        if (thisHeadingPara) {
+          targetLineIndex = currentLineIndex(thisHeadingPara.lineIndex)
+          targetHeading = thisHeadingPara.content
+          // Any new sub-heading needs to go after the lines directly under this heading, otherwise it would take them over
+          let endOfOwnLines = thisHeadingPara.lineIndex + 1
+          while (endOfOwnLines < parasBefore.length && parasBefore[endOfOwnLines].type !== 'title') endOfOwnLines++
+          while (endOfOwnLines > thisHeadingPara.lineIndex + 1 && parasBefore[endOfOwnLines - 1].type === 'empty') endOfOwnLines--
+          latestInsertionLineIndex = currentLineIndex(endOfOwnLines)
         } else {
           // Heading doesn't exist, so add it
-          let insertionIndex = 0
-          if (shouldAppend) {
-            insertionIndex = findEndOfActivePartOfNote(destNote) + 1
-          } else {
-            insertionIndex = latestInsertionLineIndex
-          }
-          const thisHeadingLevel = asValidHeadingLevel(firstHeadingLevel + i)
-          destNote.insertHeading(headingArray[i], insertionIndex, thisHeadingLevel) // add the heading
-          logDebug('paragraph/smartCreateSectionsAndPara', `added heading "${headingArray[i]}" at line ${String(insertionIndex)} level ${String(firstHeadingLevel + i)}`)
-          latestInsertionLineIndex = insertionIndex + 1
+          targetLineIndex = shouldAppend ? findEndOfActivePartOfNote(destNote) + 1 : latestInsertionLineIndex
+          targetHeading = headings[i]
+          destNote.insertHeading(targetHeading, targetLineIndex, asValidHeadingLevel(firstHeadingLevel + i))
+          insertedAt.push(targetLineIndex)
+          logDebug('paragraph/smartCreateSectionsAndPara', `added heading "${targetHeading}" at line ${String(targetLineIndex)} level ${String(firstHeadingLevel + i)}`)
+          latestInsertionLineIndex = targetLineIndex + 1
         }
       }
     } else {
-      logDebug('paragraph/smartCreateSectionsAndPara', `all existingHeadingParas found, so only need to add the paragraph`)
+      for (const p of existingHeadingParas) {
+        if (p) {
+          targetHeading = p.content
+          targetLineIndex = p.lineIndex
+        }
+      }
     }
 
-    // Finally add the paragraph in the section of the last heading in headingArray. ShouldAppend determines whether to add it at the start or end of that section.
-    destNote.addParagraphBelowHeadingTitle(paraText, paragraphType, headingArray[headingArray.length - 1], shouldAppend, false)
-    logDebug('paragraph/smartCreateSectionsAndPara', `inserting para after heading "${headingArray[headingArray.length - 1]}" (i.e. line ${String(latestInsertionLineIndex + 1)})`)
+    // Finally add the paragraph in the section of the lowest heading. ShouldAppend determines whether to add it at the start or end of that section.
+    if (targetHeading === '') {
+      logDebug('paragraph/smartCreateSectionsAndPara', `no heading to use, so adding para to ${shouldAppend ? 'end' : 'start'} of note`)
+      if (shouldAppend) {
+        smartAppendPara(destNote, paraText, paragraphType)
+      } else {
+        smartPrependPara(destNote, paraText, paragraphType)
+      }
+    } else if (shouldAppend) {
+      destNote.addParagraphBelowHeadingTitle(paraText, paragraphType, targetHeading, true, false)
+    } else {
+      // Use line index not heading title, as the title can be in the note more than once, or be folded
+      destNote.insertParagraph(paraText, targetLineIndex + 1, paragraphType)
+    }
+    logDebug('paragraph/smartCreateSectionsAndPara', `added para under heading "${targetHeading}"`)
   } catch (err) {
     logError('paragraph/smartCreateSectionsAndPara', err.message)
   }
@@ -869,6 +926,7 @@ export function findHeadingStartsWith(note: CoreNoteFields, headingToFind: strin
     const para = paragraphs.find(
       (paragraph) =>
         paragraph.type === 'title' &&
+        paragraph.content.trim() !== '' && // otherwise a blank heading matches everything
         (paragraph.content.toLowerCase().startsWith(headingToFindLC) ||
           headingToFindLC === paragraph.content.toLowerCase() ||
           headingToFindLC.startsWith(paragraph.content.toLowerCase())),
