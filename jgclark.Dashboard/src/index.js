@@ -2,7 +2,7 @@
 // ----------------------------------------------------------------------------
 // Dashboard plugin for NotePlan
 // Jonathan Clark
-// Last updated 2026-12-23 for v2.8.0.b8 by @dwertheimer with Claude
+// Last updated 2026-12-28 for v2.8.1 by @jgclark with Claude
 // ----------------------------------------------------------------------------
 
 /**
@@ -71,7 +71,6 @@ export { openDemoProjectDialog, openDemoReminderDialog, openDemoTaskDialog } fro
 export { onMessageFromHTMLView } from './routeRequestsFromReact.js'
 
 export {
-  // onUpdateOrInstall, // Note: a more specialised version of this is below
   init,
   onSettingsUpdated,
   versionCheck,
