@@ -15,7 +15,6 @@ import { getActivePerspectiveNameSync, getCurrentlyAllowedFolders } from './pers
 import { normalizePreferredWindowType } from './preferredWindowType'
 import { parseSettings, validateAndFlattenMessageObject } from './shared'
 import type { ValidatedData } from './shared'
-import { getChildBlock } from './taskChildrenText'
 import type {
   MessageDataObject,
   TActionButton,
@@ -62,7 +61,7 @@ import { getFrontmatterAttributes } from '@helpers/NPFrontMatter'
 import { getNoteFromFilename, getReferencedParagraphs } from '@helpers/NPnote'
 import { usersVersionHas } from '@helpers/NPVersions'
 import { getIndentLevelFromRawContent } from '@helpers/paragraph'
-import { getParentTaskPara } from '@helpers/parentsAndChildren'
+import { getChildBlock, getParentTaskPara } from '@helpers/parentsAndChildren'
 import { caseInsensitiveStartsWith, caseInsensitiveSubstringArrayIncludes } from '@helpers/search'
 import { getNumericPriorityFromPara } from '@helpers/sorting'
 import { eliminateDuplicateParagraphs } from '@helpers/syncedCopies'
@@ -1175,6 +1174,8 @@ export function makeDashboardParas(origParas: Array<TParagraph>, checkForPriorit
     const timer = new Date()
     // Refresh-scoped cache so duplicate wiki-link titles across paras only hit DataStore once
     const linkedNoteIconCache: Map<string, TLinkedNoteIconInfo> = new Map()
+    // Read each note's lines only once, as it can take 10ms+ on long notes
+    const noteParasCache: Map<string, $ReadOnlyArray<TParagraph>> = new Map()
 
     const dashboardParas: Array<TParagraphForDashboard> = origParas.reduce((acc: Array<TParagraphForDashboard>, p: TParagraph) => {
       if (!p) {
@@ -1195,8 +1196,10 @@ export function makeDashboardParas(origParas: Array<TParagraph>, checkForPriorit
       if (note) {
         // Note: seems to be a quick operation (1ms), but leaving a timer for now to indicate if >10ms
         // Uses indents in the note's current lines, not p.children(), which can be wrong after other edits to the note (see Issue #800).
-        const hasChild = getChildBlock(p, note.paragraphs ?? []).length > 0
-        const parentTask = getParentTaskPara(p, note)
+        const noteParas = noteParasCache.get(note.filename) ?? note.paragraphs ?? []
+        noteParasCache.set(note.filename, noteParas)
+        const hasChild = getChildBlock(p, noteParas).length > 0
+        const parentTask = getParentTaskPara(p, note, noteParas)
         const isAChild = parentTask != null
 
         if (checkForPriorityDelta) {

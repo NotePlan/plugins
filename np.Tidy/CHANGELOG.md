@@ -5,6 +5,7 @@ See Plugin [README](https://noteplan.co/plugins/np.Tidy) for full details on the
 ## [1.23.0] - 2026-11-30 @jgclark
 
 - new **/List duplicate headings** command: creates/updates a note listing notes that repeat a heading inside the same section. (Two identical H2s under the same parent count. Two identical H3s count only when they sit under the same H2. The same heading under two different parents does not count, including when those parents share a name. Blank headings are skipped. Headings after `## Done` or `## Cancelled` are ignored.) For each duplicate pseudo-buttons are given to **Open** or **Combine here.** Master command "/Tidy Up" can run it when "Run '/List duplicate headings' command?" is turned on.
+- fix: **/Move top-level tasks to heading** now also moves any empty bullets indented under a task, rather than leaving them behind. dev: now uses new helper `getAllChildrenOfPara()`, rather than `Paragraph.children()`.
 
 ## [1.22.1] - 2026-11-18 @jgclark
 

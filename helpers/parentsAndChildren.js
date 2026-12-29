@@ -2,6 +2,7 @@
 // -----------------------------------------------------------------
 // Helpers for working with children/parent paragraphs in a note.
 // TODO: finish moving getParaAndAllChildren, isAChildPara from blocks in here.
+// Last updated 2026-12-29 by @jgclark with Claude
 // -----------------------------------------------------------------
 
 import { TASK_TYPES } from './sorting'
@@ -10,6 +11,14 @@ import { clo, JSP, logDebug, logError, logInfo, logWarn, logTimer, timer } from 
 export type ParentParagraphs = {
   parent: TParagraph,
   children: Array<TParagraph>,
+}
+
+/** Minimal shape of a paragraph that these helpers need (TParagraph and TParagraphForDashboard both fit). */
+export interface TChildLineSource {
+  +type: string;
+  +rawContent: string;
+  +indents?: number;
+  +lineIndex: number;
 }
 
 /**
@@ -154,12 +163,13 @@ export function getIndentedNonTaskLinesUnderPara(para: TParagraph, paragraphs: A
  * and accept the first task/checklist of any open/done/cancelled type with a smaller indent.
  * @param {TParagraph} thisPara
  * @param {TNote} thisNote
+ * @param {$ReadOnlyArray<TParagraph>?} noteParas - thisNote.paragraphs, if already read. (Reading it is slow on long notes.)
  * @returns {?TParagraph}
  */
-export function getParentTaskPara(thisPara: TParagraph, thisNote: TNote): ?TParagraph {
+export function getParentTaskPara(thisPara: TParagraph, thisNote: TNote, noteParas?: $ReadOnlyArray<TParagraph>): ?TParagraph {
   try {
     const thisLineIndex = thisPara.lineIndex
-    const allParas = thisNote.paragraphs ?? []
+    const allParas = noteParas ?? thisNote.paragraphs ?? []
     if (allParas.length === 0) {
       logWarn('getParentTaskPara', `-> no note paras found for '${thisNote.filename}'. Ignore this if running in demo mode.`)
       return null
@@ -189,6 +199,93 @@ export function isAChildPara(thisPara: TParagraph, thisNote: TNote): boolean {
 }
 
 /**
+ * Indent level of a line, taking the larger of the API's .indents and the leading tabs/spaces in rawContent.
+ * (The API sometimes reports 0 for an indented line. See makeDashboardParas.)
+ * Note: also used in React WebViews, so no NotePlan API calls in here.
+ * @param {TChildLineSource} p
+ * @returns {number}
+ */
+export function effectiveIndentOf(p: TChildLineSource): number {
+  const fromApi = typeof p.indents === 'number' ? p.indents : 0
+  return Math.max(fromApi, indentLevelOfText(p.rawContent ?? ''))
+}
+
+/**
+ * Indent level from leading whitespace: a tab is one level, and so are 2 spaces (same rule as getIndentLevelFromRawContent).
+ * Note: also used in React WebViews, so no NotePlan API calls in here.
+ * @param {string} text
+ * @returns {number}
+ */
+export function indentLevelOfText(text: string): number {
+  let level = 0
+  let i = 0
+  while (i < text.length) {
+    if (text[i] === '\t') {
+      level++
+      i++
+    } else if (text[i] === ' ') {
+      let spaces = 0
+      while (i < text.length && text[i] === ' ') {
+        spaces++
+        i++
+      }
+      level += Math.floor(spaces / 2)
+    } else {
+      break
+    }
+  }
+  return level
+}
+
+/**
+ * The contiguous block of lines under a parent line: every following line indented deeper than the parent,
+ * stopping at the first line that is not, or at a blank line.
+ * A blank line that has its own indent (only tabs) also stops it, unless includeIndentedBlanks is set. Paragraph.children()
+ * carries on past those, so set it for callers that move or copy a whole block.
+ * Indent decides, not type: NotePlan parses an indented `# Heading` as type 'title' (and could an indented `---`
+ * as 'separator'), and those are still children. An unindented heading or separator ends the block by its indent.
+ * Includes grandchildren, in note order.
+ * Unlike Paragraph.children(), this doesn't depend on contentRange, so isn't wrong after other edits to the note (Issue #800).
+ * Note: no NotePlan API calls in here, so it can be used in React WebViews.
+ * Originally in jgclark.Dashboard/src/taskChildrenText.js, by @dwertheimer & Claude.
+ * @tests in jest file
+ * @param {TChildLineSource} parent
+ * @param {Array<TChildLineSource>} allParas - ALL paragraphs of the note, in lineIndex order (not a filtered list, as lines are found by lineIndex)
+ * @param {boolean} includeIndentedBlanks - treat a blank line indented deeper than the parent as part of the block (default: false)
+ * @returns {Array<TChildLineSource>}
+ */
+export function getChildBlock<T: TChildLineSource>(parent: TChildLineSource, allParas: $ReadOnlyArray<T>, includeIndentedBlanks: boolean = false): Array<T> {
+  const parentIndent = effectiveIndentOf(parent)
+  const block: Array<T> = []
+  for (let i = parent.lineIndex + 1; i < allParas.length; i++) {
+    const p = allParas[i]
+    if (!p || effectiveIndentOf(p) <= parentIndent) break
+    if (!includeIndentedBlanks && (p.type === 'empty' || (p.rawContent ?? '').trim() === '')) break
+    block.push(p)
+  }
+  return block
+}
+
+/**
+ * Get all the lines indented under a paragraph (including [great]grandchildren), in note order.
+ * Works from the indents of the note's current lines, as Paragraph.children() can miss lines, or return the wrong ones,
+ * after other edits to the note (see Issue #800). It also includes empty bullets, which children() leaves out.
+ * If the paragraph isn't found at its lineIndex in those lines, falls back to Paragraph.children().
+ * @tests in jest file
+ * @param {TParagraph} para
+ * @param {$ReadOnlyArray<TParagraph>?} noteParas - ALL paragraphs of its note, if already read. (Reading them is slow on long notes.) Default: para.note.paragraphs
+ * @returns {Array<TParagraph>}
+ */
+export function getAllChildrenOfPara(para: TParagraph, noteParas?: ?$ReadOnlyArray<TParagraph>): Array<TParagraph> {
+  const allParas = noteParas ?? para.note?.paragraphs
+  const paraInNote = allParas?.[para.lineIndex]
+  if (allParas && paraInNote && paraInNote.lineIndex === para.lineIndex && paraInNote.rawContent === para.rawContent) {
+    return getChildBlock(para, allParas, true)
+  }
+  return [...(para.children() ?? [])]
+}
+
+/**
  * Get the child (indented) paragraphs of a given 'parent' paragraph (including [great]grandchildren).
  * (JGC doesn't know enough to make jest tests for this.)
  * Note: Copy from blocks.js
@@ -198,8 +295,8 @@ export function isAChildPara(thisPara: TParagraph, thisNote: TNote): boolean {
  */
 export function getParaAndAllChildren(parentPara: TParagraph): Array<TParagraph> {
   clo(parentPara, 'getParaAndAllChildren() starting with parentPara=')
-  const allChildren = parentPara.children()
-  if (!allChildren || allChildren.length === 0) {
+  const allChildren = getAllChildrenOfPara(parentPara)
+  if (allChildren.length === 0) {
     logDebug('blocks/getParaAndAllChildren', `No child paragraphs found`)
     return [parentPara]
   }
@@ -225,20 +322,30 @@ export function getParaAndAllChildren(parentPara: TParagraph): Array<TParagraph>
 
 /**
  * Returns an array of all "open" paragraphs and their children without duplicates.
- * Children will adhere to the NotePlan API definition of children()
  * Only tasks can have children, but any paragraph indented underneath a task
  * can be a child of the task. This includes bullets, tasks, quotes, text.
- * Children are counted until a blank line, HR, title, or another item at the
- * same level as the parent task. So for items to be counted as children, they
- * need to be contiguous vertically.
- * @param {Array<TParagraph>} paragraphs - The initial array of paragraphs.
+ * Children are counted until a blank line, or another item at the same level as the
+ * parent task. So for items to be counted as children, they need to be contiguous vertically.
+ * Children with no content (e.g. empty bullets) are left out.
+ * @tests in jest file
+ * @param {Array<TParagraph>} paragraphs - The initial array of paragraphs. Can be a filtered list.
  * @return {Array<TParagraph>} - The new array containing all unique "open" paragraphs and their children in lineIndex order.
  */
-export const getOpenTasksAndChildren = (paragraphs: Array<TParagraph>): Array<TParagraph> => [
-  ...new Map(
-    paragraphs
-      .filter((p) => p.type === 'open') // Filter paragraphs with type "open"
-      .flatMap((p) => [p, ...(p.children() ?? [])]) // Flatten the array of paragraphs and their children
-      .map((p) => [p.lineIndex, p]), // Map each paragraph to a [lineIndex, paragraph] pair
-  ).values(),
-] // Extract the values (unique paragraphs) from the Map and spread into an array
+export const getOpenTasksAndChildren = (paragraphs: Array<TParagraph>): Array<TParagraph> => {
+  // Read each note's lines only once, as it is slow on long notes
+  const parasByFilename: Map<string, ?$ReadOnlyArray<TParagraph>> = new Map()
+  const getNoteParas = (p: TParagraph): ?$ReadOnlyArray<TParagraph> => {
+    const filename = p.filename ?? ''
+    if (filename === '') return p.note?.paragraphs
+    if (!parasByFilename.has(filename)) parasByFilename.set(filename, p.note?.paragraphs)
+    return parasByFilename.get(filename)
+  }
+  return [
+    ...new Map(
+      paragraphs
+        .filter((p) => p.type === 'open') // Filter paragraphs with type "open"
+        .flatMap((p) => [p, ...getAllChildrenOfPara(p, getNoteParas(p)).filter((c) => c.content.trim() !== '')]) // Flatten the array of paragraphs and their children
+        .map((p) => [p.lineIndex, p]), // Map each paragraph to a [lineIndex, paragraph] pair
+    ).values(),
+  ] // Extract the values (unique paragraphs) from the Map and spread into an array
+}

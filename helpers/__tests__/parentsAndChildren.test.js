@@ -1,4 +1,4 @@
-/* global describe, expect, test, beforeAll, beforeEach, it */
+/* global describe, expect, test, beforeAll, beforeEach, it, jest */
 import { CustomConsole } from '@jest/console' // see note below
 import * as pac from '../parentsAndChildren'
 import { clo, logDebug, logInfo } from '../dev'
@@ -380,6 +380,128 @@ describe('getChildParas', () => {
     const result6 = pac.getChildParas(paras5[2], paras5, false)
     expect(result6.length).toEqual(1)
     expect(result6[0].lineIndex).toEqual(7)
+  })
+})
+
+describe('getChildBlock()', () => {
+  function paras(lines) {
+    return lines.map(([type, raw], i) => ({ type, rawContent: raw, indents: (raw.match(/^\t*/) ?? [''])[0].length, lineIndex: i }))
+  }
+  const note = paras([
+    ['title', '# Note'],
+    ['open', '* parent'],
+    ['text', '\tcomment'],
+    ['open', '\t* child task'],
+    ['list', '\t\t- grandchild'],
+    ['open', '* sibling'],
+    ['text', '\tsibling child'],
+    ['empty', ''],
+    ['text', '\tafter blank'],
+  ])
+  test('takes the contiguous deeper-indented lines, grandchildren included', () => {
+    expect(pac.getChildBlock(note[1], note).map((p) => p.lineIndex)).toEqual([2, 3, 4])
+  })
+  test('stops at a blank line', () => {
+    expect(pac.getChildBlock(note[5], note).map((p) => p.lineIndex)).toEqual([6])
+  })
+  test('a child line has its own children', () => {
+    expect(pac.getChildBlock(note[3], note).map((p) => p.lineIndex)).toEqual([4])
+  })
+  test('none when the next line is not indented', () => {
+    expect(pac.getChildBlock(note[4], note)).toEqual([])
+  })
+  test('an indented heading is a child (NotePlan types it as title), an unindented one ends the block', () => {
+    const n = paras([
+      ['open', '* parent'],
+      ['title', '\t# Heading 1'],
+      ['open', '\t* Todo'],
+      ['title', '# Next section'],
+    ])
+    expect(pac.getChildBlock(n[0], n).map((p) => p.lineIndex)).toEqual([1, 2])
+  })
+  test('uses rawContent indent when the API says 0', () => {
+    const bad = [
+      { type: 'open', rawContent: '* p', indents: 0, lineIndex: 0 },
+      { type: 'text', rawContent: '\tc', indents: 0, lineIndex: 1 },
+    ]
+    expect(pac.getChildBlock(bad[0], bad).length).toBe(1)
+  })
+  test('an indented blank line ends the block, unless includeIndentedBlanks is set', () => {
+    const n = paras([
+      ['open', '* parent'],
+      ['open', '\t* a'],
+      ['empty', '\t'],
+      ['open', '\t* b'],
+      ['empty', ''],
+      ['open', '\t* after blank'],
+    ])
+    expect(pac.getChildBlock(n[0], n).map((p) => p.lineIndex)).toEqual([1])
+    expect(pac.getChildBlock(n[0], n, true).map((p) => p.lineIndex)).toEqual([1, 2, 3])
+  })
+})
+
+describe('children worked out from the lines of the note', () => {
+  // children() always gives a wrong answer here, to show whether it has been used
+  const makeNote = (lines, filename = 'Test.md') => {
+    const note = { filename, paragraphs: [] }
+    note.paragraphs = lines.map(([type, rawContent], lineIndex) => {
+      const para = { type, rawContent, content: rawContent.trim().replace(/^[*-] ?/, ''), indents: rawContent.match(/^\t*/)[0].length, lineIndex, filename, children: () => [{ content: 'WRONG', lineIndex: 99 }] }
+      // Not enumerable, as otherwise logging the paragraph fails on the circular reference
+      Object.defineProperty(para, 'note', { value: note })
+      return para
+    })
+    return note
+  }
+  const lines = [
+    ['open', '* parent'],
+    ['open', '\t* child'],
+    ['list', '\t- '],
+    ['text', '\t\tgrandchild'],
+    ['empty', '\t'],
+    ['done', '\t* done child'],
+    ['open', '* sibling'],
+    ['empty', ''],
+    ['text', '\tnot a child'],
+  ]
+  const indexes = (paras) => paras.map((p) => p.lineIndex)
+
+  test('getAllChildrenOfPara() includes empty bullets, and carries on past indented blank lines', () => {
+    const { paragraphs } = makeNote(lines)
+    expect(indexes(pac.getAllChildrenOfPara(paragraphs[0]))).toEqual([1, 2, 3, 4, 5])
+    expect(pac.getAllChildrenOfPara(paragraphs[6])).toEqual([])
+  })
+
+  test('getAllChildrenOfPara() uses the lines passed to it', () => {
+    const stale = makeNote([['open', '* parent'], ['open', '* sibling']]).paragraphs[0]
+    expect(indexes(pac.getAllChildrenOfPara(stale, makeNote(lines).paragraphs))).toEqual([1, 2, 3, 4, 5])
+  })
+
+  test('getAllChildrenOfPara() falls back to children() when the line has moved, or there is no note', () => {
+    const { paragraphs } = makeNote(lines)
+    expect(indexes(pac.getAllChildrenOfPara({ ...paragraphs[0], lineIndex: 3 }, paragraphs))).toEqual([99])
+    expect(indexes(pac.getAllChildrenOfPara({ ...paragraphs[0], note: undefined }))).toEqual([99])
+    expect(pac.getAllChildrenOfPara({ ...paragraphs[0], note: undefined, children: () => undefined })).toEqual([])
+  })
+
+  test('getParaAndAllChildren() returns the parent, then its children', () => {
+    const { paragraphs } = makeNote(lines)
+    expect(indexes(pac.getParaAndAllChildren(paragraphs[0]))).toEqual([0, 1, 2, 3, 4, 5])
+    expect(indexes(pac.getParaAndAllChildren(paragraphs[6]))).toEqual([6])
+  })
+
+  test('getOpenTasksAndChildren() works from a filtered list, and leaves out lines with no content', () => {
+    const { paragraphs } = makeNote(lines)
+    const filtered = paragraphs.filter((p) => p.content.trim() !== '')
+    expect(indexes(pac.getOpenTasksAndChildren(filtered))).toEqual([0, 1, 3, 5, 6])
+  })
+
+  test('getOpenTasksAndChildren() reads the lines of a note only once', () => {
+    const note = makeNote(lines)
+    const { paragraphs } = note
+    const getter = jest.fn(() => paragraphs)
+    Object.defineProperty(note, 'paragraphs', { get: getter })
+    pac.getOpenTasksAndChildren(paragraphs)
+    expect(getter).toHaveBeenCalledTimes(1)
   })
 })
 

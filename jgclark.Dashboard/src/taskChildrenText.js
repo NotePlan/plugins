@@ -3,76 +3,12 @@
 // Pure helpers for the lines indented under a task ("children"), shown and edited
 // as one block of text in the task dialog. Used by both the plugin (request
 // handlers) and the React dialog, so no NotePlan API calls in here.
+// Finding those lines is done by getChildBlock() in @helpers/parentsAndChildren.
 // Created 2026-12-06 by @dwertheimer & Claude (POC)
+// Last updated 2026-12-29 for v2.8.1 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
-/** Minimal shape of a paragraph that these helpers need (TParagraph and TParagraphForDashboard both fit). */
-export interface TChildLineSource {
-  +type: string;
-  +rawContent: string;
-  +indents?: number;
-  +lineIndex: number;
-}
-
-
-/**
- * Indent level of a line, taking the larger of the API's .indents and the leading tabs/spaces in rawContent.
- * (The API sometimes reports 0 for an indented line. See makeDashboardParas.)
- * @param {TChildLineSource} p
- * @returns {number}
- */
-export function effectiveIndentOf(p: TChildLineSource): number {
-  const fromApi = typeof p.indents === 'number' ? p.indents : 0
-  return Math.max(fromApi, indentLevelOfText(p.rawContent ?? ''))
-}
-
-/**
- * Indent level from leading whitespace: a tab is one level, and so are 2 spaces (same rule as getIndentLevelFromRawContent).
- * @param {string} text
- * @returns {number}
- */
-export function indentLevelOfText(text: string): number {
-  let level = 0
-  let i = 0
-  while (i < text.length) {
-    if (text[i] === '\t') {
-      level++
-      i++
-    } else if (text[i] === ' ') {
-      let spaces = 0
-      while (i < text.length && text[i] === ' ') {
-        spaces++
-        i++
-      }
-      level += Math.floor(spaces / 2)
-    } else {
-      break
-    }
-  }
-  return level
-}
-
-/**
- * The contiguous block of lines under a parent line: every following line indented deeper than the parent,
- * stopping at the first line that is not, or at a blank line.
- * Indent decides, not type: NotePlan parses an indented `# Heading` as type 'title' (and could an indented `---`
- * as 'separator'), and those are still children. An unindented heading or separator ends the block by its indent.
- * Includes grandchildren, in note order.
- * @param {TChildLineSource} parent
- * @param {Array<TChildLineSource>} allParas - all paragraphs of the note, in lineIndex order
- * @returns {Array<TChildLineSource>}
- */
-export function getChildBlock<T: TChildLineSource>(parent: TChildLineSource, allParas: $ReadOnlyArray<T>): Array<T> {
-  const parentIndent = effectiveIndentOf(parent)
-  const block: Array<T> = []
-  for (let i = parent.lineIndex + 1; i < allParas.length; i++) {
-    const p = allParas[i]
-    if (!p || p.type === 'empty' || (p.rawContent ?? '').trim() === '') break
-    if (effectiveIndentOf(p) <= parentIndent) break
-    block.push(p)
-  }
-  return block
-}
+import { effectiveIndentOf, indentLevelOfText, type TChildLineSource } from '@helpers/parentsAndChildren'
 
 /**
  * Turn the child lines into the text shown in the dialog's editor: one line each, with indents relative to the

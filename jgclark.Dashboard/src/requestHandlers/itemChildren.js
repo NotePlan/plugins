@@ -9,13 +9,14 @@
 // only logged: a wrong read-back (e.g. the old type-based block scan that missed indented
 // headings) must never be able to trigger removing lines.
 // Created 2026-12-06 by @dwertheimer & Claude (POC)
-// Last updated 2026-12-27 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-29 for v2.8.1 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
-import { childBlockToEditableText, detectTaskMarkersFromParas, editableTextToChildLines, effectiveIndentOf, getChildBlock, planChildBlockWrite, sameChildLines } from '../taskChildrenText'
+import { childBlockToEditableText, detectTaskMarkersFromParas, editableTextToChildLines, planChildBlockWrite, sameChildLines } from '../taskChildrenText'
 import type { RequestResponse } from './addTaskToNote'
 import { logDebug, logError, logWarn } from '@helpers/dev'
 import { getNoteFromFilename } from '@helpers/NPnote'
+import { effectiveIndentOf, getChildBlock } from '@helpers/parentsAndChildren'
 
 type TParentRef = { filename: string, content: string, lineIndex?: number, ... }
 type TUpdateParams = { filename: string, content: string, lineIndex?: number, originalLines: Array<string>, newText: string }

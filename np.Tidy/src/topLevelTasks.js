@@ -1,11 +1,12 @@
 // @flow
-// Last updated 2027-07-20 by @CursorAI
+// Last updated 2026-12-29 for v1.23.0 by @jgclark with Claude
 
 import pluginJson from '../plugin.json'
 import { log, logError, logDebug, timer, clo, JSP } from '@helpers/dev'
 import { chooseHeading, showMessage } from '@helpers/userInput'
 import { TASK_TYPES } from '@helpers/sorting'
 import { removeRepeats } from '@helpers/dateTime'
+import { getAllChildrenOfPara } from '@helpers/parentsAndChildren'
 // import { getParagraphParentsOnly, removeParentsWhoAreChildren, type ParentParagraphs } from '@helpers/parentsAndChildren'
 
 /**
@@ -128,9 +129,10 @@ export function getTopLevelTasks(note: CoreNoteFields): Array<Paragraph> {
 /**
  * Get array of parents and their children paragraphs as a flat array of paragraphs
  * @param {Array<Paragraph>} topLevelParas - Array of top-level paragraphs
+ * @param {$ReadOnlyArray<TParagraph>?} noteParas - all paragraphs of the note they come from
  * @returns {Array<TParagraph>} Array of parent and child paragraphs
  */
-export function getFlatArrayOfParentsAndChildren(topLevelParas: Array<Paragraph>): Array<TParagraph> {
+export function getFlatArrayOfParentsAndChildren(topLevelParas: Array<Paragraph>, noteParas?: $ReadOnlyArray<TParagraph>): Array<TParagraph> {
   // get all .children of all top-level paragraphs
   const topLevelParasAndAllChildren = topLevelParas.reduce((acc: TParagraph[], p: TParagraph) => {
     // Add the top-level element if it's not already included, identify by finding the lineIndex property
@@ -139,14 +141,11 @@ export function getFlatArrayOfParentsAndChildren(topLevelParas: Array<Paragraph>
     }
 
     // Iterate over children and add them if they are not already included
-    const children = p.children()
-    if (children && children.length) {
-      children.forEach((c: TParagraph) => {
-        if (!acc.find((pp) => pp.lineIndex === c.lineIndex)) {
-          acc.push(c)
-        }
-      })
-    }
+    getAllChildrenOfPara(p, noteParas).forEach((c: TParagraph) => {
+      if (!acc.find((pp) => pp.lineIndex === c.lineIndex)) {
+        acc.push(c)
+      }
+    })
 
     return acc
   }, [])
@@ -188,7 +187,7 @@ export function processTopLevelTasks(note: CoreNoteFields, topLevelTasks: Array<
   // Some indented items under tasks may not be topLevelTasks (could be notes etc)
   // so we need to get all the parents and the children of those parents
   // skip all empty paragraphs (may want to make that only if it's at the end but we shall see)
-  const flat = getFlatArrayOfParentsAndChildren(topLevelTasks)
+  const flat = getFlatArrayOfParentsAndChildren(topLevelTasks, note.paragraphs)
   // const flat = parentsAndChildren.map((pp) => pp.parent).filter((pp) => pp.type !== 'empty')
 
   logDebug(`moveTopLevelTasks: Moving ${flat.length} parents (and children) ${returnContentAsText ? 'and will return as text to calling function' : `to heading: ${heading}`} `)

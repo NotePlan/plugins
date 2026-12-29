@@ -1341,6 +1341,20 @@ describe(`${PLUGIN_NAME}`, () => {
         expect(hasChildFor(lines, [{ content: 'ling', rawContent: 'ling', indents: 0, lineIndex: 1 }])).toBe(false)
       })
 
+      test('reads the lines of each note only once', () => {
+        const paragraphs = [0, 1, 2].map((lineIndex) => new Paragraph({ type: 'open', content: `Task ${lineIndex}`, rawContent: `* Task ${lineIndex}`, indents: 0, filename: 'Test.md', lineIndex }))
+        paragraphs.forEach((p) => (p.note = undefined))
+        const sourceNote = new Note({ filename: 'Test.md', title: 'Test', type: 'Notes', paragraphs })
+        const getter = jest.fn(() => paragraphs)
+        Object.defineProperty(sourceNote, 'paragraphs', { get: getter })
+        // An earlier test may have mocked getParentTaskPara(), which is one of the readers being checked
+        jest.restoreAllMocks()
+        jest.spyOn(NPnote, 'getNoteFromFilename').mockReturnValue(sourceNote)
+        jest.spyOn(NPFrontMatter, 'getFrontmatterAttributes').mockReturnValue({})
+        expect(makeDashboardParas(paragraphs, false)).toHaveLength(3)
+        expect(getter).toHaveBeenCalledTimes(1)
+      })
+
       test('finds an indented child that children() misses', () => {
         expect(hasChildFor([{ rawContent: '* Parent', indents: 0 }, { rawContent: '\t* Child', indents: 1 }], [])).toBe(true)
       })

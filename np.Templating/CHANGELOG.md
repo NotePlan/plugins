@@ -8,6 +8,9 @@ DBW: REMEMBER THAT IF YOU ADDED ANY HELPERS IMPORTS, ADD THEM TO THE HELPER MODU
 
 ## [2.4.7] 2026-10-23 @jgclark -- unreleased
 
+### Changed
+- dev: `getOpenTasksAndChildren()`, used by `tasks.getSyncedOpenTasksFrom()`, now finds children from the indents of the note's lines, rather than `Paragraph.children()`, which can be out of date (see Issue #800).
+
 ### Fixed tests
 - **`dt()` jest coverage is locale-stable:** asserts against host-locale `toLocaleTimeString()` output (12h or 24h) instead of requiring US-style `AM`/`PM`.
 - **`web.verse()` / `getVersePlain()` soft-fail messages** no longer contain the word "error" (aligned with the existing bible-service fallback), and the web API jest check uses a word-boundary match so incidental verse text like "terror" does not fail the suite.

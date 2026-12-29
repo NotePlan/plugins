@@ -1,6 +1,6 @@
 // @flow
 /* global describe, test, expect */
-import { childBlockToEditableText, detectTaskMarkersFromParas, editableTextToChildLines, getChildBlock, indentSelection, planChildBlockWrite, sameChildLines } from '../taskChildrenText'
+import { childBlockToEditableText, detectTaskMarkersFromParas, editableTextToChildLines, indentSelection, planChildBlockWrite, sameChildLines } from '../taskChildrenText'
 
 type P = { type: string, rawContent: string, indents: number, lineIndex: number }
 
@@ -9,48 +9,6 @@ function paras(lines: Array<[string, string]>): Array<P> {
 }
 
 describe('taskChildrenText', () => {
-  describe('getChildBlock', () => {
-    const note = paras([
-      ['title', '# Note'],
-      ['open', '* parent'],
-      ['text', '\tcomment'],
-      ['open', '\t* child task'],
-      ['list', '\t\t- grandchild'],
-      ['open', '* sibling'],
-      ['text', '\tsibling child'],
-      ['empty', ''],
-      ['text', '\tafter blank'],
-    ])
-    test('takes the contiguous deeper-indented lines, grandchildren included', () => {
-      expect(getChildBlock(note[1], note).map((p) => p.lineIndex)).toEqual([2, 3, 4])
-    })
-    test('stops at a blank line', () => {
-      expect(getChildBlock(note[5], note).map((p) => p.lineIndex)).toEqual([6])
-    })
-    test('a child line has its own children', () => {
-      expect(getChildBlock(note[3], note).map((p) => p.lineIndex)).toEqual([4])
-    })
-    test('none when the next line is not indented', () => {
-      expect(getChildBlock(note[4], note)).toEqual([])
-    })
-    test('an indented heading is a child (NotePlan types it as title), an unindented one ends the block', () => {
-      const n = paras([
-        ['open', '* parent'],
-        ['title', '\t# Heading 1'],
-        ['open', '\t* Todo'],
-        ['title', '# Next section'],
-      ])
-      expect(getChildBlock(n[0], n).map((p) => p.lineIndex)).toEqual([1, 2])
-    })
-    test('uses rawContent indent when the API says 0', () => {
-      const bad = [
-        { type: 'open', rawContent: '* p', indents: 0, lineIndex: 0 },
-        { type: 'text', rawContent: '\tc', indents: 0, lineIndex: 1 },
-      ]
-      expect(getChildBlock(bad[0], bad).length).toBe(1)
-    })
-  })
-
   describe('round trip between note lines and editor text', () => {
     test('indents are shown relative to the shallowest child', () => {
       const block = paras([['text', '\t\tcomment'], ['open', '\t\t* task'], ['list', '\t\t\t- sub']])
