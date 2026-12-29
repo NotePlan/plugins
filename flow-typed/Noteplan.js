@@ -1757,9 +1757,11 @@ lineIndex: number;
    * If it returns undefined, it means there has been a failure.
    * Note: Available from v3.3
    * Note: this can become inaccurate if other content changes in the note; it is not automatically recalculated. Re-fetch paragraphs to avoid this.
-   * WARNING: BUG (NotePlan Beta 3.22.1, 2026-12-03): after note.updateParagraph() on this same object, if the new content is shorter than the old content (priority `!!` -> `!`, `!` -> none, `>>` -> none), contentRange is left at the old end. children() then returns one phantom child: the next line, indent 0, empty content and rawContent, and a zero-width contentRange (start === end). Lengthening the line does not do this. Loading the paragraph again from the note returns the real children.
-   *  TODO: @EduardMe reports that is fixed in the next beta after b1556 (3.22.1). Test and then remove workarounds and this warning.
-   * Workaround: helpers/parentsAndChildren.js childrenExcludingStalePhantoms() drops entries whose content and rawContent are both empty. Callers that have just written the paragraph should also re-read it from the note before calling children() (Dashboard rereadParagraph()).
+   * WARNING: BUG in older versions (reported in NotePlan Beta 3.22.1 (1556), Issue #800; tested as fixed on macOS in Beta 3.23 (1560), 2026-12-29): after note.updateParagraph() on this same object, if the new content is shorter than the old content (priority `!!` -> `!`, `!` -> none, `>>` -> none), contentRange is left at the old end. children() then returns one phantom child: the next line, indent 0, empty content and rawContent, and a zero-width contentRange (start === end). Lengthening the line does not do this. Loading the paragraph again from the note returns the real children.
+   * Still true in 3.23 (1560): after Editor.updateParagraph(), contentRange keeps the old end, though children() is correct.
+   * Still true in 3.23 (1560): other paragraph objects from the same read, that were not themselves written, go stale when an earlier line changes length. Their children() can then miss a real child, or return one that belongs to another line. Re-fetch paragraphs to avoid this.
+   * Workaround: re-read the paragraph from the note after writing it, before calling children() (see Dashboard rereadParagraph()). Or work out children from the indents of note.paragraphs instead (see Dashboard getChildBlock()).
+   *  TODO: remove the bug warning above when plugins no longer need to support NotePlan versions before 3.23.
    * WARNING: appears to be unreliable on iOS.
    * @return {$ReadOnlyArray<TParagraph> | void}
    */

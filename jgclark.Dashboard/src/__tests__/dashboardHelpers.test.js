@@ -1,5 +1,5 @@
 /* globals describe, expect, test, jest, beforeEach */
-// Tests written by Cursor, directed by JGC. Last updated 2026-05-04 for v2.4.0.b31
+// Tests written by Cursor, directed by JGC. Last updated 2026-12-29 for v2.8.1 by @jgclark with Claude
 
 import { CustomConsole } from '@jest/console'
 import {
@@ -1320,37 +1320,38 @@ describe(`${PLUGIN_NAME}`, () => {
         expect(result[0].priority).toBe(2)
       })
 
-      test('does not treat the empty child left by a shorter priority edit as a real child', () => {
-        const sourceNote = new Note({ filename: '20261203.md', title: '2026-12-03', type: 'Calendar' })
+      // hasChild comes from the note's lines, so each case gives children() the opposite (wrong) answer.
+      const hasChildFor = (lines: Array<{ rawContent: string, indents: number, type?: string }>, staleChildren: Array<any>): ?boolean => {
+        const paragraphs = lines.map(
+          (l, lineIndex) => new Paragraph({ type: l.type ?? 'open', content: l.rawContent.trim().replace(/^\* /, ''), rawContent: l.rawContent, indents: l.indents, filename: 'Test.md', lineIndex }),
+        )
+        const sourceNote = new Note({ filename: 'Test.md', title: 'Test', type: 'Notes', paragraphs })
         jest.spyOn(NPnote, 'getNoteFromFilename').mockReturnValue(sourceNote)
         jest.spyOn(NPFrontMatter, 'getFrontmatterAttributes').mockReturnValue({})
         jest.spyOn(parentsAndChildren, 'getParentTaskPara').mockReturnValue(null)
-        const para = new Paragraph({
-          type: 'open',
-          content: '! Test changing priority to !>2026-12-02',
-          rawContent: '* ! Test changing priority to !>2026-12-02',
-          filename: '20261203.md',
-          lineIndex: 4,
-        })
+        const para = paragraphs[0]
         para.note = undefined
-        // Same shape note.updateParagraph leaves on the object just written: empty, zero-width, next line.
-        para.children = () => [{ content: '', rawContent: '', indents: 0, lineIndex: 5, contentRange: { start: 118, end: 118 } }]
+        para.children = () => staleChildren
+        return makeDashboardParas([para])[0].hasChild
+      }
 
-        const result = makeDashboardParas([para])
-        expect(result[0].hasChild).toBe(false)
+      test('ignores a phantom child from children() when the next line is a sibling', () => {
+        const lines = [{ rawContent: '* ! Parent', indents: 0 }, { rawContent: '* Sibling', indents: 0 }]
+        expect(hasChildFor(lines, [{ content: '', rawContent: '', indents: 0, lineIndex: 1 }])).toBe(false)
+        expect(hasChildFor(lines, [{ content: 'ling', rawContent: 'ling', indents: 0, lineIndex: 1 }])).toBe(false)
       })
 
-      test('still marks a task whose child has text', () => {
-        const sourceNote = new Note({ filename: '20261203.md', title: '2026-12-03', type: 'Calendar' })
-        jest.spyOn(NPnote, 'getNoteFromFilename').mockReturnValue(sourceNote)
-        jest.spyOn(NPFrontMatter, 'getFrontmatterAttributes').mockReturnValue({})
-        jest.spyOn(parentsAndChildren, 'getParentTaskPara').mockReturnValue(null)
-        const para = new Paragraph({ type: 'open', content: 'Parent', rawContent: '* Parent', filename: '20261203.md', lineIndex: 1 })
-        para.note = undefined
-        para.children = () => [{ content: 'Chase down', rawContent: '  * Chase down', indents: 1, lineIndex: 2 }]
+      test('finds an indented child that children() misses', () => {
+        expect(hasChildFor([{ rawContent: '* Parent', indents: 0 }, { rawContent: '\t* Child', indents: 1 }], [])).toBe(true)
+      })
 
-        const result = makeDashboardParas([para])
-        expect(result[0].hasChild).toBe(true)
+      test('finds a child whose .indents is wrongly 0', () => {
+        expect(hasChildFor([{ rawContent: '* Parent', indents: 0 }, { rawContent: '\t* Child', indents: 0 }], [])).toBe(true)
+      })
+
+      test('has no child when a blank line comes first, or on the last line', () => {
+        expect(hasChildFor([{ rawContent: '* Parent', indents: 0 }, { rawContent: '', indents: 0, type: 'empty' }, { rawContent: '\t* Child', indents: 1 }], [])).toBe(false)
+        expect(hasChildFor([{ rawContent: '* Parent', indents: 0 }], [])).toBe(false)
       })
     })
 

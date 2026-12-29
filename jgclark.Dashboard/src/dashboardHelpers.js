@@ -1,7 +1,7 @@
 // @flow
 //-----------------------------------------------------------------------------
 // Dashboard plugin helper functions
-// Last updated 2026-12-24 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-29 for v2.8.1 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -15,6 +15,7 @@ import { getActivePerspectiveNameSync, getCurrentlyAllowedFolders } from './pers
 import { normalizePreferredWindowType } from './preferredWindowType'
 import { parseSettings, validateAndFlattenMessageObject } from './shared'
 import type { ValidatedData } from './shared'
+import { getChildBlock } from './taskChildrenText'
 import type {
   MessageDataObject,
   TActionButton,
@@ -61,7 +62,7 @@ import { getFrontmatterAttributes } from '@helpers/NPFrontMatter'
 import { getNoteFromFilename, getReferencedParagraphs } from '@helpers/NPnote'
 import { usersVersionHas } from '@helpers/NPVersions'
 import { getIndentLevelFromRawContent } from '@helpers/paragraph'
-import { childrenExcludingStalePhantoms, getParentTaskPara } from '@helpers/parentsAndChildren'
+import { getParentTaskPara } from '@helpers/parentsAndChildren'
 import { caseInsensitiveStartsWith, caseInsensitiveSubstringArrayIncludes } from '@helpers/search'
 import { getNumericPriorityFromPara } from '@helpers/sorting'
 import { eliminateDuplicateParagraphs } from '@helpers/syncedCopies'
@@ -1064,20 +1065,8 @@ export function getListOfEnabledSections(config: TDashboardSettings): Array<TSec
 }
 
 /**
- * Safely call Paragraph.children() when the API exposes it. Otherwise returns [].
- * @param {TParagraph} para
- * @returns {Array<TParagraph>}
- */
-function getChildrenFromPara(para: TParagraph): Array<TParagraph> {
-  if (typeof (para: any).children === 'function' && (para: any).children != null) {
-    return (para.children(): any) ?? []
-  }
-  return []
-}
-
-/**
- * Read this paragraph again after updateParagraph(). children() and contentRange on the
- * object just written are stale until the note is loaded again.
+ * Read this paragraph again after updateParagraph(). Before NotePlan 3.23, children() and contentRange on the
+ * object just written are stale until the note is loaded again (Issue #800).
  * @param {TParagraph} para
  * @returns {TParagraph}
  */
@@ -1205,21 +1194,11 @@ export function makeDashboardParas(origParas: Array<TParagraph>, checkForPriorit
       let priorityDelta = 0
       if (note) {
         // Note: seems to be a quick operation (1ms), but leaving a timer for now to indicate if >10ms
-        const apiChildren = getChildrenFromPara(p)
-        const anyChildren = childrenExcludingStalePhantoms(apiChildren)
-        const hasChild = anyChildren.length > 0
+        // Uses indents in the note's current lines, not p.children(), which can be wrong after other edits to the note (see Issue #800).
+        const hasChild = getChildBlock(p, note.paragraphs ?? []).length > 0
         const parentTask = getParentTaskPara(p, note)
         const isAChild = parentTask != null
 
-        // Note: debugging why sometimes hasChild is wrong
-        // Dec 2026 think we found this, as a weakness in .children() API call, see Issue #800. So turning off the logging.
-        // TODO(later): remove this debugging, when Issue #800 is fixed.
-        // if (hasChild && p.content.toUpperCase().includes('TEST')) {
-        //   logDebug('makeDashboardParas', `FYI 👉 makeDashboardParas: found indented children for #${p.lineIndex}:in "${note.filename}" (indents:${effectiveIndents}) {${p.rawContent}}`)
-        //   clo(p.contentRange, `contentRange for paragraph`)
-        //   clof(anyChildren, `Children of paragraph`, ['lineIndex', 'indents', 'content'])
-        //   clo(anyChildren[0].contentRange, `contentRange for child[0]`)
-        // }
         if (checkForPriorityDelta) {
           priorityDelta = getPriorityDeltaFromNote(note)
         }
