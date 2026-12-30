@@ -1,15 +1,13 @@
 # What's changed in Dashboard plugin?
 For more details see the [plugin's documentation](https://noteplan.co/plugins/jgclark.Dashboard/).
 
-<!-- "Not calling init(): Automatic plugin updates are disabled in preferences." -->
 ## [2.9.0] 2026-12-30
-- New: Single-key shortcuts, so you can use the Dashboard without the mouse. Select an item with the arrow keys (or `j` / `k`), then for example press `Space` to complete it, `x` to cancel it, `e` to edit it, or `t` / `m` to move it to today / tomorrow. There are also keys for the header controls, such as `r` to refresh and `/` or `s` to search. Press `?` to see them all, or see the [README](https://noteplan.co/plugins/jgclark.Dashboard/). dev: new `useKeyboardShortcuts()` hook.
-- Changed: `Tab` and `⇧Tab` now move only between buttons, switches and input fields, in the main window and in dialogs. They skip links, and icons without a border. The control that has the focus is also now easier to see. dev: new `useTabBetweenControls()` hook.
-- Improved: `Esc` closes the Settings window again, without saving any changes. If you have typed a filter, the first `Esc` clears that.
+- New: **Single-key shortcuts**, so you can use the Dashboard without the mouse. Select an item with the arrow keys (or `j` / `k`), then for example press `Space` to complete it, `x` to cancel it, `e` to edit it, or `t` / `m` to move it to today / tomorrow. There are also keys for the header controls, such as `r` to refresh and `/` or `s` to search. Press `?` to see them all, or see the [README](https://noteplan.co/plugins/jgclark.Dashboard/). dev: new `useKeyboardShortcuts()` hook.
+- Changed: The existing `^⌥a` and `^⌥,` shortcuts are removed. Use `a` and `,` instead.
+- Changed: `Tab` and `⇧Tab` now only move only between buttons, switches and input fields, in the main window and in dialogs. They skip links, and icons without a border. The control that has the focus is also now easier to see. dev: new `useTabBetweenControls()` hook.
 - Fixed: If you `^`-clicked a task to delete it but then answered 'No', the task could stay hidden. It now stays in view until it has been deleted. And answering 'No' no longer shows a "Couldn't delete item" warning.
-- Removed: The `^⌥a` and `^⌥,` shortcuts. Use `a` and `,` instead.
 
-## [2.8.1] 2026-12-24
+## [2.8.1] 2026-12-24 (unreleased)
 - Fixed: ⌘-clicking a note title now opens the note in a floating window, as its tooltip says. This also works when ⌘-clicking the text of a task or checklist. If the note is already in a floating window, that one is used. dev: helpers in `NPEditor.js` now take a 'floating' open type.
 - Fixed: In the released build, sections could fail to update after a refresh or settings change. The Dashboard then stayed "busy", so later actions such as adding a task failed with "Request timeout: addTaskToNote". dev: minifying renamed `mergeSectionsForRefresh()`, whose source is sent to the WebView and was called there by its original name. A failed merge now also clears the `refreshing` flag.
 - Fixed: Adding a task, checklist or reminder while the Dashboard was refreshing could report that it had failed, but then add it anyway. It now waits for the refresh to finish. If that takes over a minute it reports a failure, and does not add it later. dev: `usePluginRequest()` now starts its timeout when the WebView sends the request, rather than when it is queued. `AddToAnyNote` now uses this hook, instead of its own copy.
