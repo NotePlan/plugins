@@ -1,11 +1,11 @@
 /* CSS for the dialog listing the keyboard shortcuts, and for the row they act on
    Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude */
 
-/* The item selected with the keyboard: tinted, outlined, and with a thick bar at the left. None of these move the text. */
+/* The item selected with the keyboard: tinted, outlined. None of these move the text. */
 .dashboard-sections .sectionItemRow[aria-current="true"] {
-	background-color: rgb(from var(--tint-color) r g b / 0.25);
-	box-shadow: -5px 0 0 var(--tint-color);
-	outline: 2px solid var(--tint-color);
+	background-color: rgb(from var(--tint-color) r g b / 0.2);
+	/* box-shadow: -5px 0 0 var(--tint-color); */
+	outline: 1px dotted var(--tint-color);
 	outline-offset: -1px;
 	border-radius: 4px;
 	scroll-margin-block: 2.5rem;

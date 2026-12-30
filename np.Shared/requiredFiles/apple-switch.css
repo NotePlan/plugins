@@ -7,10 +7,10 @@
 input.apple-switch {
   position: relative;
   appearance: none;
-  vertical-align: top;
+  vertical-align: middle;
   outline: none;
   width: 2.4rem;
-  height: 1.1rem;
+  height: 1.15rem;
   background-color: var(--bg-sidebar-color, #ECECEC);
   border: 1px solid var(--border-color, var(--divider-color, #CDCFD0));
   border-radius: 2rem;
@@ -22,7 +22,7 @@ input.apple-switch:after {
   content: "";
   vertical-align: top;
   position: absolute;
-  top: 0px;
+  top: 1px;
   left: 1px;
   background: var(--bg-alt-color);
   background: color-mix(in srgb, white, var(--tint-color) 4%); /* macOS control is white in light mode, and a tiny fraction of its highlight color in dark mode */
