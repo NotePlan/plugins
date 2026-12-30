@@ -1,5 +1,5 @@
 /* globals describe, expect, test */
-// Last updated 2026-07-27 for v2.4.0.b55 by @CursorAI
+// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
 
 import {
   normalizePreferredWindowType,
@@ -61,6 +61,12 @@ describe(`${PLUGIN_NAME}`, () => {
         expect(resolveEditorOpenTypeForDashboardClick('alt', 'New Window')).toBe('split')
         expect(resolveEditorOpenTypeForDashboardClick('alt', 'Main Window')).toBe('split')
         expect(resolveEditorOpenTypeForDashboardClick('alt', 'Split View')).toBe('split')
+      })
+
+      test('meta always forces floating window', () => {
+        expect(resolveEditorOpenTypeForDashboardClick('meta', 'New Window')).toBe('floating')
+        expect(resolveEditorOpenTypeForDashboardClick('meta', 'Main Window')).toBe('floating')
+        expect(resolveEditorOpenTypeForDashboardClick('meta', 'Split View')).toBe('floating')
       })
 
       test('Main Window / Split View default to split so Dashboard is not replaced', () => {

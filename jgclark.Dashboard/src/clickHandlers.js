@@ -4,7 +4,7 @@
 // Handler functions for some dashboard clicks that come over the bridge.
 // There are 4+ other clickHandler files now.
 // The routing is in pluginToHTMLBridge.js/bridgeClickDashboardItem()
-// Last updated 2026-12-24 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import {
@@ -990,7 +990,7 @@ export async function doShowNoteInEditorFromTitle(data: MessageDataObject): Prom
 
 /**
  * Handle a show line call by opening the note in the Editor, then finding and highlighting that line.
- * If option (alt) is held, open in split view.
+ * If option (alt) is held, open in split view. If command (meta) is held, open in a floating window.
  * When Dashboard is in Main Window or Split View mode, default to split (reuse existing split) so the Dashboard is not replaced.
  * When Dashboard is in New Window (floating) mode, default to the main Editor.
  * Note: Handles Teamspace notes from b1375 (v3.17.0).

@@ -34,6 +34,66 @@ describe('highlightParagraphInEditorPane()', () => {
   })
 })
 
+describe("opening notes with 'floating' type", () => {
+  const filename = 'project.md'
+  const makeEditor = (id, windowType) => ({
+    id,
+    windowType,
+    filename,
+    note: { filename },
+    paragraphs: [new Paragraph({ rawContent: '* next action', content: 'next action', lineIndex: 0 })],
+    highlight: jest.fn(),
+    highlightByIndex: jest.fn(),
+    focus: jest.fn(),
+  })
+  const savedEditor = global.Editor
+  const savedNotePlan = global.NotePlan
+  let mainEditor, floatingEditor
+
+  beforeEach(() => {
+    mainEditor = makeEditor('main', 'main')
+    floatingEditor = makeEditor('float', 'floating')
+    global.NotePlan = { editors: [mainEditor] }
+    global.Editor = {
+      openNoteByFilename: jest.fn(() => {
+        global.NotePlan.editors.push(floatingEditor)
+        return Promise.resolve({ filename })
+      }),
+    }
+  })
+  afterEach(() => {
+    global.Editor = savedEditor
+    global.NotePlan = savedNotePlan
+  })
+
+  test('opens a new floating window even if the note is open in the main window', async () => {
+    expect(await ed.smartOpenNoteInEditorFromFilename(filename, 'floating')).toBe(true)
+    expect(global.Editor.openNoteByFilename).toHaveBeenCalledWith(filename, true, 0, 0, false, false)
+    expect(floatingEditor.focus).toHaveBeenCalled()
+    expect(mainEditor.focus).not.toHaveBeenCalled()
+  })
+
+  test('reuses an existing floating window', async () => {
+    global.NotePlan.editors.push(floatingEditor)
+    expect(await ed.smartOpenNoteInEditorFromFilename(filename, 'floating')).toBe(true)
+    expect(global.Editor.openNoteByFilename).not.toHaveBeenCalled()
+    expect(floatingEditor.focus).toHaveBeenCalled()
+  })
+
+  test('highlights the line in the new floating window', async () => {
+    expect(await ed.smartShowLineInEditorFromFilename(filename, 'next action', 'floating')).toBe(true)
+    expect(global.Editor.openNoteByFilename.mock.calls[0][1]).toBe(true)
+    expect(floatingEditor.highlight).toHaveBeenCalled()
+    expect(mainEditor.highlight).not.toHaveBeenCalled()
+  })
+
+  test("'window' type still uses the note already open in the main window", async () => {
+    expect(await ed.smartOpenNoteInEditorFromFilename(filename, 'window')).toBe(true)
+    expect(global.Editor.openNoteByFilename).not.toHaveBeenCalled()
+    expect(mainEditor.focus).toHaveBeenCalled()
+  })
+})
+
 describe('helpers/NPEditor', () => {
   describe('getNoteFromEditorWindow', () => {
     it('should return Editor.note when set', () => {

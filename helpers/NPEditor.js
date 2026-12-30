@@ -10,6 +10,9 @@ import { openNoteInSplitViewIfNotOpenAlready } from './NPWindows'
 import { usersVersionHas } from './NPVersions'
 import { chooseFolder, chooseOption, showMessage, showMessageYesNo } from './userInput'
 
+/** Where to open a note: 'window' = main Editor, 'split' = Split View, 'floating' = separate floating window */
+export type TEditorOpenType = 'window' | 'split' | 'floating'
+
 export { getOpenEditorFromFilename, saveEditorIfNecessary } from './NPEditorBasics'
 
 /**
@@ -401,10 +404,10 @@ export async function getFirstRegularNoteAmongOpenEditors(): Promise<?TNote> {
  * Note: only designed for macOS, but may work in a limited way on other platforms.
  * Note: Prefer the showLine... variant of this (below) where possible.
  * @param {string} filename - the filename of the note to open
- * @param {string} newWindowType - the type of window to open the note in ('window' or 'split') if not already open
+ * @param {string} newWindowType - where to open the note ('window' = main Editor, 'split' or 'floating') if not already open (for 'floating': not already in a floating window)
  * @returns {boolean} success?
  */
-export async function smartOpenNoteInEditorFromFilename(filename: string, newWindowType: 'window' | 'split' = 'window'): Promise<boolean> {
+export async function smartOpenNoteInEditorFromFilename(filename: string, newWindowType: TEditorOpenType = 'window'): Promise<boolean> {
   try {
     if (!filename) throw 'No filename: stopping.'
 
@@ -440,10 +443,10 @@ export async function smartOpenNoteInEditorFromFilename(filename: string, newWin
  * Note: Handles Teamspace notes from b1375 (v3.17.0).
  * @param {string} filename - the filename of the note to open
  * @param {string} content - the content of the note to open
- * @param {string} newWindowType - the type of window to open the note in ('window' or 'split') if not already open
+ * @param {string} newWindowType - where to open the note ('window' = main Editor, 'split' or 'floating') if not already open (for 'floating': not already in a floating window)
  * @returns {boolean} success?
  */
-export async function smartShowLineInEditorFromFilename(filename: string, content: string, newWindowType: 'window' | 'split' = 'window'): Promise<boolean> {
+export async function smartShowLineInEditorFromFilename(filename: string, content: string, newWindowType: TEditorOpenType = 'window'): Promise<boolean> {
   try {
     if (!filename) throw new Error('No filename: stopping.')
     if (!content) throw new Error('No content: stopping.')
@@ -462,10 +465,16 @@ export async function smartShowLineInEditorFromFilename(filename: string, conten
 /**
  * Find an open Editor pane for a note filename (editor.filename or editor.note.filename).
  * Prefers the last matching pane (most recently opened).
+ * If a floating window is wanted, only floating windows match, so that a note open in the main window can still be opened in its own window.
  * @param {string} filename
+ * @param {TEditorOpenType} wantedType
  * @returns {TEditor | false}
  */
-function resolveOpenEditorForFilename(filename: string): TEditor | false {
+function resolveOpenEditorForFilename(filename: string, wantedType: TEditorOpenType = 'window'): TEditor | false {
+  if (wantedType === 'floating') {
+    const floatingEditors = (NotePlan.editors ?? []).filter((ed) => ed.windowType === 'floating' && (ed.filename === filename || ed.note?.filename === filename))
+    return floatingEditors.length > 0 ? floatingEditors[floatingEditors.length - 1] : false
+  }
   const fromBasics = getOpenEditorFromFilename(filename, true)
   if (fromBasics) {
     return fromBasics
@@ -493,19 +502,21 @@ function resolveParagraphForHighlight(filename: string, paraContentToTest: strin
 }
 
 /**
- * Open a note in the main Editor via openNote x-callback (no bare `Editor` API).
+ * Open a note in the main Editor (or a floating window) via openNote x-callback (no bare `Editor` API).
  * Used when `Editor` is missing from the JSContext, and as a fire-and-forget open with optional highlight.
  * @param {string} filename
  * @param {number | null} highlightStart
  * @param {number | null} highlightLength
  * @param {string} callingFunctionName
+ * @param {TEditorOpenType} newWindowType - 'floating' for a floating window, otherwise the main Editor
  * @returns {boolean} true if NotePlan.openURL was invoked
  */
-function openNoteInMainEditorViaCallback(
+function openNoteViaCallback(
   filename: string,
   highlightStart: number | null,
   highlightLength: number | null,
   callingFunctionName: string,
+  newWindowType: TEditorOpenType,
 ): boolean {
   try {
     if (typeof NotePlan === 'undefined' || typeof NotePlan.openURL !== 'function') {
@@ -516,14 +527,14 @@ function openNoteInMainEditorViaCallback(
       filename,
       'filename',
       null,
-      null, // main editor (no subWindow / splitView)
+      newWindowType === 'floating' ? 'subWindow' : null, // null = main editor
       false,
       '',
       null,
       highlightStart,
       highlightLength,
     )
-    logDebug(callingFunctionName, `Opening main Editor via x-callback (highlightStart=${String(highlightStart)}): ${callbackUrl}`)
+    logDebug(callingFunctionName, `Opening (${newWindowType}) via x-callback (highlightStart=${String(highlightStart)}): ${callbackUrl}`)
     NotePlan.openURL(callbackUrl)
     return true
   } catch (error) {
@@ -547,15 +558,16 @@ function isEditorOpenNoteApiAvailable(): boolean {
  * If the original Editor is still open, then return it, otherwise open the note and return the new Editor.
  * - `split`: uses {@link openNoteInSplitViewIfNotOpenAlready}. Cannot await the new pane (NotePlan JSContext Promise constructor is broken), so returns false after triggering a new split open — use {@link highlightParagraphInEditorByContent} / {@link smartOpenNoteInEditorFromFilename} instead when highlight or open-success matters.
  * - `window`: uses `Editor.openNoteByFilename` in the main editor when available; otherwise openNote x-callback.
+ * - `floating`: as `window`, but in a new floating window, unless the note is already open in a floating window.
  * On failure, return false.
  * @param {string} filename - the filename of the note to find
- * @param {string} newWindowType - the type of window to open the note in ('window' or 'split')
+ * @param {string} newWindowType - where to open the note ('window' = main Editor, 'split' or 'floating')
  * @returns {TEditor | false} the open Editor window that matches the filename, or false if not found
  */
-export async function getOrOpenEditorFromFilename(filename: string, newWindowType: 'window' | 'split' = 'window'): Promise<TEditor | false> {
+export async function getOrOpenEditorFromFilename(filename: string, newWindowType: TEditorOpenType = 'window'): Promise<TEditor | false> {
   try {
     if (!filename) throw new Error('No filename passed: stopping.')
-    let thisEditor = resolveOpenEditorForFilename(filename)
+    let thisEditor = resolveOpenEditorForFilename(filename, newWindowType)
     if (thisEditor) {
       return thisEditor
     }
@@ -579,24 +591,24 @@ export async function getOrOpenEditorFromFilename(filename: string, newWindowTyp
       return false
     }
 
-    logDebug('getOrOpenEditorFromFilename', `Opening filename '${filename}' in the main Editor via Editor.openNoteByFilename`)
+    logDebug('getOrOpenEditorFromFilename', `Opening filename '${filename}' (${newWindowType}) via Editor.openNoteByFilename`)
     if (!isEditorOpenNoteApiAvailable()) {
       logWarn('getOrOpenEditorFromFilename', `Editor.openNoteByFilename unavailable; falling back to openNote x-callback for '${filename}'`)
-      openNoteInMainEditorViaCallback(filename, 0, 0, 'getOrOpenEditorFromFilename')
+      openNoteViaCallback(filename, 0, 0, 'getOrOpenEditorFromFilename', newWindowType)
       // Pane cannot be awaited after x-callback (same as split path)
       return false
     }
-    const res = await Editor.openNoteByFilename(filename, false, 0, 0, false, false)
+    const res = await Editor.openNoteByFilename(filename, newWindowType === 'floating', 0, 0, false, false)
     if (!res) {
-      logWarn('getOrOpenEditorFromFilename', `Failed to open note '${filename}' in the main Editor`)
+      logWarn('getOrOpenEditorFromFilename', `Failed to open note '${filename}' (${newWindowType})`)
       return false
     }
-    thisEditor = resolveOpenEditorForFilename(filename)
+    thisEditor = resolveOpenEditorForFilename(filename, newWindowType)
     if (!thisEditor) {
       logWarn('getOrOpenEditorFromFilename', `Failed to get Editor window after trying to open Editor for filename '${filename}'`)
       return false
     }
-    logDebug('getOrOpenEditorFromFilename', `Opened note '${filename}' in the main Editor`)
+    logDebug('getOrOpenEditorFromFilename', `Opened note '${filename}' (${newWindowType})`)
     return thisEditor
   } catch (error) {
     logError('getOrOpenEditorFromFilename', error.message)
@@ -661,7 +673,7 @@ export function highlightParagraphInEditorPane(
  * @param {string} paraContentToTest - the content or rawContent of the paragraph to highlight -- it will search for both
  * @param {boolean} thenStopHighlight? (default: false)
  * @param {boolean} andFocusEditor? (default: true)
- * @param {string} newWindowType - 'window' (main editor) or 'split' if not already open
+ * @param {string} newWindowType - 'window' (main editor), 'split' or 'floating', if not already open there
  * @returns {boolean} true if the paragraph was highlighted, or a split open with highlight was triggered
  */
 export async function highlightParagraphInEditorByContent(
@@ -669,11 +681,11 @@ export async function highlightParagraphInEditorByContent(
   paraContentToTest: string,
   thenStopHighlight: boolean = false,
   andFocusEditor: boolean = true,
-  newWindowType: 'window' | 'split' = 'window',
+  newWindowType: TEditorOpenType = 'window',
 ): Promise<boolean> {
   if (!filename) throw new Error('highlightParagraphInEditorByContent: No filename.')
 
-  const existingEditor = resolveOpenEditorForFilename(filename)
+  const existingEditor = resolveOpenEditorForFilename(filename, newWindowType)
   if (existingEditor) {
     logDebug('highlightParagraphInEditorByContent', `Using existing Editor '${existingEditor.id ?? '?'}' for filename '${filename}'`)
     return highlightParagraphInEditorPane(existingEditor, paraContentToTest, thenStopHighlight, andFocusEditor)
@@ -695,14 +707,14 @@ export async function highlightParagraphInEditorByContent(
     return true
   }
 
-  logDebug('highlightParagraphInEditorByContent', `Opening main Editor for '${filename}' with highlightStart=${String(highlightStart ?? 0)}`)
+  logDebug('highlightParagraphInEditorByContent', `Opening (${newWindowType}) '${filename}' with highlightStart=${String(highlightStart ?? 0)}`)
   if (!isEditorOpenNoteApiAvailable()) {
     logWarn('highlightParagraphInEditorByContent', `Editor.openNoteByFilename unavailable; falling back to openNote x-callback for '${filename}'`)
-    return openNoteInMainEditorViaCallback(filename, highlightStart ?? 0, 0, 'highlightParagraphInEditorByContent')
+    return openNoteViaCallback(filename, highlightStart ?? 0, 0, 'highlightParagraphInEditorByContent', newWindowType)
   }
   const openedNote = await Editor.openNoteByFilename(
     filename,
-    false,
+    newWindowType === 'floating',
     highlightStart ?? 0,
     highlightStart ?? 0,
     false,
@@ -712,10 +724,10 @@ export async function highlightParagraphInEditorByContent(
     logInfo('highlightParagraphInEditorByContent', `Cannot open Editor for filename '${filename}'`)
     return false
   }
-  const thisEditor = resolveOpenEditorForFilename(filename)
+  const thisEditor = resolveOpenEditorForFilename(filename, newWindowType)
   if (!thisEditor) {
     // Native open already applied highlightStart/End when provided
-    logDebug('highlightParagraphInEditorByContent', `Opened '${filename}' in main Editor (pane not resolved for secondary highlight)`)
+    logDebug('highlightParagraphInEditorByContent', `Opened '${filename}' (${newWindowType}) (pane not resolved for secondary highlight)`)
     return highlightStart != null
   }
   logDebug('highlightParagraphInEditorByContent', `Using Editor '${thisEditor.id ?? '?'}' for filename '${filename}'`)

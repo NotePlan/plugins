@@ -125,6 +125,37 @@ On macOS, if there are more than 20 items to move, then it will first check whet
 
 Note: _Please be careful_: NotePlan doesn't provide a proper Undo/Redo mechanism for plugins, so these Move operations can't easily be undone. If you do need to do so, then you'll need to use the 'Versions' feature on all the notes the tasks were moved from and to. You probably want to be using NotePlan's 'Create a full copy Backup' feature, or a system-wide Backup tool, such as Apple's own TimeMachine.
 
+## Keyboard shortcuts
+You can use these shortcuts on a Mac. (<kbd>⌘</kbd> is Command, <kbd>⌥</kbd> is Option, <kbd>^</kbd> is Control, and <kbd>⇧</kbd> is Shift.)
+
+In the main Dashboard window:
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>^⌥a</kbd> | Open the **Add** dialog |
+| <kbd>^⌥,</kbd> | Open the **Settings** window |
+
+In dialogs, menus and panels:
+
+| Keys | Where | What it does |
+| --- | --- | --- |
+| <kbd>Esc</kbd> | Any dialog, menu, Settings window or Search panel | Close it |
+| <kbd>Esc</kbd> | Filter box in the Settings window | Clear the filter |
+| <kbd>Esc</kbd> | Child lines editor, with unsaved changes | Discard the changes. (Press again to close the dialog.) |
+| <kbd>Tab</kbd> / <kbd>⇧Tab</kbd> | Child lines editor | Indent / outdent the selected lines |
+
+You can also hold down a key while clicking:
+
+| Click | Where | What it does |
+| --- | --- | --- |
+| <kbd>⌘</kbd>-click | A task or checklist's open circle or square | Cancel the item |
+| <kbd>^</kbd>-click | A task or checklist's open circle or square | Delete the item |
+| <kbd>⌘</kbd>-click or <kbd>^</kbd>-click | A reminder's circle | Delete the reminder |
+| <kbd>⌘</kbd>-click | An item's edit icon | Open its edit dialog with the calendar already showing |
+| <kbd>⌘</kbd>-click | A [Move 'All -> ...' button](#move-all----buttons) | Move rather than (re)schedule the items, or vice versa |
+| <kbd>⌥</kbd>-click | A task, checklist or note title | Open the note in Split View |
+| <kbd>⌘</kbd>-click | A task, checklist or note title | Open the note in a floating window |
+
 ## Due dates and start dates
 Dashboard extends the NotePlan syntax for tasks, to optionally allow both **start and due dates** on a task/checklist. A **due date** is specified as `!YYYY-MM-DD` or `!>YYYY-MM-DD`, and a week due as `!YYYY-Wnn` or `!>YYYY-Wnn`. A scheduled date on the same line (`>YYYY-MM-DD` or `>YYYY-Wnn`) is then treated as the **start date**.
 
