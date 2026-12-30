@@ -37,7 +37,7 @@ Read the notes in all the plugin's earlier version folders whose titles start wi
 - Take each item with everything indented under it, including finished sub-items, word for word. Keep tags, mentions, `>dates` and links.
 - If only a sub-item is open under a finished parent, take the sub-item, and add the parent's text if it makes no sense alone.
 - Items are often repeated across versions. Keep one, the fullest and newest.
-- If a later note has the same item as done or cancelled, don't migrate it. Report it, and then change the old line to be a bullet instead, and append to the line ` (migrated to v<X.Y>)`.
+- If a later note has the same item as done or cancelled, don't migrate it. Report it, and then change the old line to be a bullet instead, and append to the line ` (resolved in v<X.Y>)`, giving the version of that later note.
 - Do mark tasks done because the changelog suggests it is, as long as it makes sense. Append to the line ` [marked complete by Claude from changelog mention at v<X.Y.Z> date YYYY-MM-DD]`.
 
 ## 3. Create the folder and note
