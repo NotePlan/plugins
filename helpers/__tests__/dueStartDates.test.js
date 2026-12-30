@@ -217,6 +217,24 @@ describe('helpers/dueStartDates', () => {
     })
   })
 
+  // Fixed dates, as a mismatch between ISO and US weeks only shows up around some new years
+  describe('getNPWeekData() without the Calendar API uses ISO weeks', () => {
+    test.each([
+      ['2026-12-27', '2026-W52', '2026-12-21', '2026-12-27'], // a Sunday is the last day of its week
+      ['2026-12-30', '2026-W53', '2026-12-28', '2027-01-03'],
+      ['2027-01-03', '2026-W53', '2026-12-28', '2027-01-03'],
+      ['2027-01-04', '2027-W01', '2027-01-04', '2027-01-10'],
+      ['2025-12-29', '2026-W01', '2025-12-29', '2026-01-04'],
+    ])('%s is in %s', (date, weekString, start, end) => {
+      const info = getNPWeekData(date)
+      expect(info?.weekString).toBe(weekString)
+      expect(moment(info?.startDate).format('YYYY-MM-DD')).toBe(start)
+      expect(moment(info?.endDate).format('YYYY-MM-DD')).toBe(end)
+      // The week string must lead back to the same week
+      expect(getNPWeekData(weekString)?.weekString).toBe(weekString)
+    })
+  })
+
   describe('thisWeekIsInStartDueWeekSpan()', () => {
     test('true from the start week through the due week', () => {
       expect(thisWeekIsInStartDueWeekSpan(`>${weekSpec(0)} !>${weekSpec(0)}`)).toBe(true)

@@ -849,16 +849,17 @@ function parseInputForNPWeek(dateIn: string | Date, offsetIncrement: number, off
 
 /**
  * Moment-based week boundaries when Calendar.* is unavailable or returns unusable values.
- * Note: moment's week start follows locale, not necessarily the user's NotePlan setting.
+ * Note: uses ISO weeks (Monday start), not necessarily the user's NotePlan setting. This matches how week strings (e.g. '2026-W53') are parsed.
+ * Don't use moment's locale weeks here: in the default US locale 2026-12-30 is in week 1 of 2027, not 2026-W53.
  *
  * @param {any} newMom - moment instance for the target date (may be mutated like legacy getNPWeekData)
  * @returns {{ weekNumber: number, startDate: Date, endDate: Date }}
  */
 function momentWeekFallback(newMom: any): {| weekNumber: number, startDate: Date, endDate: Date |} {
   return {
-    weekNumber: newMom.week(),
-    startDate: newMom.startOf('week').toDate(),
-    endDate: newMom.endOf('week').toDate(),
+    weekNumber: newMom.isoWeek(),
+    startDate: newMom.startOf('isoWeek').toDate(),
+    endDate: newMom.endOf('isoWeek').toDate(),
   }
 }
 

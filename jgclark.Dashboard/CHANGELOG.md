@@ -4,8 +4,9 @@ For more details see the [plugin's documentation](https://noteplan.co/plugins/jg
 ## [2.9.0] 2026-12-30
 - New: **Single-key shortcuts**, so you can use the Dashboard without the mouse. Select an item with the arrow keys (or `j` / `k`), then for example press `Space` to complete it, `x` to cancel it, `e` to edit it, or `t` / `m` to move it to today / tomorrow. There are also keys for the header controls, such as `r` to refresh and `/` or `s` to search. Press `?` to see them all, or see the [README](https://noteplan.co/plugins/jgclark.Dashboard/). dev: new `useKeyboardShortcuts()` hook.
 - Changed: The existing `^⌥a` and `^⌥,` shortcuts are removed. Use `a` and `,` instead.
-- Changed: `Tab` and `⇧Tab` now only move only between buttons, switches and input fields, in the main window and in dialogs. They skip links, and icons without a border. The control that has the focus is also now easier to see. dev: new `useTabBetweenControls()` hook.
+- Changed: `Tab` and `⇧Tab` now move only between buttons, switches and input fields, in the main window and in dialogs. They skip links, and icons without a border. The control that has the focus is also now easier to see. dev: new `useTabBetweenControls()` hook.
 - Fixed: If you `^`-clicked a task to delete it but then answered 'No', the task could stay hidden. It now stays in view until it has been deleted. And answering 'No' no longer shows a "Couldn't delete item" warning.
+- Fixed: In weeks around some new years, items with a start or due week (such as `!2026-W53`) could be treated as belonging to the wrong week. dev: when NotePlan's Calendar API isn't available, `getNPWeekData()` now falls back to ISO weeks, rather than US ones.
 
 ## [2.8.1] 2026-12-24 (unreleased)
 - Fixed: ⌘-clicking a note title now opens the note in a floating window, as its tooltip says. This also works when ⌘-clicking the text of a task or checklist. If the note is already in a floating window, that one is used. dev: helpers in `NPEditor.js` now take a 'floating' open type.
