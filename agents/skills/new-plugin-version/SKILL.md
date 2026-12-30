@@ -80,7 +80,7 @@ Only after that check:
 
 ## 5. Offer the other unfinished notes
 
-List every other note in the plugin's earlier version folders whose `status` is `#notstarted` or `#started`: leave out the "Bug"/"Smaller" notes dealt with above. Number them, and give each one's folder, status and number of open items. Point out any with no open items, which may just need completing.
+List every other note in the plugin's earlier version folders whose `status` is `#notstarted` or `#started`: leave out the "Bug"/"Smaller" notes dealt with above. Also leave out notes with "script" in the title (in any case), such as "Video Demo Script: ...": these stay in the folder of the version they were written for, even if the user answers "all". Number them, and give each one's folder, status and number of open items. Point out any with no open items, which may just need completing.
 
 Ask which to carry over: numbers, "all" or "none". Show the whole list in your message, as the question tool has too few options for it. Then stop: move nothing until the user answers.
 
