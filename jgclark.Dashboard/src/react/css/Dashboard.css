@@ -144,6 +144,20 @@ input.apple-switch:focus-visible {
 	outline-offset: 1px;
 }
 
+/* Joined-up groups of buttons clip anything outside them, so draw this inside the button instead */
+.buttonSegment > button:focus-visible,
+.dropdown-select-segmented button:focus-visible {
+	outline-offset: -2px;
+	border-radius: 5px; /* fits inside the group's rounded corners */
+}
+
+/* The chosen button is already filled with the tint colour */
+.dropdown-select-segmented button.is-selected:focus-visible {
+	outline-color: var(--bg-main-color);
+	outline-offset: -3px;
+	border-radius: 0;
+}
+
 /* 
  * Darken background under any dialogs when open (See https://developer.mozilla.org/en-US/docs/Web/CSS/::backdrop)
  */
