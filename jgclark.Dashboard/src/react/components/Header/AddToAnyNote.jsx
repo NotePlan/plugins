@@ -1,7 +1,7 @@
 // @flow
 // --------------------------------------------------------------------------
 // AddToAnyNote Component - One dialog to add a task, checklist, or reminder
-// Last updated: 2026-12-24 for v2.8.1 by @jgclark with Claude
+// Last updated: 2026-12-30 for v2.9.0 by @jgclark with Claude
 // --------------------------------------------------------------------------
 
 import React, { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
@@ -861,7 +861,7 @@ const AddToAnyNoteComponent = ({ sendActionToPlugin }: Props): React.Node => {
     return (
       <>
         {/* Button to open the dialog */}
-        <button ref={buttonRef} accessKey="a" className="BorderlessButton add-to-any-note-button" {...labelledTooltip('Add task, checklist, or reminder')} onClick={handleOpenDialog}>
+        <button ref={buttonRef} className="BorderlessButton add-to-any-note-button" {...labelledTooltip('Add task, checklist, or reminder')} onClick={handleOpenDialog}>
           <i className="fa-solid fa-circle-plus"></i>
         </button>
 

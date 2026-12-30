@@ -1,5 +1,5 @@
 /* CSS specific to showDashboard() from jgclark.Dashboard plugin */
-/* Last updated 2026-12-27 for v2.8.1 by @jgclark with Claude */
+/* Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude */
 
 /* ------------------------------------------------------------------ */
 /* Custom properties and section-title colors */
@@ -135,6 +135,27 @@ body {
 :focus-visible {
 	outline: 1px solid rgba(from var(--tint-color) r g b / 0.5);
 	border-radius: 4px;
+}
+
+/* Clearer for buttons and switches, as Tab moves between them. (apple-switch.css turns off the outline for switches.) */
+button:focus-visible,
+input.apple-switch:focus-visible {
+	outline: 2px solid var(--tint-color);
+	outline-offset: 1px;
+}
+
+/* Joined-up groups of buttons clip anything outside them, so draw this inside the button instead */
+.buttonSegment > button:focus-visible,
+.dropdown-select-segmented button:focus-visible {
+	outline-offset: -2px;
+	border-radius: 5px; /* fits inside the group's rounded corners */
+}
+
+/* The chosen button is already filled with the tint colour */
+.dropdown-select-segmented button.is-selected:focus-visible {
+	outline-color: var(--bg-main-color);
+	outline-offset: -3px;
+	border-radius: 0;
 }
 
 /* 

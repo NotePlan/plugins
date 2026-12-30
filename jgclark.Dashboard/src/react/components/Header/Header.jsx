@@ -2,7 +2,7 @@
 // --------------------------------------------------------------------------
 // Dashboard React component to show the Header at the top of the Dashboard window.
 // Called by Dashboard component.
-// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 // --------------------------------------------------------------------------
 
 // --------------------------------------------------------------------------
@@ -402,7 +402,6 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
 
           {/* Display Filters dropdown menu */}
           <DropdownMenu
-            accessKey="f" // FIXME: this is not working
             onSaveChanges={handleChangesInSettings}
             sectionItems={dropdownSectionItems}
             otherItems={dropdownOtherItems}
@@ -416,7 +415,7 @@ const Header = ({ lastFullRefresh, onDropdownMenuOpenChange }: Props): React.Nod
             labelPosition="left"
           />
           {/* Cog Icon for opening the settings dialog */}
-          <button accessKey="," className="dropdown BorderlessButton" onClick={() => openDialog()} {...labelledTooltip('Open Dashboard Settings dialog')}>
+          <button className="dropdown BorderlessButton openSettingsButton" onClick={() => openDialog()} {...labelledTooltip('Open Dashboard Settings dialog')}>
             <i className="fa-solid fa-gear"></i>
           </button>
 

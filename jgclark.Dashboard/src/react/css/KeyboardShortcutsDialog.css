@@ -1,0 +1,55 @@
+/* CSS for the dialog listing the keyboard shortcuts, and for the row they act on
+   Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude */
+
+/* The item selected with the keyboard: tinted, outlined. None of these move the text. */
+.dashboard-sections .sectionItemRow[aria-current="true"] {
+	background-color: rgb(from var(--tint-color) r g b / 0.2);
+	/* box-shadow: -5px 0 0 var(--tint-color); */
+	outline: 1px dotted var(--tint-color);
+	outline-offset: -1px;
+	border-radius: 4px;
+	scroll-margin-block: 2.5rem;
+}
+
+.keyboardShortcutsDialog {
+	position: relative;
+	max-height: 90vh;
+	overflow-y: auto;
+}
+
+.keyboardShortcutsGroups {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 1rem 2rem;
+	padding: 0.75rem 1rem 1rem;
+}
+
+.keyboardShortcutsGroup {
+	border-collapse: collapse;
+	font-size: 0.9rem;
+}
+
+.keyboardShortcutsGroup caption {
+	padding-bottom: 0.25rem;
+	font-weight: 600;
+	text-align: left;
+}
+
+.keyboardShortcutsGroup td {
+	padding: 0.15rem 0.6rem 0.15rem 0;
+	border: none;
+}
+
+.keyboardShortcutsGroup kbd {
+	display: inline-block;
+	min-width: 1rem;
+	margin-right: 0.25rem;
+	padding: 0 0.3rem;
+	border: 1px solid var(--divider-color);
+	border-radius: 4px;
+	background-color: var(--bg-main-color);
+	color: var(--fg-main-color);
+	font-family: inherit;
+	text-align: center;
+}

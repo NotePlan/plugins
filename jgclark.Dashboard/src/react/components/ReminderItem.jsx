@@ -9,12 +9,13 @@
 // Edit icon opens DialogForReminderItems (non-IP): complete / delete / open.
 // See also ARCHITECTURE-How_Stuff_Works.md -> "Reminders section".
 //
-// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 //--------------------------------------------------------------------------
 // @flow
 import React, { type Node, useCallback, useState } from 'react'
 import type { MessageDataObject, TSection, TSectionItem } from '../../types'
 import { useAppContext } from './AppContext.jsx'
+import { getItemKey } from './keyboardShortcuts.js'
 import StatusIcon from './StatusIcon.jsx'
 import { labelledTooltip } from './tooltipHelpers.js'
 import './ItemContent.css'
@@ -183,7 +184,7 @@ function ReminderItem({ item, thisSection }: Props): Node {
   if (!visible) return null
 
   return (
-    <div className="sectionItemRow reminderItemRow" id={item.ID}>
+    <div className="sectionItemRow reminderItemRow" id={item.ID} data-item-key={getItemKey(item)}>
       <StatusIcon
         item={item}
         respondToClicks={true}

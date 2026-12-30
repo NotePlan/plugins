@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to aggregate data and layout for the dashboard
 // Called by WebView component.
-// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -10,6 +10,8 @@
 //--------------------------------------------------------------------------
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getLatestPluginData } from '../latestPluginData.js'
+import { useKeyboardShortcuts } from '../customHooks/useKeyboardShortcuts.js'
+import { useTabBetweenControls } from '../customHooks/useTabBetweenControls.js'
 import useRefreshTimer from '../customHooks/useRefreshTimer.jsx'
 import useWatchForResizes from '../customHooks/useWatchForResizes.jsx'
 import useDashboardRefreshScheduler from '../customHooks/useDashboardRefreshScheduler.js'
@@ -24,6 +26,7 @@ import Dialog from './Dialog.jsx'
 import { getSectionsWithoutDuplicateLines, countTotalVisibleSectionItems, countSectionsThatWouldDisplay, sortSections, showSectionSettingItems, removeRemindersDuplicatedByLinkedTasks, isTBSectionVisibleInSettings } from './Section/sectionHelpers.js'
 import { calculateMaxPriorityAcrossAllSections } from './Section/useSectionSortAndFilter.jsx'
 import Header from './Header'
+import KeyboardShortcutsDialog from './KeyboardShortcutsDialog.jsx'
 import Section from './Section/Section.jsx'
 import '../css/Dashboard.css'
 // JS import, not a CSS @import: rollup-plugin-postcss inlines this file. A CSS @import is left as a URL the webview cannot load.
@@ -90,6 +93,7 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
   //----------------------------------------------------------------------
   const [dropdownMenuOpen, setDropdownMenuOpen] = useState(false)
   const [isViewVisible, setIsViewVisible] = useState(true)
+  const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false)
 
   // Order the display of sections, and count the total number of items to show
   const { sections, totalSectionItems } = useMemo(() => {
@@ -143,7 +147,8 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
   const dialogsOpen =
     (reactSettings?.dialogData?.isOpen ?? false) ||
     (reactSettings?.settingsDialog?.isOpen ?? false) ||
-    dropdownMenuOpen
+    dropdownMenuOpen ||
+    shortcutsDialogOpen
 
   const idleMinutes = parseInt(dashboardSettings?.autoUpdateAfterIdleTime || '0', 10)
   useDashboardRefreshScheduler({
@@ -151,6 +156,17 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
     idleMinutes: Number.isFinite(idleMinutes) && idleMinutes > 0 ? idleMinutes : 0,
     tbEnabled: isTBSectionVisibleInSettings(dashboardSettings),
     lastFullRefresh: lastFullRefresh,
+  })
+
+  const openShortcutsDialog = useCallback(() => setShortcutsDialogOpen(true), [])
+  const closeShortcutsDialog = useCallback(() => setShortcutsDialogOpen(false), [])
+  useTabBetweenControls()
+  useKeyboardShortcuts({
+    sections,
+    rescheduleNotMove: Boolean(dashboardSettings?.rescheduleNotMove || pluginData.dashboardSettings?.rescheduleNotMove),
+    sendActionToPlugin,
+    dispatch,
+    onShowHelp: openShortcutsDialog,
   })
 
   //----------------------------------------------------------------------
@@ -464,6 +480,7 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
           isTask={reactSettings?.dialogData?.isTask ?? false}
           details={reactSettings?.dialogData?.details ?? {}}
         />
+        {shortcutsDialogOpen && <KeyboardShortcutsDialog onClose={closeShortcutsDialog} />}
       </div>
       </div>
       {/* Plain hover tooltips are for macOS only */}
