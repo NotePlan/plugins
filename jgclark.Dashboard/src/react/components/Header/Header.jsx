@@ -2,7 +2,7 @@
 // --------------------------------------------------------------------------
 // Dashboard React component to show the Header at the top of the Dashboard window.
 // Called by Dashboard component.
-// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 // --------------------------------------------------------------------------
 
 // --------------------------------------------------------------------------

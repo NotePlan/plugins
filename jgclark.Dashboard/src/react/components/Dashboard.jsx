@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to aggregate data and layout for the dashboard
 // Called by WebView component.
-// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -11,6 +11,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getLatestPluginData } from '../latestPluginData.js'
 import { useKeyboardShortcuts } from '../customHooks/useKeyboardShortcuts.js'
+import { useTabBetweenControls } from '../customHooks/useTabBetweenControls.js'
 import useRefreshTimer from '../customHooks/useRefreshTimer.jsx'
 import useWatchForResizes from '../customHooks/useWatchForResizes.jsx'
 import useDashboardRefreshScheduler from '../customHooks/useDashboardRefreshScheduler.js'
@@ -159,6 +160,7 @@ const Dashboard = ({ pluginData }: Props): React.Node => {
 
   const openShortcutsDialog = useCallback(() => setShortcutsDialogOpen(true), [])
   const closeShortcutsDialog = useCallback(() => setShortcutsDialogOpen(false), [])
+  useTabBetweenControls()
   useKeyboardShortcuts({
     sections,
     rescheduleNotMove: Boolean(dashboardSettings?.rescheduleNotMove || pluginData.dashboardSettings?.rescheduleNotMove),

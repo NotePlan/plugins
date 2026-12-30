@@ -126,7 +126,9 @@ On macOS, if there are more than 20 items to move, then it will first check whet
 Note: _Please be careful_: NotePlan doesn't provide a proper Undo/Redo mechanism for plugins, so these Move operations can't easily be undone. If you do need to do so, then you'll need to use the 'Versions' feature on all the notes the tasks were moved from and to. You probably want to be using NotePlan's 'Create a full copy Backup' feature, or a system-wide Backup tool, such as Apple's own TimeMachine.
 
 ## Keyboard shortcuts
-From v2.8.1 you can work through your items without using the mouse. (<kbd>⌘</kbd> is Command, <kbd>⌥</kbd> is Option, <kbd>^</kbd> is Control, and <kbd>⇧</kbd> is Shift.) Press <kbd>?</kbd> in the Dashboard to see a list of these shortcuts.
+From v2.9.0 you can work through your items without using the mouse. (<kbd>⌘</kbd> is Command, <kbd>⌥</kbd> is Option, <kbd>^</kbd> is Control, and <kbd>⇧</kbd> is Shift.) Press <kbd>?</kbd> in the Dashboard to see a list of these shortcuts:
+
+<img src="keyboard-shortcuts-dialog-2.9.0.png" width="600px" margin="8px" alt="dialog listing the keyboard shortcuts" />
 
 These work when the Dashboard window has the focus, but not while you are typing, or when a dialog or menu is open. If they don't seem to work, click on an empty part of the Dashboard first.
 
@@ -165,6 +167,13 @@ For the controls in the header bar:
 | <kbd>f</kbd> | Open the **Filter** menu |
 | <kbd>p</kbd> | Open the **Perspective** menu. Use <kbd>↓</kbd> and <kbd>↑</kbd> then <kbd>Enter</kbd> to choose one. |
 | <kbd>,</kbd> | Open the **Settings** window |
+
+To move between controls, in the main window and in dialogs:
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>Tab</kbd> / <kbd>⇧Tab</kbd> | Next / previous button, switch or input field. This skips links, and icons without a border. |
+| <kbd>Space</kbd> | Press the button, or change the switch |
 
 In dialogs, menus and panels:
 

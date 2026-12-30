@@ -5,7 +5,7 @@
 // Note: the changes-pending message and logic was added late in 2.1.0 beta by @DBW
 // "because there were massive race conditions which would happen when you made a change and it started a refresh and then made another change and it would start another refresh, etc."
 //
-// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------

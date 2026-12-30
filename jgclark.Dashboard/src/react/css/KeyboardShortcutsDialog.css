@@ -1,5 +1,5 @@
 /* CSS for the dialog listing the keyboard shortcuts, and for the row they act on
-   Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude */
+   Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude */
 
 /* The item selected with the keyboard: tinted, outlined, and with a thick bar at the left. None of these move the text. */
 .dashboard-sections .sectionItemRow[aria-current="true"] {

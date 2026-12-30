@@ -3,7 +3,7 @@
 // Handles the single-key shortcuts for the main Dashboard window, and keeps track of the selected item.
 // Where possible a shortcut clicks the control that is already there, so that it does just what the mouse does.
 // The selected row is marked with 'aria-current', which React doesn't set on these rows, so won't remove.
-// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 import { useEffect, useRef } from 'react'
@@ -254,6 +254,8 @@ export function useKeyboardShortcuts(props: Props): void {
       const isNavigation = ['nextItem', 'previousItem', 'nextSection', 'previousSection'].includes(action)
       if (isNavigation) {
         event.preventDefault() // don't scroll as well
+        // Leave any button reached with Tab, so that Space acts on the selected item, not the button
+        if (target instanceof HTMLElement && target.matches(PRESSABLE_SELECTOR)) target.blur()
         if (action === 'nextItem' || action === 'previousItem') {
           moveSelection(action === 'nextItem' ? 1 : -1)
         } else {

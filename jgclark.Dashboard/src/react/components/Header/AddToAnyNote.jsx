@@ -1,7 +1,7 @@
 // @flow
 // --------------------------------------------------------------------------
 // AddToAnyNote Component - One dialog to add a task, checklist, or reminder
-// Last updated: 2026-12-30 for v2.8.1 by @jgclark with Claude
+// Last updated: 2026-12-30 for v2.9.0 by @jgclark with Claude
 // --------------------------------------------------------------------------
 
 import React, { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'

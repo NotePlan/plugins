@@ -1,5 +1,5 @@
 // @flow
-// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 /* global describe, test, expect, jest, beforeEach */
 
 import React from 'react'
@@ -96,6 +96,16 @@ describe('useKeyboardShortcuts()', () => {
     press('x')
     expect(iconClicked).toHaveBeenLastCalledWith('0-1', { metaKey: true, ctrlKey: false })
     expect(selectedID()).toBe('0-2')
+  })
+
+  test('selecting an item takes the focus from a button, so Space acts on the item', () => {
+    render(<Setup sections={twoSections()} />)
+    const button: any = document.querySelector('.refreshButton')
+    button.focus()
+    press('ArrowDown', {}, button)
+    expect(document.activeElement).toBe(document.body)
+    press(' ', {}, document.activeElement)
+    expect(iconClicked).toHaveBeenCalledTimes(1)
   })
 
   test('holding a key down only acts once', () => {

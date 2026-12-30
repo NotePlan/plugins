@@ -1,6 +1,6 @@
 // @flow
 /* globals describe, expect, test, jest */
-// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 
 import { doDeleteItem } from '../clickHandlers'
 import * as NPParagraph from '@helpers/NPParagraph'

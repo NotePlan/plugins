@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Keyboard shortcuts for the main Dashboard window: which keys there are, and helpers to act on them.
 // The key handler itself is in customHooks/useKeyboardShortcuts.js.
-// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 import type { MessageDataObject, TSection, TSectionCode, TSectionCodeOrLogical, TSectionItem } from '../../types.js'
@@ -33,7 +33,7 @@ export type TShortcutAction =
 
 type TShortcutHelpGroup = { title: string, shortcuts: Array<{ keys: Array<string>, description: string }> }
 
-/** Shown in the help dialog. Keep in step with getShortcutAction() and the README. */
+/** Shown in the help dialog. Keep in step with getShortcutAction(), useTabBetweenControls() and the README. */
 export const SHORTCUT_HELP: Array<TShortcutHelpGroup> = [
   {
     title: 'Select an item',
@@ -68,6 +68,7 @@ export const SHORTCUT_HELP: Array<TShortcutHelpGroup> = [
       { keys: ['f'], description: 'Filter menu' },
       { keys: ['p'], description: 'Perspective menu' },
       { keys: [','], description: 'Settings' },
+      { keys: ['Tab', '⇧Tab'], description: 'Next / previous button or field' },
       { keys: ['?'], description: 'Show this list' },
     ],
   },

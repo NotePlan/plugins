@@ -9,7 +9,7 @@
 // Edit icon opens DialogForReminderItems (non-IP): complete / delete / open.
 // See also ARCHITECTURE-How_Stuff_Works.md -> "Reminders section".
 //
-// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 //--------------------------------------------------------------------------
 // @flow
 import React, { type Node, useCallback, useState } from 'react'

@@ -2,7 +2,7 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show the Search Panel.
 // Called by Header component.
-// Last updated 2026-12-19 for v2.8.0.b2 by @Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -218,14 +218,12 @@ function SearchPanel({ options, onOptionsChange, onClose }: SearchPanelProps): N
           onKeyDown={handleKeyDown}
           readOnly={isSearching}
           autoFocus
-          tabIndex="1"
         />
         {/* Help, shown by tapping the icon, or by CSS on hover or keyboard focus. Keep the text in step with infoHelpBodyForNPExtendedSyntax in v3 of jgclark.SearchExtensions/src/flexiSearch.js */}
         <div className={`searchHelp${isHelpOpen ? ' open' : ''}`} ref={helpRef}>
           <button
             type="button"
             className="BorderlessButton"
-            tabIndex="4"
             aria-label="Search help"
             aria-describedby="searchHelpText"
             aria-expanded={isHelpOpen}
@@ -236,7 +234,7 @@ function SearchPanel({ options, onOptionsChange, onClose }: SearchPanelProps): N
           <div className="searchHelpText" id="searchHelpText" role="tooltip">
             Searches match on partial words; to get whole words enclose in double quotes. Separate search terms by spaces; surround an exact phrase in double quotes.{' '}
             <i className="fa-regular fa-fw fa-globe"></i>
-            <a href="https://help.noteplan.co/article/269-advanced-search" target="_blank" rel="noreferrer" tabIndex="5">
+            <a href="https://help.noteplan.co/article/269-advanced-search" target="_blank" rel="noreferrer">
               Full documentation
             </a>
             <br />
@@ -268,12 +266,12 @@ function SearchPanel({ options, onOptionsChange, onClose }: SearchPanelProps): N
             Show/Hide: <kbd>show|hide:past-events|archive|teamspace|timeblocked</kbd>
           </div>
         </div>
-        <button type="submit" className="mainButton HAButton" tabIndex="2" disabled={noNoteTypes || isSearching} onClick={() => handleSearch(query)}>
+        <button type="submit" className="mainButton HAButton" disabled={noNoteTypes || isSearching} onClick={() => handleSearch(query)}>
           {isSearching ? 'Searching ...' : 'Search'}
         </button>
         {/* A running search can't be stopped, so don't offer to */}
         {!isSearching && (
-          <button type="button" tabIndex="3" onClick={closeSearchPanel} className="HAButton">
+          <button type="button" onClick={closeSearchPanel} className="HAButton">
             Cancel
           </button>
         )}

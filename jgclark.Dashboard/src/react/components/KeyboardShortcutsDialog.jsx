@@ -1,7 +1,7 @@
 // @flow
 //--------------------------------------------------------------------------
 // Dialog listing the keyboard shortcuts. Opened by pressing '?'.
-// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
+// Last updated 2026-12-30 for v2.9.0 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 import React, { useEffect } from 'react'
