@@ -1,0 +1,1 @@
+../../../agents/skills/new-plugin-version/SKILL.md

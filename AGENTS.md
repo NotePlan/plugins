@@ -24,6 +24,7 @@ Root [`docs/`](docs/) is generated helper API HTML -- not agent instructions.
   hangs, infinite loops, JSContext stalls.
 - **[changelog-release-summary](agents/skills/changelog-release-summary/SKILL.md)** --
   summarize a plugin's beta changelog entries into its full release entry.
+- **[new-plugin-version](agents/skills/new-plugin-version/SKILL.md)** -- set up the NotePlan notes for a plugin's next version, and migrate left-over items from earlier ones.
 
 Cursor also loads these from `.cursor/skills/` (`SKILL.md` file symlinks into
 `agents/skills/`). Claude Code: same under `.claude/skills/`. Specialized Dashboard
