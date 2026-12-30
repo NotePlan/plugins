@@ -1685,25 +1685,25 @@ export function cancelItem(filenameIn: string, content: string): boolean {
  * 
  * @param {string} filenameIn to look in
  * @param {string} content to find
- * @returns {boolean} true if succesful, false if unsuccesful
+ * @returns {'deleted' | 'declined' | 'failed'} 'declined' if the user said No
  */
-export async function deleteItem(filenameIn: string, content: string): Promise<boolean> {
+export async function deleteItem(filenameIn: string, content: string): Promise<'deleted' | 'declined' | 'failed'> {
   try {
     // logDebug('NPP/deleteItem', `starting with filename: ${filenameIn}, content: ${content}`)
     const possiblePara = findParaFromStringAndFilename(filenameIn, content)
     if (!possiblePara || typeof possiblePara === 'boolean' || !possiblePara?.note) {
-      return false
+      return 'failed'
     }
     // Check with user, as this is hard to recover from
     const res = await showMessageYesNo(`Do you really wish to delete paragraph "${possiblePara.content}" from note "${displayTitle(possiblePara.note)}"`, ['Yes', 'No'], `Warning`)
     if (res === 'Yes') {
       possiblePara.note?.removeParagraph(possiblePara)
-      return true
+      return 'deleted'
     }
-    return false
+    return 'declined'
   } catch (error) {
     logError(pluginJson, `NPP/deleteItem: ${error.message} for note '${filenameIn}'`)
-    return false
+    return 'failed'
   }
 }
 

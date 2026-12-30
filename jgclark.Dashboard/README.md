@@ -36,12 +36,12 @@ From left to right these are:
 - the **Perspective menu**, showing the currently-active [Perspective](#perspectives) (see below for more details).
 - the **Refresh** button, which re-generates the whole display. If you [configure the setting](#configuration-settings) "Automatic Update interval" to any number > 0 minutes, then this should rarely be needed.
 - a **Search** button that opens the Search panel. See [Search section](#search-section) below for more details.
-- an **Add** button, which opens a dialog where you can add a new **Task**, **Checklist**, or **Reminder** to any relevant date/note/space. (Shortcut key: <kbd>^⌥a</kbd>)
+- an **Add** button, which opens a dialog where you can add a new **Task**, **Checklist**, or **Reminder** to any relevant date/note/space. (Shortcut key: <kbd>a</kbd>)
 - a **Filter menu** that allows quick access to what sections are shown, and some other display toggles:
     
     <img width="300px" src="filter-menu-2.1.0.png" border="1pt solid" margin="8px" alt="Filter menu"/>
 
-- a **Settings menu** where you configure what subsets of tasks and checklists you want to see, and how they're displayed. See [Settings](#settings) below for more details. (Shortcut key: <kbd>^⌥,</kbd>)
+- a **Settings menu** where you configure what subsets of tasks and checklists you want to see, and how they're displayed. See [Settings](#settings) below for more details. (Shortcut key: <kbd>,</kbd>)
 
 <!-- _This Plugin requires the separate 'Shared Resources' plugin to be installed. It will offer to install it for you if necessary._ -->
 
@@ -126,21 +126,52 @@ On macOS, if there are more than 20 items to move, then it will first check whet
 Note: _Please be careful_: NotePlan doesn't provide a proper Undo/Redo mechanism for plugins, so these Move operations can't easily be undone. If you do need to do so, then you'll need to use the 'Versions' feature on all the notes the tasks were moved from and to. You probably want to be using NotePlan's 'Create a full copy Backup' feature, or a system-wide Backup tool, such as Apple's own TimeMachine.
 
 ## Keyboard shortcuts
-You can use these shortcuts on a Mac. (<kbd>⌘</kbd> is Command, <kbd>⌥</kbd> is Option, <kbd>^</kbd> is Control, and <kbd>⇧</kbd> is Shift.)
+From v2.8.1 you can work through your items without using the mouse. (<kbd>⌘</kbd> is Command, <kbd>⌥</kbd> is Option, <kbd>^</kbd> is Control, and <kbd>⇧</kbd> is Shift.) Press <kbd>?</kbd> in the Dashboard to see a list of these shortcuts.
 
-In the main Dashboard window:
+These work when the Dashboard window has the focus, but not while you are typing, or when a dialog or menu is open. If they don't seem to work, click on an empty part of the Dashboard first.
+
+To select an item (nothing is selected until you press one of these keys):
 
 | Keys | What it does |
 | --- | --- |
-| <kbd>^⌥a</kbd> | Open the **Add** dialog |
-| <kbd>^⌥,</kbd> | Open the **Settings** window |
+| <kbd>↓</kbd> or <kbd>j</kbd> | Next item |
+| <kbd>↑</kbd> or <kbd>k</kbd> | Previous item |
+| <kbd>⇧↓</kbd> / <kbd>⇧↑</kbd> | Next / previous section |
+| <kbd>Esc</kbd> | Clear the selection |
+
+To act on the selected item:
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>Space</kbd> | Complete it |
+| <kbd>x</kbd> | Cancel it (tasks and checklists only) |
+| <kbd>⌫</kbd> | Delete it, after checking with you |
+| <kbd>e</kbd> | Open its edit dialog |
+| <kbd>c</kbd> | Open its edit dialog with the calendar already showing |
+| <kbd>o</kbd> | Open its note. (Reminders open in the Reminders app.) |
+| <kbd>⌥o</kbd> | Open its note in Split View |
+| <kbd>t</kbd> | Move or (re)schedule it to today |
+| <kbd>m</kbd> | Move or (re)schedule it to tomorrow |
+
+The selected item has a coloured background and outline, in the accent colour of your theme. When an item is completed, cancelled, deleted or moved, the next one is selected. For projects, only <kbd>e</kbd>, <kbd>c</kbd>, <kbd>o</kbd> and <kbd>⌥o</kbd> apply.
+
+For the controls in the header bar:
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>r</kbd> | Refresh |
+| <kbd>/</kbd> or <kbd>s</kbd> | Open the **Search** panel |
+| <kbd>a</kbd> | Open the **Add** dialog |
+| <kbd>f</kbd> | Open the **Filter** menu |
+| <kbd>p</kbd> | Open the **Perspective** menu. Use <kbd>↓</kbd> and <kbd>↑</kbd> then <kbd>Enter</kbd> to choose one. |
+| <kbd>,</kbd> | Open the **Settings** window |
 
 In dialogs, menus and panels:
 
 | Keys | Where | What it does |
 | --- | --- | --- |
-| <kbd>Esc</kbd> | Any dialog, menu, Settings window or Search panel | Close it |
-| <kbd>Esc</kbd> | Filter box in the Settings window | Clear the filter |
+| <kbd>Esc</kbd> | Any dialog, menu or Search panel | Close it |
+| <kbd>Esc</kbd> | Settings window | Clear the filter, if there is one. Otherwise close the window without saving. |
 | <kbd>Esc</kbd> | Child lines editor, with unsaved changes | Discard the changes. (Press again to close the dialog.) |
 | <kbd>Tab</kbd> / <kbd>⇧Tab</kbd> | Child lines editor | Indent / outdent the selected lines |
 
@@ -398,7 +429,7 @@ So by default a task that appears in both Today and a TAG section is kept in TAG
 But note that when 'Calendar note terms to include' is set (e.g. a Perspective focused on `Home` or `#acme`), Hide Duplicates temporarily prefers calendar periods, and Overdue over Tags, so matching items stay in Today/Overdue (and Wins) rather than only in the TAG section.
 
 ## Configuration Settings
-Dashboard provides a quick access Settings window, accessed from the cog wheel at the top right of the dashboard window -- or you can use shortcut ^⌥-comma. (This replaces the normal method of going to the NotePlan Preference Pane, and finding the right Plugin.)
+Dashboard provides a quick access Settings window, accessed from the cog wheel at the top right of the dashboard window -- or you can press <kbd>,</kbd>. (This replaces the normal method of going to the NotePlan Preference Pane, and finding the right Plugin.)
 
 <img width="550px" src="settings-dialog-2.1.0.png" alt="Settings dialog"/>
 

@@ -1,5 +1,5 @@
 // @flow
-// Last updated 2026-12-24 for v2.8.0.b10 by @jgclark with Claude
+// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
 /* global describe, test, jest, expect, beforeEach */
 
 import React from 'react'
@@ -17,6 +17,7 @@ jest.mock('../MultiSelectSpaces.jsx', () => ({ __esModule: true, default: () => 
 jest.mock('@helpers/react/DynamicDialog/OrderingPanel.jsx', () => ({ __esModule: true, default: () => null }))
 
 const onSaveChanges = jest.fn<Array<any>, any>()
+const setReactSettings = jest.fn<Array<any>, any>()
 
 const renderDialog = (dashboardSettings: any) => {
   ;(useAppContext: any).mockReturnValue({
@@ -24,7 +25,7 @@ const renderDialog = (dashboardSettings: any) => {
     pluginData: { sections: [], version: 'test' },
     sendActionToPlugin: jest.fn(),
     reactSettings: {},
-    setReactSettings: jest.fn(),
+    setReactSettings,
   })
   render(<SettingsDialog items={createDashboardSettingsItems(dashboardSettings)} onSaveChanges={onSaveChanges} />)
 }
@@ -62,5 +63,33 @@ describe('SettingsDialog: note for the Notes section', () => {
     const saved = save()
     expect(saved.notesSectionFilename).toBe('')
     expect(saved.showNotesSection).toBeUndefined()
+  })
+})
+
+describe('SettingsDialog: Escape', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  test('clears the filter first, then closes without saving', () => {
+    renderDialog({ notesSectionFilename: '' })
+    const filter: any = screen.getByPlaceholderText(/Filter settings/)
+    fireEvent.change(filter, { target: { value: 'note' } })
+    fireEvent.keyDown(filter, { key: 'Escape' })
+    expect(filter.value).toBe('')
+    expect(setReactSettings).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(filter, { key: 'Escape' })
+    expect(setReactSettings).toHaveBeenCalledTimes(1)
+    expect(setReactSettings.mock.calls[0][0]({}).settingsDialog.isOpen).toBe(false)
+    expect(onSaveChanges).not.toHaveBeenCalled()
+  })
+
+  test('leaves the dialog open if a control in it used the key', () => {
+    renderDialog({ notesSectionFilename: '' })
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    event.preventDefault()
+    fireEvent(document.body || document, event)
+    expect(setReactSettings).not.toHaveBeenCalled()
   })
 })

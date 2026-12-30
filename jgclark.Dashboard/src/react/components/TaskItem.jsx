@@ -3,13 +3,14 @@
 // Dashboard React component to create a full content line for a Task item: 
 // icon, content, noteLink and the fa-edit icon at the end.
 // 
-// Last updated 2026-04-13 for v2.4.0.b23
+// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
 //--------------------------------------------------------------------------
 // @flow
 import React, { type Node, useState } from 'react'
 import type { MessageDataObject, TSection, TSectionItem } from '../../types'
 import type { TChildDisplay } from './childDisplay.js'
 import ItemContent from './ItemContent.jsx'
+import { getItemKey } from './keyboardShortcuts.js'
 import StatusIcon from './StatusIcon.jsx'
 import { clo, JSP, logDebug, logInfo, logWarn } from '@helpers/dev'
 
@@ -30,7 +31,10 @@ function TaskItem({ item, thisSection, childDisplay }: Props): Node {
   }
 
   // Handle icon click, following action in the lower-level StatusIcon component (e.g. cancel/complete)
-  function handleIconClick() {
+  function handleIconClick(_clickedItem: TSectionItem, actionType: string) {
+    // The plugin asks before deleting, and the answer may be No. If it is Yes, the plugin removes this row.
+    if (actionType === 'deleteItem') return
+
     const { itemType } = item
 
     switch (itemType) {
@@ -67,6 +71,7 @@ function TaskItem({ item, thisSection, childDisplay }: Props): Node {
       <div
         className={`sectionItemRow${isProjectNextAction ? ' projectNextActionRow' : ''}`}
         id={item.ID}
+        data-item-key={getItemKey(item)}
         style={{
           paddingLeft: isProjectNextAction ? 'var(--projectNoteIconOffset)' : `calc(${indentLevelToDisplay} * var(--itemIndentWidth))`
         }} >

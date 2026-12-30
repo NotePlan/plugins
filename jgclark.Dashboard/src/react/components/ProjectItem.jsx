@@ -2,13 +2,14 @@
 //--------------------------------------------------------------------------
 // Dashboard React component to show a Project's item
 // Called by ItemRow component
-// Last updated 2026-12-03 for v2.6.1 by @jgclark/@Cursor
+// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 import React, { type Node } from 'react'
 import type { TSection, TSectionItem, MessageDataObject } from '../../types.js'
 import { applyDashboardSettingsToDisplayedItemHtml, makeStringContentToLookLikeNPDisplayInReact } from '../dashboardLineToNPDisplayHTML.js'
 import { useAppContext } from './AppContext.jsx'
+import { getItemKey } from './keyboardShortcuts.js'
 import SmallCircularProgressIndicator from './SmallCircularProgressIndicator.jsx'
 import ItemNoteLink from './ItemNoteLink.jsx'
 // import NoteTitleLink from './NoteTitleLink.jsx'
@@ -92,7 +93,7 @@ function ProjectItem({ item, thisSection }: Props): Node {
   //----- RENDER ------------------------------------------
 
   return (
-    <div className="sectionItemRow projectItemRow" id={item.ID}>
+    <div className="sectionItemRow projectItemRow" id={item.ID} data-item-key={getItemKey(item)}>
       {/* Progress circle stays at the left. The note icon, comment info icon, and next-action icon share one indented line. */}
       <div className="sectionItemContent sectionItem projectItemBody">
         <div className="projectItemTitleLine">

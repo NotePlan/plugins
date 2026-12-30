@@ -3,7 +3,7 @@
 // Dashboard React component to show the settings dialog
 // Changes are saved when "Save & Close" is clicked, but not before
 // Called by Header component.
-// Last updated 2026-12-22 for v2.8.0.b8 by @Claude
+// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -111,25 +111,25 @@ const SettingsDialog = ({
   }, [])
 
   const handleFilterKeyDown = useCallback((event: SyntheticKeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Escape') {
+    // First Escape clears the filter; the next one closes the dialog
+    if (event.key === 'Escape' && event.currentTarget.value !== '') {
+      event.preventDefault()
       event.stopPropagation()
       setSettingsFilterQuery('')
     }
   }, [])
 
-  // No longer used
-  // const handleEscapeKey = (event: KeyboardEvent) => {
-  //   // logDebug('SettingsDialog', `Event.key: ${event.key}`)
-  //   if (event.key === 'Escape') {
-  //     setReactSettings((prev) => ({
-  //       ...prev,
-  //       settingsDialog: {
-  //         ...prev?.settingsDialog,
-  //         isOpen: false,
-  //       },
-  //     }))
-  //   }
-  // }
+  /** Close without saving any changes, including to section order */
+  const closeWithoutSaving = useCallback(() => {
+    setSectionOrderChange(null)
+    setReactSettings((prev) => ({
+      ...prev,
+      settingsDialog: {
+        ...prev?.settingsDialog,
+        isOpen: false,
+      },
+    }))
+  }, [setReactSettings])
 
   const handleFieldChange = (key: string, value: any) => {
     setChangesMade(true)
@@ -203,6 +203,15 @@ const SettingsDialog = ({
   useEffect(() => {
     logDebug('SettingsDialog/main', `Starting`)
   }, [])
+
+  // Escape closes the dialog, unless a control in it (e.g. an open menu) has used it
+  useEffect(() => {
+    const handleEscapeKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeWithoutSaving()
+    }
+    document.addEventListener('keydown', handleEscapeKey)
+    return () => document.removeEventListener('keydown', handleEscapeKey)
+  }, [closeWithoutSaving])
 
   // Autofocus the filter input when the dialog opens
   useEffect(() => {
@@ -281,33 +290,13 @@ const SettingsDialog = ({
 
   return (
     <Modal
-      onClose={() => {
-        // Discard section order changes when closing via modal backdrop
-        setSectionOrderChange(null)
-        setReactSettings((prev) => ({
-          ...prev,
-          settingsDialog: {
-            ...prev?.settingsDialog,
-            isOpen: false,
-          },
-        }))
-      }}
+      onClose={closeWithoutSaving}
     >
       <div ref={dialogRef} className={`settings-dialog ${className || ''}`} style={style} onClick={(e) => e.stopPropagation()}>
         <div className="settings-dialog-header">
           <button
             className="PCButton cancel-button"
-            onClick={() => {
-              // Discard section order changes on cancel
-              setSectionOrderChange(null)
-              setReactSettings((prev) => ({
-                ...prev,
-                settingsDialog: {
-                  ...prev?.settingsDialog,
-                  isOpen: false,
-                },
-              }))
-            }}
+            onClick={closeWithoutSaving}
           >
             Cancel
           </button>

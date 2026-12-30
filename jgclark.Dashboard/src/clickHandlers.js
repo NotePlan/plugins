@@ -716,7 +716,10 @@ export async function doDeleteItem(data: MessageDataObject): Promise<TBridgeClic
   // Grab a copy of the paragraph before deleting it, so React can remove the right line. (It's not aware the paragraph has disappeared on the back end.)
   const updatedParagraph = findParaFromStringAndFilename(filename, content)
   const res = await deleteItem(filename, content)
-  if (res) {
+  if (res === 'declined') {
+    logDebug('doDeleteItem', `-> user decided not to delete, so nothing to do`)
+    return handlerResult(true)
+  } else if (res === 'deleted') {
     logDebug('doDeleteItem', `-> success`)
     return handlerResult(true, removeLineSuccessActionsForSection(sectionCode), { updatedParagraph: updatedParagraph || {}, sectionCodes: [sectionCode] })
   } else {

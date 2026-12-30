@@ -5,7 +5,7 @@
 // Note: the changes-pending message and logic was added late in 2.1.0 beta by @DBW
 // "because there were massive race conditions which would happen when you made a change and it started a refresh and then made another change and it would start another refresh, etc."
 //
-// Last updated 2026-12-21 for v2.8.0.b6 by @Claude
+// Last updated 2026-12-30 for v2.8.1 by @jgclark with Claude
 //--------------------------------------------------------------------------
 
 //--------------------------------------------------------------------------
@@ -40,7 +40,6 @@ type DropdownMenuProps = {
   labelPosition?: 'left' | 'right',
   isOpen: boolean,
   toggleMenu: () => void,
-  accessKey?: string,
   /** Tooltip for the menu's icon (not shown over the open menu's contents). */
   tooltip?: string,
 }
@@ -68,7 +67,6 @@ function DropdownMenu({
   labelPosition = 'right',
   isOpen,
   toggleMenu,
-  accessKey = '',
   tooltip,
 }: DropdownMenuProps): Node {
   //----------------------------------------------------------------------
@@ -189,7 +187,7 @@ function DropdownMenu({
   // Render
   //----------------------------------------------------------------------
   return (
-    <div accessKey={accessKey} className={`button dropdown ${className}`} ref={dropdownRef}>
+    <div className={`button dropdown ${className}`} ref={dropdownRef}>
       <i className={iconClass} onClick={toggleMenu} {...labelledTooltip(tooltip)}></i>
       <div className={`dropdown-content  ${isOpen ? 'show' : ''}`}>
         <div className="changes-pending">{changesMade ? `Changes pending. Will be applied when you close the menu.` : ''}</div>
