@@ -22,6 +22,9 @@ Each Project row show the following details:
 8. Latest 'progress' you've noted for the project
 9. Any 'next action' on the project
 
+If this is useful to you, please:
+
+[<img width="200px" alt="Buy Me A Coffee" src="https://www.buymeacoffee.com/assets/img/guidelines/download-assets-sm-2.svg" />](https://www.buymeacoffee.com/revjgc)
 
 ## Using NotePlan for Projects (or Project-like work)
 
@@ -142,15 +145,15 @@ The **Rich style** presents a list of all your matching projects, ordered and fu
 
 When **Maintain a status frontmatter hashtag?** is on (see [Project `status` for Kanban columns](#project-status-for-kanban-columns)), Filter + Order shows toggles for `#notstarted` / `#started` / `#paused` / `#completed` / `#cancelled` instead of the older "Show finished" / "Show paused" switches. Completed and cancelled are hidden by default; the other three are shown. The chosen toggles are saved and restored after Refresh.
 
-There's a top bar that 'sticks' to the top of the window as you scroll the list. It grows/shrinks depending how wide the window is. It includes a Refresh button, buttons to control running Reviews (shown below), and at the right end the Filter + Order menu and a cog-wheel button that opens the plugin's settings:
+There's a top bar that 'sticks' to the top of the window as you scroll the list. It grows/shrinks depending how wide the window is. It includes a Refresh button, buttons to control running Reviews, and at the right end the Filter + Order menu and a cog-wheel button that opens the plugin's settings:
 
-![review buttons](topbar-review-controls-2.0b.png)
+![review buttons](topbar-narrower-2.4.png)
 
-The narrower version of the top bar looks like this: ![narrower window](topbar-narrower-2.0b.png)
+When the screen is wider, additional labels appear in the buttons.
 
 After each project name (the title of the note) is an edit icon, which when clicked opens a dialog with helpful controls for that particular project. The dialog title shows the project's progress circle, icon and clickable note name. Under it are the folder, review interval and review/due status. The controls are then grouped into Review, Project and Progress sections.
 
-![Edit dialog](edit-dialog-2.0.png)
+![Edit dialog](edit-dialog-2.4.png)
 
 #### Keyboard shortcuts
 From v2.4 you can use these keys in the Rich style window, to enable much greater keyboard navigation. Press <kbd>?</kbd> to see a list of the keys.
@@ -359,38 +362,19 @@ Another approach comes from user George C:
 There are a variety of tools to help you create a new Project or Area note ...
 
 ### "/Create new project" command
-(New in v2.2, and requires NotePlan v3.21+.) This creates a **new** project note. It shows the same metadata form as ["/convert to project"](#convert-to-project-command), plus fields for the **project title** and a **folder** dropdown. The folder list defaults to the folder of the note currently open in the Editor (or `/` if there isn't one). After you submit, it writes the metadata to the new note's frontmatter and opens the note in a split view.
-
-### Templates
-Use the `/np:new` (new note from template) or `/np:qtn` (Quick template note) command from the built-in Templating system, to apply a pre-set Template. For example here's a basic Template that will prompt you with 6 questions:
-
-```markdown
----
-title: Create a new Project note
-type: template, quick-note, empty-note, project-note
-folder: <select>
----
-# <%- prompt('noteTitle', 'Project name') %>
-#project @start(<%- promptDate('startDate', 'Enter start date') %>) @due(<%- promptDate('dueDate', 'Enter due date') %>) @review(<%- promptDateInterval('question', 'Enter review interval') %>)
-Aim: <%- prompt('aim') %>
-Context: <%- prompt('context') %>
-```
-
-For more details, see [Templating including frontmatter](https://noteplan.co/templates/docs/advanced-features/templating-examples-frontmatter).
-
-### Template Forms
-[Template Forms](https://noteplan.co/plugins/dwertheimer.Forms) is a separate powerful plugin which provides a visual form builder, that works with a 'processing template'. It ships with an example New Project form; you can customise your own form(s) from this.
+(Requires NotePlan v3.21+.) This creates a **new** project note. It shows the same metadata form as ["/convert to project"](#convert-to-project-command), plus fields for the **project title** and a **folder** dropdown. The folder list defaults to the folder of the note currently open in the Editor (or `/` if there isn't one). After you submit, it writes the metadata to the new note's frontmatter and opens the note in a split view.
 
 ### Converting an existing note
 To add project metadata to a note you _already have_, use the ["convert to project" command](#convert-to-project-command) above.
 
+### Template Forms
+[Template Forms](https://noteplan.co/plugins/dwertheimer.Forms) is a separate powerful plugin which provides a visual form builder, that works with a 'processing template'. It ships with an example New Project form; you can customise your own form(s) from this.
+
 
 ## Using with Folder Views
-
 NotePlan [folder views](https://help.noteplan.co/article/238-notes-table-and-other-views) (List, Table, and [Cards / Kanban](https://help.noteplan.co/article/239-card-kanban-view)) read **frontmatter** on the notes in a folder. This plugin already stores project metadata there, and it can be configured to be used in folder views as well.
 
 ### Fields this plugin writes
-
 These keys are written or updated by the plugin and can be added as folder-view fields, filters, or (where useful) group columns:
 
 - `project`: the project's hashtags (e.g. `#project`, `#area`, `#sequential`, `#paused`)
@@ -401,7 +385,6 @@ These keys are written or updated by the plugin and can be added as folder-view 
 Any other frontmatter keys you add yourself (including NotePlan's card `order` field) are left alone, unless you turn on the optional `status` feature below.
 
 ### Project `status` for Kanban columns
-
 2.4 added a new **Maintain a status frontmatter hashtag?** in settings, which defaults to on. The plugin then writes and updates a `status` field with a hashtag, which can be used with NotePlan [Cards / Kanban](https://help.noteplan.co/article/239-card-kanban-view) folder views:
 
 | State | Default `status` value | Also writes |
@@ -439,8 +422,7 @@ You can still drag cards between columns in a Cards view; NotePlan writes the ne
 When the status feature is **off**, behaviour matches earlier versions: `#paused` stays on the combined `project:` tag list, and `status` is left alone if you maintain it yourself.
 
 ### Hiding finished projects
-
-Do **not** overwrite `completed` with `yes` / `no`. This plugin uses `completed: YYYY-MM-DD`, and it will remove that key when the project is not completed.
+Do **not** overwrite `completed` with `yes` / `no`. This plugin uses the `completed: YYYY-MM-DD` key, and it will remove that key when the project is not completed.
 
 Instead, either:
 
@@ -448,7 +430,6 @@ Instead, either:
 - filter the view so notes with a `completed` or `cancelled` date are hidden.
 
 ### Showing progress on cards
-
 Turn on **Also write most recent Progress line to frontmatter?** in the plugin settings, then add the `progress` field to the folder view. The card will show the same latest `Progress: ...` line that the Rich list uses.
 
 
@@ -460,6 +441,7 @@ My separate [Dashboard plugin](https://github.com/NotePlan/plugins/blob/main/jgc
 The individual Project lines that are shown have the same type of edit dialog to complete/cancel/finish review/skip review, and also shows progress indicators. 
 
 When the Project Lists window is open it automatically refreshes when you change data (requires Dashboard v2.9.0 or later).
+
 
 ## Running from an x-callback call
 All of the commands can be run from an x-callback call, of this form:
@@ -501,7 +483,7 @@ If you find an issue with this plugin, or would like to suggest new features for
 
 I'm not part of the NotePlan team, but I've spent at least 5 working weeks on this particular plugin. If you would like to support my late-night hobby extending NotePlan through writing these plugins, you can through
 
-[<img width="200px" alt="Buy Me A Coffee" src="https://www.buymeacoffee.com/assets/img/guidelines/download-assets-sm-2.svg" />](https://www.buymeacoffee.com/revjgc)
+[<img width="250px" alt="Buy Me A Coffee" src="https://www.buymeacoffee.com/assets/img/guidelines/download-assets-sm-2.svg" />](https://www.buymeacoffee.com/revjgc)
 
 Thanks!
 
