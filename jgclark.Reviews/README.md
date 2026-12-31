@@ -208,6 +208,7 @@ Note: Progress comments are written as `@YYYY-MM-DD`. Compact `@YYYYMMDD` lines 
 - Show project's latest progress? Whether to show the project's latest progress summary text. These are only shown where there are specific `Progress:` field(s) in the note. (See above for details.)
 - Confirm next Review?: When running '/next project review' it asks whether to start the next review.
 - Theme to use for Rich project list: if set to a valid installed Theme name, then that will always be used in place of the currently active theme for the Rich project list window.
+- Finished List Heading: the heading that '/Summarise closed projects' writes its list under (default `Finished Projects/Areas`). The period is added to the end, e.g. ` in 2026-Q4`.
 - Folder to Archive completed/cancelled project notes to: By default this is the built-in Archive folder (shown in the sidebar) which has the special name `@Archive`, but it can be set to any other folder name.
 - Archive using folder structure? When you complete or cancel a project, and you opt to move it to the Archive, if set this will replicate the project note's existing folder structure inside your chosen Archive folder (set above). (This is the same thing that the Filer plugin's "/archive note using folder structure" command does, though Filer does not need to be installed to use this.)
 - Remove due dates when pausing a project?: If set, all open tasks/checklists in the project will have any `>date` removed when the project is paused (default: on).
@@ -244,16 +245,26 @@ This prompts you for a new review interval (e.g. `1w`, `2m`, `3q`, `1y`) and wri
 ### "/complete project" command
 This sets a completion date on the open project note and will update the review list.
 
-It also opens a single **closeout form** (from NotePlan v3.21+) asking three things:
+It also opens a single **closeout form** (from NotePlan v3.21+) asking two things:
 
 1. **Archive project note?** -- if yes, the note is moved to NotePlan's `@Archive` folder (or whatever folder you've set in the **Folder to Archive completed/cancelled project notes to** setting). If "Archive using folder structure?" is on, the note's existing folder structure is replicated under the Archive folder.
-2. **Add summary line to a calendar note?** -- choose `Quarterly`, `Yearly`, or `none`. A summary line is appended under the **Finished List Heading** (default `Finished Projects/Areas`) in the current quarterly or yearly calendar note.
-3. **Final progress comment (optional)** -- if you supply text, it is added as a `Progress: ...` line on today's date before the project closes out.
+2. **Final progress comment (optional)** -- if you supply text, it is added as a `Progress: ...` line on today's date before the project closes out.
 
-On older versions of NotePlan (without Command Bar forms) the same three questions are asked as separate prompts.
+On older versions of NotePlan (without Command Bar forms) the same two questions are asked as separate prompts.
 
 ### "/cancel project" command
-This is the same flow as `/complete project`, but it sets the `cancelled` frontmatter key (derived from your `cancelled` mention setting) instead of `completed`, and the closeout form is titled "Cancel Project". The same archive / summary-destination / final-progress-comment options apply.
+This is the same flow as `/complete project`, but it sets the `cancelled` frontmatter key (derived from your `cancelled` mention setting) instead of `completed`, and the closeout form is titled "Cancel Project". The same archive / final-progress-comment options apply.
+
+### "/Summarise closed projects" command
+(Requires NotePlan v3.21+.) This writes a list of the projects you have completed or cancelled in a quarter or year, including those you have since archived. It opens a single form asking:
+
+1. **Projects closed in** -- this quarter, last quarter, this year or last year. The default depends on the time of year: this year in November and December, last year in January, last quarter in April, July and October, and otherwise this quarter.
+2. **Write list to** -- the quarterly or yearly note for that period, the current note, or the clipboard. In a note, the list is added at the end of the section whose heading is the **Finished List Heading** setting plus the period (e.g. `Finished Projects/Areas in 2026-Q4`), which is created if necessary. The clipboard copy starts with the same heading. If you run it again, lines that are already there are replaced rather than repeated.
+3. **Order projects by** -- folder, or the date they were completed/cancelled. A year's list in date order is split up by an H3 heading for each quarter in which something was closed (e.g. `### Closed in Q3`).
+
+Each line says how long the project took (e.g. `Completed after 3 months`), if it has a start date, or otherwise the month it was closed. It finds start dates called `start` or `started`, as well as your own name for it in the settings.
+
+It covers projects (as set by 'Hashtags to review') in the folders given by the 'Folders to Include' and 'Folders to Exclude' settings. It always uses these settings, and ignores the current Dashboard Perspective. For archived notes (including those in a Space's own archive) it uses the folder the note was in before it was archived. If 'Archive using folder structure?' is off, that folder isn't known, so those projects are always included, and are listed without a folder.
 
 ### "/pause project toggle" command
 This pauses or un-pauses the open project note. When paused it stops the note being offered with '/next review'. However, it keeps showing it in the review list, so you don't forget about it entirely.

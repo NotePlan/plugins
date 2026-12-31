@@ -3,13 +3,12 @@
 //-----------------------------------------------------------------------------
 // Commands for working with Project and Area notes, seen in NotePlan notes.
 // by @jgclark
-// Last updated 2026-08-17 for v2.0.6, @jgclark
+// Last updated 2026-12-31 for v2.4.0.b5 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment'
 import { updateAllProjectsListAfterChange } from './allProjectsListHelpers'
 import { Project } from './projectClass'
-import { buildProjectLineForStyle } from './projectsHTMLGenerator'
 import { getReviewSettings, type ReviewConfig } from './reviewSettings'
 import { finishReviewForNote } from './reviews'
 import { renderProjectListsIfOpen } from './reviewsList'
@@ -22,23 +21,17 @@ import { getInputTrimmed, showMessageYesNo } from '@helpers/userInput'
 //-----------------------------------------------------------------------------
 // Types & Constants
 
-const thisYearStr = moment().format('YYYY')
-const thisQuarterStr = moment().format('YYYY-[Q]Q')
 const thisDayStr = moment().format('YYYY-MM-DD')
 const ERROR_FILENAME_PLACEHOLDER = '<error>'
 const ARCHIVE_PROMPT_YES = 'Yes'
 const ARCHIVE_PROMPT_NO = 'No'
 
-type SummaryDestination = 'none' | 'quarterly' | 'yearly'
-
 type ProjectCloseoutInputs = {
   willArchive: boolean,
-  summaryDestination: SummaryDestination,
   finalProgressComment: string,
 }
 const DEFAULT_PROJECT_CLOSEOUT_INPUTS: ProjectCloseoutInputs = {
   willArchive: true,
-  summaryDestination: 'yearly',
   finalProgressComment: '',
 }
 
@@ -112,74 +105,6 @@ async function retargetOpenEditorAfterArchive(originalFilename: string, newFilen
   await openEditor.openNoteByFilename(newFilename, false, 0, 0, false, false)
 }
 
-type SummaryCalendarPeriod = 'quarter' | 'year'
-
-/**
- * Add a project line to a yearly or quarterly summary calendar note.
- * Pass `showFolderName: true` so folder appears before title (config may be frozen from loadJSON).
- * @param {Project} thisProject
- * @param {ReviewConfig} config
- * @param {SummaryCalendarPeriod} period - 'year' for the current calendar year, 'quarter' for the current quarter
- * @returns {void}
- * @private
- */
-function addToSummaryCalendarNote(thisProject: Project, config: ReviewConfig, period: SummaryCalendarPeriod): void {
-  const lineToAdd = buildProjectLineForStyle(thisProject,
-    { ...config, showFolderName: true },
-    'list') // list = for summary note, without [x] etc.
-  const dateString = period === 'year' ? thisYearStr : thisQuarterStr
-  const summaryNote = DataStore.calendarNoteByDateString(dateString)
-  if (summaryNote != null) {
-    const periodLabel = period === 'year' ? 'yearly' : 'quarterly'
-    logInfo('addToSummaryCalendarNote', `Will add '${lineToAdd}' to ${periodLabel} note '${summaryNote.filename}'`)
-    summaryNote.addParagraphBelowHeadingTitle(
-      lineToAdd,
-      'text', // bullet character gets included in the passed in string
-      config.finishedListHeading,
-      true, // append
-      true // do create heading if not found already
-    )
-  }
-}
-
-/**
- * Add project line to selected summary note.
- * @param {Project} thisProject
- * @param {ReviewConfig} config
- * @param {SummaryDestination} summaryDestination
- * @returns {void}
- * @private
- */
-function addToSummaryNote(thisProject: Project, config: ReviewConfig, summaryDestination: SummaryDestination): void {
-  if (summaryDestination === 'quarterly') {
-    addToSummaryCalendarNote(thisProject, config, 'quarter')
-    return
-  }
-  if (summaryDestination === 'yearly') {
-    addToSummaryCalendarNote(thisProject, config, 'year')
-  }
-}
-
-/**
- * Convert free text to SummaryDestination with safe default.
- * @param {mixed} value
- * @returns {SummaryDestination}
- * @private
- */
-function parseSummaryDestination(value: mixed): SummaryDestination {
-  const raw = String(value ?? '').trim().toLowerCase()
-  if (['quarterly', 'quarter', 'q', 'current quarter'].includes(raw)) {
-    return 'quarterly'
-  }
-  if (['yearly', 'year', 'y', 'current year'].includes(raw)) {
-    return 'yearly'
-  }
-  if (['none', 'no', 'n', 'skip', 'off'].includes(raw)) {
-    return 'none'
-  }
-  return 'yearly'
-}
-
 /**
  * Convert free text to yes/no boolean with safe default.
  * @param {mixed} value
@@ -211,9 +136,8 @@ function parseProjectCloseoutFormValues(formResult: CommandBarFormResult): ?Proj
     }
     const fieldMap: { [string]: mixed } = formResult.values ?? {}
     const willArchive = parseBooleanChoice(fieldMap.archiveProject, false)
-    const summaryDestination = parseSummaryDestination(fieldMap.summaryDestination)
     const finalProgressComment = String(fieldMap.finalProgressComment ?? '').trim()
-    return { willArchive, summaryDestination, finalProgressComment }
+    return { willArchive, finalProgressComment }
   } catch (error) {
     logError('parseProjectCloseoutFormValues', `Error parsing form result: ${error.message}`)
     return null
@@ -238,7 +162,6 @@ async function promptProjectCloseoutInputs(actionType: 'completed' | 'cancelled'
         submitText: `${actionWord} Project`,
         fields: [
           { type: 'bool', key: 'archiveProject', title: 'Archive project note?', default: true, required: true },
-          { type: 'string', key: 'summaryDestination', title: 'Add summary line to a calendar note?', choices: ['none', 'Quarterly', 'Yearly'], default: 'yearly', required: true },
           { type: 'string', key: 'finalProgressComment', title: 'Final progress comment (optional)', description: "Optional final comments to add as a 'Progress' line", required: false, placeholder: 'Optional final comments' },
         ],
       })
@@ -262,17 +185,6 @@ async function promptProjectCloseoutInputs(actionType: 'completed' | 'cancelled'
     : 'Archive this cancelled project note?'
   const willArchive = await showMessageYesNo(archivePrompt, [ARCHIVE_PROMPT_YES, ARCHIVE_PROMPT_NO]) === ARCHIVE_PROMPT_YES
 
-  const summaryRaw = await getInputTrimmed(
-    "Add line to which summary note? (quarterly / yearly / none)",
-    'OK',
-    `${actionWord} Project`,
-  )
-  if (summaryRaw === false || summaryRaw == null) {
-    logDebug('promptProjectCloseoutInputs', `User cancelled summary destination prompt`)
-    return null
-  }
-  const summaryDestination = parseSummaryDestination(summaryRaw)
-
   const finalCommentRaw: string | false = await getInputTrimmed(
     'Final progress comment? (optional; leave blank for none)',
     'OK',
@@ -282,7 +194,7 @@ async function promptProjectCloseoutInputs(actionType: 'completed' | 'cancelled'
     ? String(finalCommentRaw).trim()
     : ''
 
-  return { willArchive, summaryDestination, finalProgressComment }
+  return { willArchive, finalProgressComment }
 }
 
 /**
@@ -310,7 +222,6 @@ function archiveNoteIfRequested(note: TNote, config: ReviewConfig, willArchive: 
  * then update the review list and Rich list from the post-move state.
  * Archive runs first so the list/HTML never keep a stale pre-move filename.
  * The Rich list is rendered in-process (not via same-plugin invoke) so the already-open window actually refreshes.
- * @param {Project} thisProject - Project instance
  * @param {TNote} note - Note being processed
  * @param {ReviewConfig} config - Review configuration
  * @param {string} actionType - Type of action ('completed' or 'cancelled')
@@ -318,14 +229,13 @@ function archiveNoteIfRequested(note: TNote, config: ReviewConfig, willArchive: 
  * @private
  */
 async function handleProjectCompletionOrCancellation(
-  thisProject: Project,
   note: TNote,
   config: ReviewConfig,
   actionType: 'completed' | 'cancelled',
   closeoutInputs: ProjectCloseoutInputs,
   scrollPos: number = 0,
 ): Promise<void> {
-  const { willArchive, summaryDestination } = closeoutInputs
+  const { willArchive } = closeoutInputs
   const originalFilename = note.filename ?? ERROR_FILENAME_PLACEHOLDER
 
   // Archive first so allProjects / Rich list never keep the old path after a move
@@ -336,8 +246,6 @@ async function handleProjectCompletionOrCancellation(
   }
 
   await reloadAndUpdateLists(note, config, didArchive, scrollPos, originalFilename)
-
-  addToSummaryNote(thisProject, config, summaryDestination)
 
   if (didArchive && newFilename) {
     await retargetOpenEditorAfterArchive(originalFilename, newFilename)
@@ -394,7 +302,7 @@ async function runProjectCloseoutAction(
     return
   }
 
-  await handleProjectCompletionOrCancellation(thisProject, note, config, actionType, closeoutInputs, scrollPos)
+  await handleProjectCompletionOrCancellation(note, config, actionType, closeoutInputs, scrollPos)
 }
 
 //-----------------------------------------------------------------------------
@@ -431,7 +339,6 @@ export async function addProgressUpdate(noteArg?: TNote, scrollPos: number = 0):
  * - adding @completed(<today's date>) to the current note in the Editor
  * - add '#archive' flag to metadata line
  * - remove from this plugin's review list
- * - add to a yearly 'Completed Projects' list in the Summaries folder (if present)
  * - offer to move it to the @Archive
  * @author @jgclark
  * @param {TNote?} noteArg 
@@ -468,7 +375,6 @@ export async function completeProjectByFilename(filename: string): Promise<void>
  * - adding @cancelled(<today's date>) to the current note in the Editor
  * - add '#archive' flag to metadata line
  * - remove from this plugin's review list
- * - add to a yearly 'Finished Projects' list in the Summaries folder (if present)
  * - offer to move it to the @Archive
  * @author @jgclark
  * @param {TNote?} noteArg 

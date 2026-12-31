@@ -3,7 +3,7 @@
 // Settings for the Reviews plugin: load/normalise config, heading-setting parse,
 // and what a settings-pane save should do to the project list.
 // by @jgclark
-// Last updated 2026-12-16 for v2.4.0.b4 by @Claude
+// Last updated 2026-12-31 for v2.4.0.b5 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import { getActivePerspectiveDef, loadPerspectiveDefsFromPluginSettings } from '../../jgclark.Dashboard/src/perspectiveHelpers'
@@ -106,6 +106,9 @@ export const SETTINGS_THAT_REQUIRE_REBUILD: $ReadOnlyArray<string> = [
   'pausedMentionStr',
 ]
 
+/** Folder settings that the active Perspective replaces in the project list, when 'usePerspectives' is on. */
+export const SETTINGS_OVERRIDDEN_BY_PERSPECTIVES: $ReadOnlyArray<string> = ['foldersToInclude', 'foldersToIgnore']
+
 /**
  * Next-action and progress-calculation keys.
  * These change fields stored on existing allProjects list rows, but not which notes are projects.
@@ -118,7 +121,7 @@ export const SETTINGS_THAT_REQUIRE_RECALCULATE: $ReadOnlyArray<string> = [
 ]
 
 /**
- * Settings for commands other than the project list (weekly progress, complete/cancel, pause, next review, progress lines, log level). 
+ * Settings for commands other than the project list (weekly progress, complete/cancel, summarise closed projects, pause, next review, progress lines, log level). 
  * Changing only these must not rebuild, recalculate, or redisplay allProjectsList.
  */
 export const SETTINGS_FOR_OTHER_COMMANDS: $ReadOnlyArray<string> = [
@@ -439,15 +442,21 @@ export function getChangedSettingKeys(previous: ?{ [string]: any }, current: ?{ 
  * Decide what a settings-pane save should do to the project list.
  * Priority: rebuild (membership/metadata) > recalculate (existing rows) > redisplay (render only) > none.
  * With no previous snapshot, return rebuild so the first save after upgrade stays safe.
+ * Folder settings are ignored when Perspectives were on before and after the save, as the list takes its folders from Perspectives instead.
+ * But they are still used if Dashboard has no active Perspective (see `getReviewSettings()`), so then they do count.
  * @param {?{ [string]: any }} previous - last raw settings.json snapshot (not perspective-overlaid ReviewConfig)
  * @param {?{ [string]: any }} current - raw settings.json just saved
+ * @param {boolean} hasActivePerspective - whether Dashboard has an active Perspective
  * @returns {SettingsUpdateAction}
  */
-export function getSettingsUpdateAction(previous: ?{ [string]: any }, current: ?{ [string]: any }): SettingsUpdateAction {
+export function getSettingsUpdateAction(previous: ?{ [string]: any }, current: ?{ [string]: any }, hasActivePerspective: boolean): SettingsUpdateAction {
   if (previous == null || current == null) {
     return 'rebuild'
   }
-  const changed = getChangedSettingKeys(previous, current).filter((key) => !SETTINGS_FOR_OTHER_COMMANDS.includes(key))
+  const folderSettingsAreOverridden = hasActivePerspective && previous.usePerspectives === true && current.usePerspectives === true
+  const changed = getChangedSettingKeys(previous, current).filter(
+    (key) => !SETTINGS_FOR_OTHER_COMMANDS.includes(key) && !(folderSettingsAreOverridden && SETTINGS_OVERRIDDEN_BY_PERSPECTIVES.includes(key)),
+  )
   if (changed.some((key) => SETTINGS_THAT_REQUIRE_REBUILD.includes(key))) {
     return 'rebuild'
   }

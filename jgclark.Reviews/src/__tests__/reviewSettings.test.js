@@ -49,50 +49,83 @@ describe('getChangedSettingKeys', () => {
   })
 })
 
+describe('getSettingsUpdateAction with folder settings and Perspectives', () => {
+  const folderChange = { foldersToInclude: ['Work'], foldersToIgnore: ['Old'] }
+
+  test('does nothing when only folder settings change and a Perspective is active', () => {
+    const { previous, current } = settingsPair({ usePerspectives: true }, { usePerspectives: true, ...folderChange })
+    expect(getSettingsUpdateAction(previous, current, true)).toBe('none')
+  })
+
+  test('rebuilds when Perspectives are on but none is active', () => {
+    const { previous, current } = settingsPair({ usePerspectives: true }, { usePerspectives: true, ...folderChange })
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('rebuild')
+  })
+
+  test('rebuilds when Perspectives are off', () => {
+    const { previous, current } = settingsPair({}, folderChange)
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('rebuild')
+  })
+
+  test('rebuilds when Perspectives are turned on or off in the same save', () => {
+    const turnedOn = settingsPair({}, { usePerspectives: true, ...folderChange })
+    expect(getSettingsUpdateAction(turnedOn.previous, turnedOn.current, true)).toBe('rebuild')
+    const turnedOff = settingsPair({ usePerspectives: true }, folderChange)
+    expect(getSettingsUpdateAction(turnedOff.previous, turnedOff.current, false)).toBe('rebuild')
+  })
+
+  test('still acts on other settings changed in the same save', () => {
+    const rebuild = settingsPair({ usePerspectives: true }, { usePerspectives: true, ...folderChange, projectTypeTags: ['#project'] })
+    expect(getSettingsUpdateAction(rebuild.previous, rebuild.current, true)).toBe('rebuild')
+    const redisplay = settingsPair({ usePerspectives: true }, { usePerspectives: true, ...folderChange, displayOrder: 'due' })
+    expect(getSettingsUpdateAction(redisplay.previous, redisplay.current, true)).toBe('redisplay')
+  })
+})
+
 describe('getSettingsUpdateAction', () => {
   test('rebuilds when there is no previous snapshot', () => {
-    expect(getSettingsUpdateAction(null, { outputStyle: 'Rich' })).toBe('rebuild')
-    expect(getSettingsUpdateAction({ outputStyle: 'Rich' }, null)).toBe('rebuild')
+    expect(getSettingsUpdateAction(null, { outputStyle: 'Rich' }, false)).toBe('rebuild')
+    expect(getSettingsUpdateAction({ outputStyle: 'Rich' }, null, false)).toBe('rebuild')
   })
 
   test('rebuilds when a review-scope setting changes', () => {
     const { previous, current } = settingsPair({}, { foldersToInclude: ['Work'] })
-    expect(getSettingsUpdateAction(previous, current)).toBe('rebuild')
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('rebuild')
   })
 
   test('rebuilds when a metadata-term setting changes', () => {
     const { previous, current } = settingsPair({ startMentionStr: 'start' }, { startMentionStr: 'begun' })
-    expect(getSettingsUpdateAction(previous, current)).toBe('rebuild')
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('rebuild')
   })
 
   test('rebuilds when both rebuild and redisplay keys change', () => {
     const { previous, current } = settingsPair({}, { usePerspectives: true, displayOrder: 'due' })
-    expect(getSettingsUpdateAction(previous, current)).toBe('rebuild')
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('rebuild')
   })
 
   test('redisplays when only a project-list display setting changes', () => {
     const { previous, current } = settingsPair({}, { reviewsTheme: 'Solarized Light', displayGroupedByFolder: true })
-    expect(getSettingsUpdateAction(previous, current)).toBe('redisplay')
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('redisplay')
   })
 
   test('rebuilds when both rebuild and recalculate keys change', () => {
     const { previous, current } = settingsPair({}, { foldersToInclude: ['Work'], nextActionTags: ['#next'] })
-    expect(getSettingsUpdateAction(previous, current)).toBe('rebuild')
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('rebuild')
   })
 
   test('recalculates when a next-action or progress-calculation setting changes', () => {
     const { previous, current } = settingsPair({}, { nextActionTags: ['#next'], ignoreChecklistsInProgress: false })
-    expect(getSettingsUpdateAction(previous, current)).toBe('recalculate')
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('recalculate')
   })
 
   test('recalculates when both recalculate and redisplay keys change', () => {
     const { previous, current } = settingsPair({}, { sequentialTag: '#seq', displayOrder: 'due' })
-    expect(getSettingsUpdateAction(previous, current)).toBe('recalculate')
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('recalculate')
   })
 
   test('does nothing when only unrelated settings change', () => {
     const { previous, current } = settingsPair({}, { _logLevel: 'DEBUG', confirmNextReview: true })
-    expect(getSettingsUpdateAction(previous, current)).toBe('none')
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('none')
   })
 
   test('does nothing when only another command setting changes', () => {
@@ -101,7 +134,7 @@ describe('getSettingsUpdateAction', () => {
       archiveFolder: 'Archive',
       removeDueDatesOnPause: false,
     })
-    expect(getSettingsUpdateAction(previous, current)).toBe('none')
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('none')
   })
 
   test('still rebuilds when a project-list scope setting changes alongside another command', () => {
@@ -109,12 +142,12 @@ describe('getSettingsUpdateAction', () => {
       foldersToInclude: ['Work'],
       weeklyProjectProgressHeading: '## Progress',
     })
-    expect(getSettingsUpdateAction(previous, current)).toBe('rebuild')
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('rebuild')
   })
 
   test('does nothing when settings are unchanged', () => {
     const { previous, current } = settingsPair({}, {})
-    expect(getSettingsUpdateAction(previous, current)).toBe('none')
+    expect(getSettingsUpdateAction(previous, current, false)).toBe('none')
   })
 })
 

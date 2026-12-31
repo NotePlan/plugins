@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Helper functions for Review plugin
 // by Jonathan Clark
-// Last updated 2026-10-30 for v2.4.0.b3, @CursorAI & @jgclark
+// Last updated 2026-12-31 for v2.4.0.b5 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 //-----------------------------------------------------------------------------
@@ -32,7 +32,7 @@ import {
 import { clo, JSP, logDebug, logError, logInfo, logWarn } from '@helpers/dev'
 import { displayTitle } from '@helpers/general'
 import { pluginIsInstalled } from '@helpers/NPConfiguration'
-import { endOfFrontmatterLineIndex, ensureFrontmatter, getFrontmatterAttribute, noteHasFrontMatter, removeFrontMatterField, updateFrontMatterVars } from '@helpers/NPFrontMatter'
+import { endOfFrontmatterLineIndex, getFrontmatterAttribute, noteHasFrontMatter, removeFrontMatterField, updateFrontMatterVars } from '@helpers/NPFrontMatter'
 import { isHTMLWindowOpen } from '@helpers/NPWindows'
 import { getFieldParagraphsFromNote } from '@helpers/paragraph'
 import { escapeRegExp } from '@helpers/regex'
@@ -719,26 +719,20 @@ function findMetadataBodyBlock(paras: Array<TParagraph>, startIndex: number): ?M
 
 /**
  * Shared migration: clear migration placeholder line, or merge first body metadata line into frontmatter then replace with placeholder.
- * @param {CoreNoteFields | TEditor} note - note/editor used for frontmatter reads/writes and endOfFrontmatterLineIndex
- * @param {Array<TParagraph>} paras - paragraphs to scan (Editor or Note)
+ * If the note has no frontmatter, `updateFrontMatterVars` creates it (including `title:`), but only once there is something to migrate.
+ * @param {CoreNoteFields | TEditor} note - note/editor to scan and update
  * @param {(p: TParagraph) => void} updateParagraph - persist paragraph edits (Editor.updateParagraph / note.updateParagraph)
  * @param {string} logContext - log tag (migrateProjectMetadataLineInEditor | migrateProjectMetadataLineInNote)
- * @param {boolean} ensureFrontmatterFirst - if true, create frontmatter when missing (Note path), including title
  * @returns {?string} detail string for migration_log when work ran or failed; null when nothing to migrate
  * @private
  */
 function migrateProjectMetadataLineCore(
   note: CoreNoteFields | TEditor,
-  paras: Array<TParagraph>,
   updateParagraph: (p: TParagraph) => void,
   logContext: string,
-  ensureFrontmatterFirst: boolean,
 ): ?string {
   try {
-    if (ensureFrontmatterFirst && !noteHasFrontMatter(note)) {
-      ensureFrontmatter(note, true) // include title: from current note title when creating FM for the first time
-    }
-
+    const paras = note.paragraphs
     const singleMetadataKeyName = checkString(DataStore.preference('projectMetadataFrontmatterKey') || 'project')
     const primaryKey = singleMetadataKeyName
     const metadataAttr = getFrontmatterAttribute((note: any), primaryKey)
@@ -835,14 +829,20 @@ function migrateProjectMetadataLineCore(
       }
     }
 
-    const metadataPara = paras[metadataBlock.startIndex]
-    logDebug(logContext, `- Replacing body metadata anchor line at ${String(metadataBlock.startIndex)} with migration message.`)
+    // Writing frontmatter moves the body lines down, so re-read them and find the block again before changing it.
+    const currentParas = note.paragraphs
+    const currentBlock = findMetadataBodyBlock(currentParas, (endOfFrontmatterLineIndex(note) ?? -1) + 1)
+    if (currentBlock == null) {
+      throw new Error(`Couldn't find body metadata again after updating frontmatter, so have left the body unchanged`)
+    }
+    const metadataPara = currentParas[currentBlock.startIndex]
+    logDebug(logContext, `- Replacing body metadata anchor line at ${String(currentBlock.startIndex)} with migration message.`)
     metadataPara.content = PROJECT_METADATA_MIGRATED_MESSAGE
     updateParagraph(metadataPara)
 
-    for (const paraIndex of metadataBlock.paragraphIndices) {
-      if (paraIndex === metadataBlock.startIndex) continue
-      const continuationPara = paras[paraIndex]
+    for (const paraIndex of currentBlock.paragraphIndices) {
+      if (paraIndex === currentBlock.startIndex) continue
+      const continuationPara = currentParas[paraIndex]
       if (!continuationPara) continue
       if (continuationPara.content.trim() !== '') {
         logDebug(logContext, `- Clearing migrated continuation line ${String(paraIndex)} content='${continuationPara.content}'`)
@@ -879,12 +879,10 @@ export function migrateProjectMetadataLineInEditor(thisEditor: TEditor): ?string
     logDebug('migrateProjectMetadataLineInEditor', `Starting for '${displayTitle(thisEditor)}'`)
     return migrateProjectMetadataLineCore(
       thisEditor,
-      thisEditor.paragraphs,
       (p) => {
         thisEditor.updateParagraph(p)
       },
       'migrateProjectMetadataLineInEditor',
-      false,
     )
   } catch (error) {
     logError('migrateProjectMetadataLineInEditor', error.message)
@@ -910,12 +908,10 @@ export function migrateProjectMetadataLineInNote(noteToUse: CoreNoteFields): ?st
     logDebug('migrateProjectMetadataLineInNote', `Starting for '${displayTitle(noteToUse)}'`)
     return migrateProjectMetadataLineCore(
       noteToUse,
-      noteToUse.paragraphs,
       (p) => {
         noteToUse.updateParagraph(p)
       },
       'migrateProjectMetadataLineInNote',
-      true,
     )
   } catch (error) {
     logError('migrateProjectMetadataLineInNote', error.message)

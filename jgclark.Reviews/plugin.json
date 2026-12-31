@@ -9,7 +9,7 @@
   "plugin.author": "Jonathan Clark",
   "plugin.url": "https://noteplan.com/plugins/jgclark.Reviews",
   "plugin.changelog": "https://github.com/NotePlan/plugins/blob/main/jgclark.Reviews/CHANGELOG.md",
-  "plugin.version": "2.4.0.b4",
+  "plugin.version": "2.4.0.b5",
   "plugin.releaseStatus": "beta",
   "plugin.lastUpdateInfo": "2.4.0: Optional `status` frontmatter (#notstarted / #started / #paused / #completed / #cancelled), auto-updated on pause/complete/cancel/review/create. Pause lives on `status` when enabled. Default start term is now 'started'. Renaming metadata terms offers a vault-wide update.\nOther updates and fixes.\n2.3.4: Performance Improvement: Speed up of list refresh and rebuilds.\n2.3.3: Increase the time between full rebuilds of the Project cache, up to 5 days. (There are quicker refreshes every day.)\n2.3.2: Rich list review labels (overdue / review now / review soon) scale with the project's review interval, capped at 7 days for review soon, 2 days for review now, and 5 days late for overdue. Short intervals get tighter windows. Due-date labels are unchanged.\n2.3.1: Small improvement to suit Dashboard plugin.\n2.3.0: Much faster Refresh via Shared notes-changed-recently cache.",
   "plugin.script": "script.js",
@@ -155,7 +155,7 @@
         "complete",
         "project"
       ],
-      "description": "adds @completed(date) to the open project note, adds its details to a yearly note in Summaries folder (if the folder exists), and offers to move the note to the NotePlan Archive",
+      "description": "adds @completed(date) to the open project note and offers to move the note to the NotePlan Archive",
       "jsFunction": "completeProject"
     },
     {
@@ -165,8 +165,20 @@
         "cancel",
         "project"
       ],
-      "description": "adds @cancelled(date) date to the open project note, adds its details to a yearly note in Summaries folder (if the folder exists), and offers to move the note to the NotePlan Archive",
+      "description": "adds @cancelled(date) to the open project note and offers to move the note to the NotePlan Archive",
       "jsFunction": "cancelProject"
+    },
+    {
+      "name": "Summarise closed projects",
+      "alias": [
+        "scp",
+        "summarize",
+        "completed",
+        "cancelled",
+        "finished"
+      ],
+      "description": "Write a list of the projects completed or cancelled in the current or last quarter or year to a note, or copy it to the clipboard. Requires NotePlan v3.21+ for the form.",
+      "jsFunction": "summariseClosedProjects"
     },
     {
       "name": "add progress update",
@@ -398,7 +410,7 @@
     {
       "key": "foldersToInclude",
       "title": "Folders to Include",
-      "description": "Specify which folders to include (which includes any of their sub-folders) as a comma-separated list. This match is done anywhere in the folder name, so you could simply say 'Project' which would match for 'Client A/Projects' as well as 'Client B/Projects'.\nNotes:\n- if you specify the root folder '/' this only includes the root folder itself, and not all its sub-folders.\n- if empty, all folders will be used apart from those in the next setting.\n- if 'Use Perspectives' is set, then this setting is ignored.",
+      "description": "Specify which folders to include (which includes any of their sub-folders) as a comma-separated list. This match is done anywhere in the folder name, so you could simply say 'Project' which would match for 'Client A/Projects' as well as 'Client B/Projects'.\nNotes:\n- if you specify the root folder '/' this only includes the root folder itself, and not all its sub-folders.\n- if empty, all folders will be used apart from those in the next setting.\n- if 'Use Perspectives' is set, then this setting is ignored, other than by '/Summarise closed projects', which always uses it.",
       "type": "[string]",
       "default": [
         "Projects"
@@ -408,7 +420,7 @@
     {
       "key": "foldersToIgnore",
       "title": "Folders to Exclude",
-      "description": "If 'Folders to Include' above is empty, then this setting specifies folders to ignore (which includes any of their sub-folders too) as a comma-separated list. This match is done anywhere in the folder name. Can be empty.\nNotes:\n- if you specify the root folder '/' this only ignores the root folder, and not all sub-folders.\n- the special @Trash, @Templates and @Archive folders are always excluded.\n- if 'Use Perspectives' is set, then this setting is ignored.",
+      "description": "If 'Folders to Include' above is empty, then this setting specifies folders to ignore (which includes any of their sub-folders too) as a comma-separated list. This match is done anywhere in the folder name. Can be empty.\nNotes:\n- if you specify the root folder '/' this only ignores the root folder, and not all sub-folders.\n- the special @Trash, @Templates and @Archive folders are always excluded.\n- if 'Use Perspectives' is set, then this setting is ignored, other than by '/Summarise closed projects', which always uses it.",
       "type": "[string]",
       "default": [
         "Reviews",
@@ -628,14 +640,6 @@
       "title": "'complete Project' and 'cancel Project' command settings"
     },
     {
-      "key": "finishedListHeading",
-      "title": "Finished List Heading",
-      "description": "Heading of list of completed or cancelled projects/areas in the yearly note",
-      "type": "string",
-      "default": "Finished Projects/Areas",
-      "required": true
-    },
-    {
       "key": "archiveFolder",
       "title": "Folder to Archive completed/cancelled project notes to",
       "description": "By default this is the built-in Archive folder (shown in the sidebar) which has the special name '@Archive', but it can be set to any other folder name.",
@@ -649,6 +653,18 @@
       "description": "When you complete or cancel a project, and you opt to move it to the Archive, if set this will replicating the project note's existing folder structure inside your chosen Archive folder (set above).\n(This is the same thing that the Filer plugin's \"/archive note using folder structure\" command does, though Filer does not need to be installed to use this.)",
       "type": "bool",
       "default": true,
+      "required": true
+    },
+    {
+      "type": "heading",
+      "title": "'Summarise closed projects' command settings"
+    },
+    {
+      "key": "finishedListHeading",
+      "title": "Finished List Heading",
+      "description": "Heading that the list of completed or cancelled projects/areas is written under. The period is added to the end, e.g. ' in 2026-Q4'.",
+      "type": "string",
+      "default": "Finished Projects/Areas",
       "required": true
     },
     {

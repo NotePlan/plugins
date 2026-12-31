@@ -3,7 +3,7 @@
 //-----------------------------------------------------------------------------
 // Index for Reviews plugin
 // by Jonathan Clark
-// Last updated 2026-10-16 for v2.4.0 by @jgclark + @CursorAI
+// Last updated 2026-12-31 for v2.4.0.b5 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 // allow changes in plugin.json to trigger recompilation
@@ -70,6 +70,7 @@ export {
   writeProjectsWeeklyProgressToCSV,
   showProjectsWeeklyProgressHeatmaps
 } from './projectsWeeklyProgress'
+export { summariseClosedProjects } from './summariseClosedProjects'
 
 // Note: Previously there were some test functions exported, including:
 // export { testFonts } from '../experiments/fontTests.js'
@@ -142,12 +143,13 @@ export async function onSettingsUpdated(): Promise<void> {
       throw new Error(`Can't get Review settings. Stopping.`)
     }
 
-    const previousRaw = getLastSettingsSnapshot()
-    const action = getSettingsUpdateAction(previousRaw, rawSettings)
-    logInfo(pluginJson, `Have updated Review settings; action='${action}' (previous snapshot ${previousRaw == null ? 'missing' : 'present'})`)
-
     const config = await getReviewSettings()
     if (!config) throw new Error(`Can't get Review settings. Stopping.`)
+
+    const previousRaw = getLastSettingsSnapshot()
+    // perspectiveName is only set when Perspectives are on and Dashboard has an active one
+    const action = getSettingsUpdateAction(previousRaw, rawSettings, Boolean(config.perspectiveName))
+    logInfo(pluginJson, `Have updated Review settings; action='${action}' (previous snapshot ${previousRaw == null ? 'missing' : 'present'})`)
 
     // When metadata-term settings change, offer to rename keys/values across project notes first.
     const notesChangedByRename = await offerAndRunMetadataTermRenames(previousRaw, rawSettings, config)
