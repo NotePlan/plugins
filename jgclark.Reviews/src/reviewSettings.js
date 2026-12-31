@@ -3,7 +3,7 @@
 // Settings for the Reviews plugin: load/normalise config, heading-setting parse,
 // and what a settings-pane save should do to the project list.
 // by @jgclark
-// Last updated 2026-12-31 for v2.4.0.b5 by @jgclark with Claude
+// Last updated 2026-12-31 for v2.4.0.b6 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import { getActivePerspectiveDef, loadPerspectiveDefsFromPluginSettings } from '../../jgclark.Dashboard/src/perspectiveHelpers'
@@ -527,25 +527,35 @@ export function persistLastSettingsSnapshot(settings: { [string]: any }): void {
 }
 
 /**
- * Write one key into the raw `settings.json` file. 
- * Does not use getReviewSettings, so perspective folder and teamspace overlays are not written back over the saved file.
+ * Write one key into the raw `settings.json` file.
  * @param {string} key
  * @param {mixed} value
  * @returns {Promise<boolean>}
  */
 export async function persistRawReviewSetting(key: string, value: mixed): Promise<boolean> {
+  return await persistRawReviewSettings({ [key]: value })
+}
+
+/**
+ * Write only the given keys into the raw `settings.json` file, leaving all others as they are.
+ * Never save a config from getReviewSettings() instead: when Perspectives are used, it has the current Perspective's folders
+ * and teamspaces in it, which would then overwrite the user's own 'Folders to Include' and 'Folders to Exclude'.
+ * @tests in jest file
+ * @param {{ [string]: mixed }} changes
+ * @returns {Promise<boolean>}
+ */
+export async function persistRawReviewSettings(changes: { +[string]: mixed }): Promise<boolean> {
   try {
     const raw = await DataStore.loadJSON('../jgclark.Reviews/settings.json')
     if (raw == null || typeof raw !== 'object' || Array.isArray(raw)) {
-      logWarn('persistRawReviewSetting', 'Could not load settings.json')
+      logWarn('persistRawReviewSettings', 'Could not load settings.json')
       return false
     }
-    raw[key] = value
-    await DataStore.saveJSON(raw, '../jgclark.Reviews/settings.json', true)
-    logDebug('persistRawReviewSetting', `Saved ${key}`)
+    await DataStore.saveJSON({ ...raw, ...changes }, '../jgclark.Reviews/settings.json', true)
+    logDebug('persistRawReviewSettings', `Saved ${Object.keys(changes).join(', ')}`)
     return true
   } catch (error) {
-    logError('persistRawReviewSetting', error.message)
+    logError('persistRawReviewSettings', error.message)
     return false
   }
 }

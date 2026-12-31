@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // Project class helpers for Project & Reviews plugin
 // by Jonathan Clark
-// Last updated 2026-09-11 for v2.1.2, @CursorAI & @jgclark
+// Last updated 2026-12-31 for v2.4.0.b6 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -279,7 +279,9 @@ export function readRawFrontmatterField(note: CoreNoteFields, fieldName: string,
 }
 
 /**
- * Duration from project start to a finish date, e.g. "after 3 months".
+ * Duration from project start to a finish date, in compact form, e.g. "after 3m".
+ * Uses days up to 12 ("12d"), weeks up to 25 days ("4w"), then months ("1m" to "10m"), then years ("1y").
+ * The changes to months and years are at the same points as in moment's own relative times.
  * Returns '' when startDate is missing so callers do not persist relative phrases such as "a day ago".
  * @param {string|Date} date - The finish date (ISO string or Date)
  * @param {?string|Date} startDate - Project start date
@@ -295,7 +297,13 @@ export function formatDurationString(date: string | Date, startDate?: string | D
   if (!startMom.isValid() || !endMom.isValid()) {
     return ''
   }
-  return `after ${startMom.to(endMom, true)}`
+  const days = Math.abs(endMom.diff(startMom, 'days'))
+  if (days <= 12) return `after ${days}d`
+  if (days <= 25) return `after ${Math.round(days / 7)}w`
+  const duration = moment.duration({ from: startMom, to: endMom }).abs()
+  const months = Math.max(1, Math.round(duration.asMonths()))
+  if (months <= 10) return `after ${months}m`
+  return `after ${Math.max(1, Math.round(duration.asYears()))}y`
 }
 
 /**

@@ -43,7 +43,7 @@ const listConfig: any = {
 
 describe('formatFinishedProjectRef', () => {
   test('prefers "after …" duration over a finish date', () => {
-    expect(formatFinishedProjectRef('after 3 months', '2026-09-10', 'cancelled')).toBe('after 3 months')
+    expect(formatFinishedProjectRef('after 3m', '2026-09-10', 'cancelled')).toBe('after 3m')
   })
 
   test('skips a relative duration such as "a day ago" and uses the finish month', () => {
@@ -61,7 +61,23 @@ describe('formatFinishedProjectRef', () => {
 
 describe('formatDurationString', () => {
   test('returns "after …" from start to finish', () => {
-    expect(formatDurationString('2026-04-01', '2026-01-01')).toBe('after 3 months')
+    expect(formatDurationString('2026-04-01', '2026-01-01')).toBe('after 3m')
+  })
+
+  test.each([
+    ['2026-01-13', 'after 12d'],
+    ['2026-01-14', 'after 2w'], // 13 days
+    ['2026-01-18', 'after 2w'], // 17 days
+    ['2026-01-19', 'after 3w'], // 18 days
+    ['2026-01-25', 'after 3w'], // 24 days
+    ['2026-01-26', 'after 4w'], // 25 days
+    ['2026-01-27', 'after 1m'], // 26 days
+    ['2026-11-01', 'after 10m'],
+    ['2026-12-01', 'after 1y'], // 11 months
+    ['2028-01-01', 'after 2y'],
+    ['2026-01-02', 'after 1d'],
+  ])('uses compact days, weeks, months and years: finish %s -> %s', (finish, expected) => {
+    expect(formatDurationString(finish, '2026-01-01')).toBe(expected)
   })
 
   test('returns empty when there is no start date (does not use "a day ago")', () => {
@@ -76,12 +92,12 @@ describe('buildProjectLineForStyle list lines for finished projects', () => {
       makeFinishedProject({
         isCancelled: true,
         cancelledDate: '2026-09-10',
-        cancelledDuration: 'after 3 months',
+        cancelledDuration: 'after 3m',
       }),
       listConfig,
       'list',
     )
-    expect(line).toContain('(Cancelled after 3 months)')
+    expect(line).toContain('(after 3m)')
     expect(line).not.toContain('a day ago')
   })
 
@@ -95,7 +111,7 @@ describe('buildProjectLineForStyle list lines for finished projects', () => {
       listConfig,
       'list',
     )
-    expect(line).toContain('(Cancelled in Nov)')
+    expect(line).toContain('(in Nov)')
     expect(line).not.toContain('a day ago')
   })
 
@@ -104,12 +120,12 @@ describe('buildProjectLineForStyle list lines for finished projects', () => {
       makeFinishedProject({
         isCompleted: true,
         completedDate: '2026-09-10',
-        completedDuration: 'after 3 months',
+        completedDuration: 'after 3m',
       }),
       listConfig,
       'list',
     )
-    expect(line).toContain('(Completed after 3 months)')
+    expect(line).toContain('(after 3m)')
     expect(line).not.toContain('a day ago')
   })
 })

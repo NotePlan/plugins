@@ -3,7 +3,7 @@
 // HTML Generation Functions for Reviews Plugin
 // Consolidated HTML generation logic from multiple files
 // by Jonathan Clark
-// Last updated 2026-12-16 for v2.4.0 by @jgclark + @Claude
+// Last updated 2026-12-31 for v2.4.0.b6 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
@@ -435,8 +435,8 @@ function formatProjectTitleForStyle(thisProject: Project, style: string, config:
 }
 
 /**
- * Phrase after "Completed" / "Cancelled" in markdown/list lines written to notes.
- * Prefers "after 3 months" (duration from start). Skips relative phrases such as "a day ago".
+ * Bracketed phrase about when a completed / cancelled project finished, in markdown/list lines written to notes.
+ * Prefers "after 3m" (duration from start). Skips relative phrases such as "a day ago".
  * With no start-based duration, uses the finish month (e.g. "in Nov"), then a short word.
  * @param {?string} duration
  * @param {?string} finishDate
@@ -473,9 +473,9 @@ function formatMarkdownProjectLine(thisProject: Project, config: any, style: str
 
   if (config.displayDates && !thisProject.isPaused) {
     if (thisProject.isCancelled) {
-      parts.push(`\t(Cancelled ${formatFinishedProjectRef(thisProject.cancelledDuration, thisProject.cancelledDate, 'cancelled')})`)
+      parts.push(`\t(${formatFinishedProjectRef(thisProject.cancelledDuration, thisProject.cancelledDate, 'cancelled')})`)
     } else if (thisProject.isCompleted) {
-      parts.push(`\t(Completed ${formatFinishedProjectRef(thisProject.completedDuration, thisProject.completedDate, 'completed')})`)
+      parts.push(`\t(${formatFinishedProjectRef(thisProject.completedDuration, thisProject.completedDate, 'completed')})`)
     }
   }
 

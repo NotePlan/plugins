@@ -4,14 +4,14 @@
 //-----------------------------------------------------------------------------
 // Project list display, rendering, and display-filter commands
 // Extracted from reviews.js
-// Last updated 2026-12-11 for v2.4.0.b2 by @jgclark + @CursorAI
+// Last updated 2026-12-31 for v2.4.0.b6 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment/min/moment-with-locales'
 import { invalidateDashboardPluginSettingsCache } from '../../jgclark.Dashboard/src/dashboardPluginSettings.js'
 import pluginJson from '../plugin.json'
 import { checkForWantedResources } from '../../np.Shared/src/index.js'
-import { getReviewSettings, type ReviewConfig } from './reviewSettings'
+import { getReviewSettings, persistRawReviewSettings, type ReviewConfig } from './reviewSettings'
 import {
   filterAndSortProjectsList,
   generateAllProjectsList,
@@ -182,7 +182,7 @@ async function toggleDisplayFilterKey(
   } else {
     updatedConfig.displayNextActions = newValue
   }
-  await DataStore.saveJSON(updatedConfig, '../jgclark.Reviews/settings.json', true)
+  await persistRawReviewSettings({ [key]: newValue })
   await renderProjectListsIfOpen(updatedConfig, scrollPos)
 }
 
@@ -1031,7 +1031,15 @@ export async function saveDisplayFilters(data: {
     if (Array.isArray(data.hiddenStatusTags)) {
       config.hiddenStatusTags = data.hiddenStatusTags
     }
-    await DataStore.saveJSON(config, '../jgclark.Reviews/settings.json', true)
+    await persistRawReviewSettings({
+      displayOnlyDue: config.displayOnlyDue,
+      displayFinished: config.displayFinished,
+      displayPaused: config.displayPaused,
+      displayNextActions: config.displayNextActions,
+      displayOrder: config.displayOrder,
+      hiddenProjectTypeTags: config.hiddenProjectTypeTags,
+      hiddenStatusTags: config.hiddenStatusTags,
+    })
     await renderProjectListsIfOpen(config, scrollPos)
   } catch (error) {
     logError('saveDisplayFilters', error.message)
@@ -1046,11 +1054,9 @@ export async function saveDisplayFilters(data: {
  */
 export async function saveHiddenProjectTypeTags(hiddenProjectTypeTags: Array<string>): Promise<void> {
   try {
-    const config: ?ReviewConfig = await getReviewSettings()
-    if (!config) throw new Error('No config found. Stopping.')
-    config.hiddenProjectTypeTags = Array.isArray(hiddenProjectTypeTags) ? hiddenProjectTypeTags : []
-    logDebug('saveHiddenProjectTypeTags', `saving hiddenProjectTypeTags=[${String(config.hiddenProjectTypeTags)}]`)
-    await DataStore.saveJSON(config, '../jgclark.Reviews/settings.json', true)
+    const tagsToSave = Array.isArray(hiddenProjectTypeTags) ? hiddenProjectTypeTags : []
+    logDebug('saveHiddenProjectTypeTags', `saving hiddenProjectTypeTags=[${String(tagsToSave)}]`)
+    await persistRawReviewSettings({ hiddenProjectTypeTags: tagsToSave })
   } catch (error) {
     logError('saveHiddenProjectTypeTags', error.message)
   }
@@ -1064,11 +1070,9 @@ export async function saveHiddenProjectTypeTags(hiddenProjectTypeTags: Array<str
  */
 export async function saveHiddenStatusTags(hiddenStatusTags: Array<string>): Promise<void> {
   try {
-    const config: ?ReviewConfig = await getReviewSettings()
-    if (!config) throw new Error('No config found. Stopping.')
-    config.hiddenStatusTags = Array.isArray(hiddenStatusTags) ? hiddenStatusTags : []
-    logDebug('saveHiddenStatusTags', `saving hiddenStatusTags=[${String(config.hiddenStatusTags)}]`)
-    await DataStore.saveJSON(config, '../jgclark.Reviews/settings.json', true)
+    const tagsToSave = Array.isArray(hiddenStatusTags) ? hiddenStatusTags : []
+    logDebug('saveHiddenStatusTags', `saving hiddenStatusTags=[${String(tagsToSave)}]`)
+    await persistRawReviewSettings({ hiddenStatusTags: tagsToSave })
   } catch (error) {
     logError('saveHiddenStatusTags', error.message)
   }

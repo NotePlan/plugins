@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // "Summarise closed projects" command: list the projects completed or cancelled in a quarter or year.
 // by @jgclark with Claude
-// Last updated 2026-12-31 for v2.4.0.b5 by @jgclark with Claude
+// Last updated 2026-12-31 for v2.4.0.b6 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 import moment from 'moment'
@@ -36,7 +36,10 @@ const DESTINATION_CLIPBOARD = 'Copy to clipboard'
 const ORDER_FOLDER = 'Folder'
 const ORDER_TIME = 'Date completed/cancelled'
 
-const RE_QUARTER_HEADING = /^Closed in Q[1-4]$/
+const RE_QUARTER_HEADING = /^Closed (\d+ )?in Q[1-4]$/ // count is optional, as earlier versions didn't write it
+const RE_HEADING_STARTS_WITH_VERB = /^(Finished|Closed|Completed|Ended)\b/i
+const RE_HEADING_LINE = /^(#{1,5})\s+(.*)$/
+const RE_LINE_ENDING = /\t\([^()]*\)$/ // e.g. '\t(after 3m)'
 
 export type SummaryPeriod = {
   label: string, // shown in the form
@@ -192,7 +195,7 @@ export function makeClosedProjectLine(closedProject: ClosedProject, config: Revi
   const { project, finishedDate, folder } = closedProject
   project.folder = folder
   project.isPaused = false // a closed project can still carry an old #paused tag
-  // Work out e.g. 'after 3 months'. If it can't be, or it was closed the day it started, the line gives the month closed instead.
+  // Work out e.g. 'after 3m'. If it can't be, or it was closed the day it started, the line gives the month closed instead.
   const duration = project.startDate && project.startDate < finishedDate ? formatDurationString(finishedDate, project.startDate) : ''
   project.completedDuration = duration
   project.cancelledDuration = duration
@@ -203,8 +206,33 @@ export function makeClosedProjectLine(closedProject: ClosedProject, config: Revi
 }
 
 /**
+ * Make the main heading, e.g. 'Finished 12 Projects/Areas in 2026'.
+ * The count goes after the first word of the user's heading if that's a word like 'Finished', otherwise at the start.
+ * @tests in jest file
+ * @param {string} baseHeading - from the 'Finished List Heading' setting
+ * @param {string} count
+ * @param {string} periodStr
+ * @returns {string}
+ */
+export function makeSummaryHeading(baseHeading: string, count: string, periodStr: string): string {
+  const base = baseHeading.trim()
+  const baseWithCount = RE_HEADING_STARTS_WITH_VERB.test(base) ? base.replace(RE_HEADING_STARTS_WITH_VERB, (verb) => `${verb} ${count}`) : `${count} ${base}`
+  return `${baseWithCount} in ${periodStr}`
+}
+
+/**
+ * Remove the count from a heading, so that headings can be matched whatever their count, or if they have none.
+ * The period isn't affected, as it is at the end.
+ * @param {string} heading
+ * @returns {string}
+ */
+function getHeadingWithoutCount(heading: string): string {
+  return heading.trim().replace(/(^|\s)\d+\s/, '$1')
+}
+
+/**
  * Make the output lines for a sorted list of closed projects.
- * A year's list in time order also gets an H3 heading for each quarter in which something was closed.
+ * A year's list in time order also gets an H3 heading for each quarter in which something was closed, e.g. '### Closed 4 in Q3'.
  * @tests in jest file
  * @param {Array<ClosedProject>} sortedProjects
  * @param {ReviewConfig} config
@@ -213,12 +241,14 @@ export function makeClosedProjectLine(closedProject: ClosedProject, config: Revi
  */
 export function makeSummaryLines(sortedProjects: Array<ClosedProject>, config: ReviewConfig, addQuarterHeadings: boolean): Array<string> {
   const lines: Array<string> = []
-  let lastQuarterHeading = ''
+  const getQuarter = (c: ClosedProject): string => moment(c.finishedDate, 'YYYY-MM-DD').format('[Q]Q')
+  let lastQuarter = ''
   for (const closedProject of sortedProjects) {
-    const quarterHeading = `### Closed in ${moment(closedProject.finishedDate, 'YYYY-MM-DD').format('[Q]Q')}`
-    if (addQuarterHeadings && quarterHeading !== lastQuarterHeading) {
-      lines.push(quarterHeading)
-      lastQuarterHeading = quarterHeading
+    const quarter = getQuarter(closedProject)
+    if (addQuarterHeadings && quarter !== lastQuarter) {
+      const count = sortedProjects.filter((c) => getQuarter(c) === quarter).length
+      lines.push(`### Closed ${String(count)} in ${quarter}`)
+      lastQuarter = quarter
     }
     lines.push(makeClosedProjectLine(closedProject, config))
   }
@@ -226,72 +256,105 @@ export function makeSummaryLines(sortedProjects: Array<ClosedProject>, config: R
 }
 
 /**
- * Get the paragraphs in the section with this heading, including any lower-level headings in it, but not the heading itself.
- * @param {CoreNoteFields} note
+ * Get the note's content with these lines added to the end of the section with this heading.
+ * If the section isn't there, returns null. The count in the existing heading is ignored when finding it, and is updated.
+ * So that running the command again doesn't duplicate anything, leaves out from the section any lines for the same projects
+ * (even if the part in brackets at the end differs), and any quarter headings that then have nothing left under them.
+ * Anything the user has added is kept.
+ * @tests in jest file
+ * @param {string} content
+ * @param {Array<string>} lines
  * @param {string} heading
- * @returns {?{ headingPara: TParagraph, sectionParas: Array<TParagraph> }} null if the heading isn't found
+ * @returns {?string}
  */
-function getSectionUnderHeading(note: CoreNoteFields, heading: string): ?{ headingPara: TParagraph, sectionParas: Array<TParagraph> } {
-  const paras = note.paragraphs
-  const headingIndex = paras.findIndex((p) => p.type === 'title' && p.content.trim() === heading.trim())
-  if (headingIndex < 0) return null
-  const headingPara = paras[headingIndex]
-  const sectionParas: Array<TParagraph> = []
-  for (const p of paras.slice(headingIndex + 1)) {
-    if (p.type === 'title' && p.headingLevel <= headingPara.headingLevel) break
-    sectionParas.push(p)
+export function updateSectionInContent(content: string, lines: Array<string>, heading: string): ?string {
+  const noteLines = content.split('\n')
+  const getHeading = (line: string): ?{ level: number, text: string } => {
+    const match = line.match(RE_HEADING_LINE)
+    return match ? { level: match[1].length, text: match[2].trim() } : null
   }
-  return { headingPara, sectionParas }
+  const headingIndex = noteLines.findIndex((l) => getHeadingWithoutCount(getHeading(l)?.text ?? '') === getHeadingWithoutCount(heading))
+  if (headingIndex < 0) return null
+  const headingLevel = getHeading(noteLines[headingIndex])?.level ?? 2
+  const nextIndex = noteLines.findIndex((l, i) => i > headingIndex && (getHeading(l)?.level ?? Infinity) <= headingLevel)
+  const endIndex = nextIndex < 0 ? noteLines.length : nextIndex
+
+  const newLines = new Set(lines.map((l) => l.trim().replace(RE_LINE_ENDING, '')))
+  const keptLines: Array<string> = []
+  let quarterHeadingIndex = -1 // where in keptLines there's a quarter heading with nothing to keep found under it so far
+  const dropEmptyQuarterHeading = () => {
+    if (quarterHeadingIndex >= 0) keptLines.splice(quarterHeadingIndex, 1)
+    quarterHeadingIndex = -1
+  }
+  for (const line of noteLines.slice(headingIndex + 1, endIndex)) {
+    const lineHeading = getHeading(line)
+    if (lineHeading) {
+      dropEmptyQuarterHeading()
+      if (lineHeading.level === 3 && RE_QUARTER_HEADING.test(lineHeading.text)) quarterHeadingIndex = keptLines.length
+    } else if (newLines.has(line.trim().replace(RE_LINE_ENDING, ''))) {
+      continue
+    } else if (line.trim() !== '') {
+      quarterHeadingIndex = -1
+    }
+    keptLines.push(line)
+  }
+  dropEmptyQuarterHeading()
+
+  // Add the new lines before any blank lines at the end of the section
+  let insertIndex = keptLines.length
+  while (insertIndex > 0 && keptLines[insertIndex - 1].trim() === '') insertIndex--
+  return [
+    ...noteLines.slice(0, headingIndex),
+    `${'#'.repeat(headingLevel)} ${heading}`,
+    ...keptLines.slice(0, insertIndex),
+    ...lines,
+    ...keptLines.slice(insertIndex),
+    ...noteLines.slice(endIndex),
+  ].join('\n')
 }
 
 /**
  * Add lines to the end of the section with this heading, creating the heading if needed.
- * So that running the command again doesn't duplicate anything, first removes from the section any identical lines,
- * and any quarter headings that then have nothing left under them. Anything the user has added is kept.
+ * An existing section is changed in a single write of the whole note. Doing it with removeParagraphs(), updateParagraph() and
+ * insertParagraphAfterParagraph() isn't safe in an open Editor: after the first change, NotePlan can use out-of-date positions
+ * for the next, which garbled the heading and lost the list.
  * @tests in jest file
- * @param {CoreNoteFields} note
+ * @param {TNote} note - not an Editor, as Editor.content leaves out the frontmatter
  * @param {Array<string>} lines
  * @param {string} heading
  * @returns {void}
  */
-export function writeLinesUnderHeading(note: CoreNoteFields, lines: Array<string>, heading: string): void {
-  const existingSection = getSectionUnderHeading(note, heading)
-  if (!existingSection) {
-    note.addParagraphBelowHeadingTitle(
-      lines.join('\n'),
-      'text', // bullet character gets included in the passed in string
-      heading,
-      true, // append
-      true // do create heading if not found already
-    )
+export function writeLinesUnderHeading(note: TNote, lines: Array<string>, heading: string): void {
+  const newContent = updateSectionInContent(note.content ?? '', lines, heading)
+  if (newContent != null) {
+    note.content = newContent
     return
   }
+  note.addParagraphBelowHeadingTitle(
+    lines.join('\n'),
+    'text', // bullet character gets included in the passed in string
+    heading,
+    true, // append
+    true // do create heading if not found already
+  )
+}
 
-  const newLines = new Set(lines.map((l) => l.trim()))
-  const parasToRemove: Array<TParagraph> = []
-  let emptyQuarterHeading: ?TParagraph = null // a quarter heading with nothing to keep found under it so far
-  for (const p of existingSection.sectionParas) {
-    if (p.type === 'title') {
-      if (emptyQuarterHeading) parasToRemove.push(emptyQuarterHeading)
-      emptyQuarterHeading = p.headingLevel === 3 && RE_QUARTER_HEADING.test(p.content.trim()) ? p : null
-    } else if (newLines.has(p.rawContent.trim())) {
-      parasToRemove.push(p)
-    } else if (p.content.trim() !== '') {
-      emptyQuarterHeading = null
-    }
+/**
+ * Get the note to write to. If it's open in an Editor, first saves any changes there that aren't in the note yet, so they aren't lost.
+ * @param {TNote} note
+ * @returns {Promise<TNote>}
+ */
+async function getSavedNote(note: TNote): Promise<TNote> {
+  const editor = getOpenEditorFromFilename(note.filename)
+  if (!editor || !editor.note) return note
+  // Editor.content leaves out any frontmatter, so compare the end
+  const isSaved = (): boolean => (editor.note?.content ?? '').endsWith(editor.content ?? '')
+  if (!isSaved()) {
+    logDebug('getSavedNote', `Saving open Editor for '${note.filename}'`)
+    await editor.save()
+    if (!isSaved()) throw new Error(`'${displayTitle(note)}' has changes that couldn't be saved first, so it hasn't been changed. Please try again.`)
   }
-  if (emptyQuarterHeading) parasToRemove.push(emptyQuarterHeading)
-  if (parasToRemove.length > 0) {
-    logDebug('writeLinesUnderHeading', `Removing ${String(parasToRemove.length)} lines already under '${heading}'`)
-    note.removeParagraphs(parasToRemove)
-  }
-
-  // Read the section again, as removing lines changes the line numbers
-  const section = getSectionUnderHeading(note, heading)
-  if (!section) throw new Error(`Couldn't find heading '${heading}' again after removing old lines`)
-  const usedParas = section.sectionParas.filter((p) => p.type === 'title' || p.content.trim() !== '')
-  const lastPara = usedParas.length > 0 ? usedParas[usedParas.length - 1] : section.headingPara
-  note.insertParagraphAfterParagraph(lines.join('\n'), lastPara, 'text')
+  return editor.note ?? note
 }
 
 /**
@@ -486,10 +549,10 @@ export async function summariseClosedProjects(): Promise<void> {
           title: 'Write list to',
           choices: [DESTINATION_PERIOD_NOTE, ...(currentNote ? [currentNoteChoice] : []), DESTINATION_CLIPBOARD],
           default: DESTINATION_PERIOD_NOTE,
-          description: `The list goes under the heading '${config.finishedListHeading} in <period>'`,
+          description: `The list goes under the heading '${makeSummaryHeading(config.finishedListHeading, '<count>', '<period>')}'`,
           required: true,
         },
-        { type: 'string', key: 'order', title: 'Order projects by', choices: [ORDER_FOLDER, ORDER_TIME], default: ORDER_FOLDER, required: true },
+        { type: 'string', key: 'order', title: 'Order projects by', choices: [ORDER_FOLDER, ORDER_TIME], default: ORDER_TIME, required: true },
       ],
     })
     if (formResult == null || formResult.submitted !== true) {
@@ -501,7 +564,7 @@ export async function summariseClosedProjects(): Promise<void> {
     if (!period) {
       throw new Error(`Unexpected period '${String(values.period)}' returned from form`)
     }
-    const order: SummaryOrder = values.order === ORDER_TIME ? 'time' : 'folder'
+    const order: SummaryOrder = values.order === ORDER_FOLDER ? 'folder' : 'time'
     const destination = String(values.destination ?? '')
 
     // Work out destination before the scan, so that any problem is found early
@@ -524,11 +587,13 @@ export async function summariseClosedProjects(): Promise<void> {
     const writeStartTime = new Date()
     const addQuarterHeadings = order === 'time' && period.unit === 'year'
     const lines = makeSummaryLines(closedProjects, config, addQuarterHeadings)
-    const heading = `${config.finishedListHeading} in ${period.dateString}`
+    const heading = makeSummaryHeading(config.finishedListHeading, String(closedProjects.length), period.dateString)
     const countStr = `${String(closedProjects.length)} closed project${closedProjects.length === 1 ? '' : 's'}`
 
     if (destinationNote) {
-      writeLinesUnderHeading(getOpenEditorFromFilename(destinationNote.filename) || destinationNote, lines, heading)
+      const noteToWrite = await getSavedNote(destinationNote)
+      writeLinesUnderHeading(noteToWrite, lines, heading)
+      DataStore.updateCache(noteToWrite, true)
       logInfo('summariseClosedProjects', `${timer(writeStartTime)} to write ${countStr} for ${period.dateString} to '${destinationNote.filename}'`)
       await showMessage(`Added ${countStr} for ${period.dateString} to '${displayTitle(destinationNote)}'.`, 'OK', COMMAND_TITLE)
     } else {

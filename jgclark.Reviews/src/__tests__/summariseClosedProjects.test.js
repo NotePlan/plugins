@@ -9,6 +9,7 @@ import {
   getSummaryPeriods,
   isFilenameInFolderFilters,
   makeClosedProjectLine,
+  makeSummaryHeading,
   makeSummaryLines,
   mightBeClosedInPeriod,
   sortClosedProjects,
@@ -167,19 +168,19 @@ describe('sortClosedProjects', () => {
 
 describe('makeClosedProjectLine', () => {
   test('uses the original folder', () => {
-    expect(makeClosedProjectLine(makeClosed('A', 'Work', '2026-10-05'), config)).toBe('- Work / [[A]]\t(Completed in Oct)')
+    expect(makeClosedProjectLine(makeClosed('A', 'Work', '2026-10-05'), config)).toBe('- Work / [[A]]\t(in Oct)')
   })
   test('says how long it took, if the start date is known, even if dates are not shown in project lists', () => {
     const c = { ...config, displayDates: false }
-    expect(makeClosedProjectLine(makeClosed('A', 'Work', '2026-10-05', { startDate: '2026-07-01' }), c)).toBe('- Work / [[A]]\t(Completed after 3 months)')
+    expect(makeClosedProjectLine(makeClosed('A', 'Work', '2026-10-05', { startDate: '2026-07-01' }), c)).toBe('- Work / [[A]]\t(after 3m)')
     const cancelled = { startDate: '2026-07-01', isCompleted: false, isCancelled: true }
-    expect(makeClosedProjectLine(makeClosed('A', 'Work', '2026-10-05', cancelled), c)).toBe('- ~~Work / [[A]]~~\t(Cancelled after 3 months)')
+    expect(makeClosedProjectLine(makeClosed('A', 'Work', '2026-10-05', cancelled), c)).toBe('- ~~Work / [[A]]~~\t(after 3m)')
   })
   test('gives the month if closed on or before the start date', () => {
-    expect(makeClosedProjectLine(makeClosed('A', '', '2026-10-05', { startDate: '2026-10-05' }), config)).toBe('- [[A]]\t(Completed in Oct)')
+    expect(makeClosedProjectLine(makeClosed('A', '', '2026-10-05', { startDate: '2026-10-05' }), config)).toBe('- [[A]]\t(in Oct)')
   })
   test('has no folder when it is not known', () => {
-    expect(makeClosedProjectLine(makeClosed('A', '', '2026-10-05'), config)).toBe('- [[A]]\t(Completed in Oct)')
+    expect(makeClosedProjectLine(makeClosed('A', '', '2026-10-05'), config)).toBe('- [[A]]\t(in Oct)')
   })
 })
 
@@ -236,15 +237,25 @@ describe('makeSummaryLines', () => {
   const projects = [makeClosed('A', '', '2026-02-05'), makeClosed('B', '', '2026-09-30'), makeClosed('C', '', '2026-08-01')]
   test('adds a heading for each quarter with something closed, if wanted', () => {
     expect(makeSummaryLines(sortClosedProjects(projects, 'time'), config, true)).toEqual([
-      '### Closed in Q1',
-      '- [[A]]\t(Completed in Feb)',
-      '### Closed in Q3',
-      '- [[C]]\t(Completed in Aug)',
-      '- [[B]]\t(Completed in Sep)',
+      '### Closed 1 in Q1',
+      '- [[A]]\t(in Feb)',
+      '### Closed 2 in Q3',
+      '- [[C]]\t(in Aug)',
+      '- [[B]]\t(in Sep)',
     ])
   })
   test('no quarter headings otherwise', () => {
     expect(makeSummaryLines(projects, config, false).some((l) => l.startsWith('#'))).toBe(false)
+  })
+})
+
+describe('makeSummaryHeading', () => {
+  test.each([
+    ['Finished Projects/Areas', 'Finished 12 Projects/Areas in 2026'],
+    ['Completed', 'Completed 12 in 2026'],
+    ['Projects closed', '12 Projects closed in 2026'],
+  ])('%s -> %s', (base, expected) => {
+    expect(makeSummaryHeading(base, '12', '2026')).toBe(expected)
   })
 })
 
@@ -255,29 +266,16 @@ describe('writeLinesUnderHeading', () => {
    * @returns {any}
    */
   function makeTextNote(startLines: Array<string>): any {
-    let current: Array<string> = startLines
     const note: any = {
-      get paragraphs(): Array<any> {
-        return current.map((rawContent, lineIndex) => {
-          const match = rawContent.match(/^(#+)\s+(.*)$/)
-          return { rawContent, lineIndex, type: match ? 'title' : 'text', headingLevel: match ? match[1].length : 0, content: match ? match[2] : rawContent }
-        })
-      },
-      removeParagraphs: (paras: Array<any>) => {
-        const indexes = paras.map((p) => p.lineIndex)
-        current = current.filter((_l, i) => !indexes.includes(i))
-      },
-      insertParagraphAfterParagraph: (content: string, para: any) => {
-        current = [...current.slice(0, para.lineIndex + 1), ...content.split('\n'), ...current.slice(para.lineIndex + 1)]
-      },
+      content: startLines.join('\n'),
       addParagraphBelowHeadingTitle: (content: string, _type: string, heading: string) => {
-        current = [...current, `## ${heading}`, ...content.split('\n')]
+        note.content += `\n## ${heading}\n${content}`
       },
-      getLines: (): Array<string> => current,
+      getLines: (): Array<string> => note.content.split('\n'),
     }
     return note
   }
-  const byQuarter = ['### Closed in Q1', '- [[A]]', '### Closed in Q3', '- [[B]]']
+  const byQuarter = ['### Closed 1 in Q1', '- [[A]]', '### Closed 1 in Q3', '- [[B]]']
 
   test('creates the heading, and running again changes nothing', () => {
     const note = makeTextNote(['# 2026'])
@@ -291,6 +289,21 @@ describe('writeLinesUnderHeading', () => {
     const note = makeTextNote(['## Finished', ...byQuarter, '', '## Other', '### Closed in Q1', '- [[A]]'])
     writeLinesUnderHeading(note, ['- [[B]]', '- [[A]]'], 'Finished')
     expect(note.getLines()).toEqual(['## Finished', '- [[B]]', '- [[A]]', '', '## Other', '### Closed in Q1', '- [[A]]'])
+  })
+  test('updates the count in the heading, and replaces lines from before the format changed', () => {
+    const lines = ['### Closed 2 in Q1', '- [[A]]\t(after 3m)', '- [[B]]\t(in Feb)']
+    const oldLines = ['### Closed in Q1', '- [[A]]\t(Completed after 3 months)']
+    for (const oldHeading of ['## Finished Projects in 2026', '## Finished 1 Projects in 2026']) {
+      const note = makeTextNote(['## Finished 5 Projects in 2025', oldHeading, ...oldLines, '## Other'])
+      writeLinesUnderHeading(note, lines, 'Finished 2 Projects in 2026')
+      expect(note.getLines()).toEqual(['## Finished 5 Projects in 2025', '## Finished 2 Projects in 2026', ...lines, '## Other'])
+    }
+  })
+  test('keeps frontmatter, and blank lines before the next section', () => {
+    const start = ['---', 'title: Log', '---', '## Finished', '- [[A]]', '', '## Other', '']
+    const note = makeTextNote(start)
+    writeLinesUnderHeading(note, ['- [[B]]', '- [[A]]'], 'Finished')
+    expect(note.getLines()).toEqual([...start.slice(0, 4), '- [[B]]', '- [[A]]', '', '## Other', ''])
   })
   test("keeps the user's own lines, and the quarter heading they are under", () => {
     const note = makeTextNote(['## Finished', '### Closed in Q1', '- [[A]]', 'my comment', '### Closed in Q3', '- [[B]]'])
@@ -328,7 +341,44 @@ describe('summariseClosedProjects', () => {
       values: { period: getSummaryPeriods()[0].label, destination: 'Copy to clipboard', order: 'Folder' },
     })
     await summariseClosedProjects()
-    expect(global.Clipboard.string).toBe(`## Finished Projects/Areas in ${now.format('YYYY-[Q]Q')}\n- [👥 Plugins] Work v2 / [[In Space]]\t(Completed in ${mon})\n- ~~Home / [[Dropped]]~~\t(Cancelled in ${mon})\n- Work / [[Done]]\t(Completed after a year)`)
+    expect(global.Clipboard.string).toBe(`## Finished 3 Projects/Areas in ${now.format('YYYY-[Q]Q')}\n- [👥 Plugins] Work v2 / [[In Space]]\t(in ${mon})\n- ~~Home / [[Dropped]]~~\t(in ${mon})\n- Work / [[Done]]\t(after 1y)`)
+  })
+
+  describe('when the note is open in an Editor', () => {
+    const heading = `Finished 3 Projects/Areas in ${now.format('YYYY')}`
+    const oldBody = `## Finished Projects/Areas in ${now.format('YYYY')}\n### Closed in ${now.format('[Q]Q')}\n- Work / [[Done]]\t(Completed after a year)`
+    const runWithOpenEditor = async (editorContent: string, save: any): Promise<any> => {
+      const note: any = { filename: 'Home/Log.md', title: 'Log', type: 'Notes', content: `---\ntitle: Log\n---\n${oldBody}` }
+      const editor: any = { filename: note.filename, note, content: editorContent, save: jest.fn(() => save(note, editor)) }
+      const savedEditors = global.NotePlan.editors
+      global.NotePlan.editors = [editor]
+      global.Editor.note = note
+      global.CommandBar.showForm.mockImplementation((form: any) => ({
+        submitted: true,
+        values: { period: getSummaryPeriods()[2].label, destination: form.fields[1].choices[1], order: form.fields[2].choices[1] },
+      }))
+      await summariseClosedProjects()
+      global.Editor.note = null
+      global.NotePlan.editors = savedEditors
+      return { note, editor }
+    }
+    test('replaces an existing list at the end of the note', async () => {
+      const { note, editor } = await runWithOpenEditor(oldBody, () => {})
+      expect(editor.save).not.toHaveBeenCalled()
+      const noteLines = note.content.split('\n')
+      expect(noteLines.slice(0, 5)).toEqual(['---', 'title: Log', '---', `## ${heading}`, `### Closed 3 in ${now.format('[Q]Q')}`])
+      expect(noteLines.length).toBe(8)
+    })
+    test('saves changes in the Editor first', async () => {
+      const { note } = await runWithOpenEditor(`my new line\n${oldBody}`, (n, e) => {
+        n.content = `---\ntitle: Log\n---\n${e.content}`
+      })
+      expect(note.content).toContain(`my new line\n## ${heading}\n`)
+    })
+    test("leaves the note alone if those changes can't be saved", async () => {
+      const { note } = await runWithOpenEditor(`my new line\n${oldBody}`, () => {})
+      expect(note.content).toBe(`---\ntitle: Log\n---\n${oldBody}`)
+    })
   })
 
   test('writes to the current note under a heading that includes the period', async () => {
@@ -340,8 +390,8 @@ describe('summariseClosedProjects', () => {
     }))
     await summariseClosedProjects()
     global.Editor.note = null
-    expect(note.addParagraphBelowHeadingTitle.mock.calls[0][2]).toBe(`Finished Projects/Areas in ${now.format('YYYY')}`)
-    expect(note.addParagraphBelowHeadingTitle.mock.calls[0][0].startsWith(`### Closed in ${now.format('[Q]Q')}\n- `)).toBe(true)
+    expect(note.addParagraphBelowHeadingTitle.mock.calls[0][2]).toBe(`Finished 3 Projects/Areas in ${now.format('YYYY')}`)
+    expect(note.addParagraphBelowHeadingTitle.mock.calls[0][0].startsWith(`### Closed 3 in ${now.format('[Q]Q')}\n- `)).toBe(true)
     expect(global.CommandBar.showLoading.mock.calls.some((c) => String(c[1]).endsWith("reading folder '@Archive/Work'"))).toBe(true)
   })
 

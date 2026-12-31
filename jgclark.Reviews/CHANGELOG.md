@@ -22,6 +22,12 @@ See [website documentation for more details](https://noteplan.co/plugins/jgclark
 - Rebuild to pick up fixes in shared tag/mention cache, and Dashboard.
 - Completing (or cancelling) a project from the Rich list left it visible when completed/cancelled were hidden. -->
 
+## [2.4.0.b6] - 2026-12-31
+- Changed: Where a completed or cancelled project says how long it took, this now uses a compact form (e.g. 'after 5d', 'after 2w', 'after 4m' or 'after 1y'). 13 days or more is now given to the nearest week, until it changes to months. In Markdown project lists and **/Summarise closed projects**, the brackets no longer start with 'Completed' or 'Cancelled', so '(Completed after 3 months)' is now '(after 3m)'.
+- Changed: **/Summarise closed projects** now orders projects by date completed/cancelled by default, rather than by folder.
+- New: The headings from **/Summarise closed projects** now include the number of projects, e.g. 'Finished 12 Projects/Areas in 2026' and 'Closed 4 in Q3'. Running it again updates the number in an existing heading, and replaces lines written in the previous format.
+- Fix: When 'Use Perspectives' is on, changing anything in the project list's Filter + Order menu overwrote your 'Folders to Include' and 'Folders to Exclude' settings with those from the current Perspective. If you use these settings (for example with **/Summarise closed projects**), please check them, as they may need re-entering. dev: these saves now use new `persistRawReviewSettings()`, which only writes the keys that changed.
+
 ## [2.4.0.b5] - 2026-12-31
 - New **/Summarise closed projects** command, which lists the projects completed or cancelled in this or last quarter, or this or last year. A single form asks for the period, where to write the list (the quarterly/yearly note for that period, the current note, or the clipboard), and whether to order it by folder or by date completed/cancelled. A year's list in date order has a sub-heading for each quarter. Each line says how long the project took (e.g. 'Completed after 3 months') where there's a start date, whether that's called `start` or `started`. The heading includes the period, e.g. 'Finished Projects/Areas in 2026-Q4'. It includes projects that have since been archived, and always uses the 'Folders to Include' and 'Folders to Exclude' settings, whatever the current Perspective. (Requires NotePlan v3.21+.)
 - Change: **/complete project** and **/cancel project** no longer offer to add a summary line to the quarterly or yearly note. Use the new command instead.
