@@ -2,7 +2,7 @@
   CSS for the Project actions dialog in the Rich project list.
   Layout and sizes are ported from Dashboard's DashboardDialog.css (v2.7.0, project dialog parts only),
   so both plugins' project dialogs look the same.
-  Last updated 2026-12-16 for v2.4.0 by @jgclark + @Claude
+  Last updated 2026-12-31 for v2.4.0.b6 by @jgclark with Claude
   */
 
 /* ------------------------------------------------------------------ */
@@ -375,5 +375,59 @@ dialog:modal {
     text-align: start;
     line-height: 1.2;
     padding-inline-start: 0.1rem;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Keyboard shortcuts dialog (as in Dashboard)                        */
+/* ------------------------------------------------------------------ */
+
+.shortcutsDialog {
+  margin: auto; /* centre it in the window */
+  max-height: 90vh;
+  overflow-y: auto;
+
+  .dialogTitle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.45rem 0.75rem;
+  }
+}
+
+.shortcutsGroups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem 2rem;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.shortcutsGroup {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+
+  caption {
+    padding-bottom: 0.25rem;
+    font-weight: 600;
+    text-align: start;
+  }
+
+  td {
+    padding: 0.15rem 0.6rem 0.15rem 0;
+    border: none;
+  }
+
+  kbd {
+    display: inline-block;
+    min-width: 1rem;
+    margin-inline-end: 0.25rem;
+    padding: 0 0.3rem;
+    border: 1px solid var(--divider-color);
+    border-radius: 4px;
+    background-color: var(--bg-main-color);
+    color: var(--fg-main-color);
+    font-family: inherit;
+    text-align: center;
   }
 }

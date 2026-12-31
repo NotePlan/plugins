@@ -23,6 +23,7 @@ import {
   PROJECT_LIST_SCROLL_ID,
   buildProjectLineForStyle,
   buildProjectListTopBarHtml,
+  buildShortcutsDialogHtml,
   buildProjectControlDialogHtml,
   buildFolderGroupHeaderHtml,
 } from './projectsHTMLGenerator.js'
@@ -32,7 +33,6 @@ import {
   checkboxHandlerJSFunc,
   scrollPreLoadJSFuncs,
   commsBridgeScripts,
-  shortcutsScript,
   autoRefreshScript,
   addToggleEvents,
   displayFiltersDropdownScript,
@@ -51,12 +51,12 @@ import {
 import { JSP, logDebug, logError, logInfo, logTimer, logWarn, overrideSettingsWithEncodedTypedArgs } from '@helpers/dev'
 import { getFolderDisplayName, getFolderDisplayNameForHTML } from '@helpers/folders'
 import { createRunPluginCallbackUrl, displayTitle } from '@helpers/general'
-import { showHTMLV2, sendToHTMLWindow } from '@helpers/HTMLView'
+import { assembleHTMLParts, showHTMLV2, sendToHTMLWindow } from '@helpers/HTMLView'
 import { nowLocaleShortDateTime } from '@helpers/NPdateTime'
 import { getOrOpenEditorFromFilename, isNoteOpenInEditor } from '@helpers/NPEditor'
 import { getOrMakeRegularNoteInFolder } from '@helpers/NPnote'
 import { generateCSSFromTheme } from '@helpers/NPThemeToCSS'
-import { isHTMLWindowOpen, setEditorWindowId } from '@helpers/NPWindows'
+import { getWindowFromCustomId, isHTMLWindowOpen, setEditorWindowId } from '@helpers/NPWindows'
 import { encodeRFC3986URIComponent } from '@helpers/stringTransforms'
 import { showMessage } from '@helpers/userInput'
 
@@ -261,6 +261,40 @@ async function runProjectListWindowJS(jsCode: string): Promise<void> {
   }
   const code = `(function(){ ${jsCode}; return 'ok'; })();`
   await HTMLView.runJavaScript(code, RICH_PROJECT_LIST_WIN_ID)
+}
+
+/**
+ * Short signature of everything in the Rich list page other than its body: styles, scripts and settings that affect them.
+ * If it is unchanged, the page that is already showing can take a new body without a reload.
+ * @param {Array<string>} parts
+ * @returns {string}
+ */
+export function makePageSignature(parts: Array<string>): string {
+  // Include the linked files, so that a new build is picked up even if the version number is the same
+  const linkedFiles = pluginJson['plugin.requiredFiles'].map((f) => DataStore.loadData(`../../${pluginID}/${f}`, true) ?? '')
+  const text = [pluginJson['plugin.version'], ...parts, ...linkedFiles].join('\n')
+  let hash = 5381
+  for (let i = 0; i < text.length; i++) {
+    hash = (hash * 33 + text.charCodeAt(i)) % 4294967296
+  }
+  return `${String(text.length)}-${String(hash)}`
+}
+
+/**
+ * Update the Rich project list window without reloading its page, if it is showing.
+ * (A reload makes the web view lose the keyboard focus, so keyboard shortcuts stop working until it is clicked on.)
+ * @param {{ bodyHTML: string, pageSignature: string, startTime: string }} data
+ * @returns {Promise<boolean>} false if the window needs to be opened or reloaded instead
+ */
+export async function updateProjectListWindowInPlace(data: { bodyHTML: string, pageSignature: string, startTime: string }): Promise<boolean> {
+  if (NotePlan.environment.platform !== 'macOS' || !isHTMLWindowOpen(RICH_PROJECT_LIST_WIN_ID)) return false
+  const win: any = getWindowFromCustomId(RICH_PROJECT_LIST_WIN_ID)
+  if (!win || win.isVisible === false) return false
+  // Must always return a string, or runJavaScript() never resumes
+  const code = `(function(){ return typeof updateProjectListInPlace === 'function' ? updateProjectListInPlace(${JSON.stringify(data)}) : 'reload'; })();`
+  const result: any = await HTMLView.runJavaScript(code, RICH_PROJECT_LIST_WIN_ID)
+  logInfo('updateProjectListWindowInPlace', `result = ${String(result)}`)
+  return result === 'ok'
 }
 
 /**
@@ -643,8 +677,9 @@ export async function renderProjectListsHTML(
     outputArray.push('</div>')
     logTimer('renderProjectListsHTML', funcTimer, `end single section (${noteCount} projects)`)
 
-    // Generate project control dialog HTML
+    // Generate HTML for the project control and keyboard shortcuts dialogs
     outputArray.push(buildProjectControlDialogHtml())
+    outputArray.push(buildShortcutsDialogHtml())
 
     const body = outputArray.join('\n')
     logTimer('renderProjectListsHTML', funcTimer, `end of main loop`)
@@ -654,8 +689,8 @@ export async function renderProjectListsHTML(
   setScrollPos(${scrollPos});
 </script>`
 
-    const headerTags = `${faLinksInHeader}${stylesheetinksInHeader}
-  <meta name="startTime" content="${String(Date.now())}">
+    const startTime = String(Date.now())
+    const staticHeaderTags = `${faLinksInHeader}${stylesheetinksInHeader}
   <meta name="autoUpdateAfterIdleTime" content="${String(config.autoUpdateAfterIdleTime ?? 0)}">`
 
     // Read the shared toggle CSS from the np.Shared plugin folder (not its data folder).
@@ -666,11 +701,20 @@ export async function renderProjectListsHTML(
       logWarn('renderProjectListsHTML', 'Could not read ../../np.Shared/apple-switch.css, so toggles will render as plain checkboxes')
     }
 
+    const generalCSS = generateCSSFromTheme(config.reviewsTheme)
+    const pageSignature = makePageSignature([
+      staticHeaderTags, generalCSS, appleSwitchCSS, String(config.preferredWindowType),
+      scrollPreLoadJSFuncs, displayFiltersDropdownScript, tagTogglesVisibilityScript, autoRefreshScript, commsBridgeScripts, resizeListenerScript, windowCloseAndReopenScripts,
+    ])
+    const headerTags = `${staticHeaderTags}
+  <meta name="startTime" content="${startTime}">
+  <meta name="pageSignature" content="${pageSignature}">`
+
     const winOptions = {
       windowTitle: windowTitle,
       customId: richWinId,
       headerTags: headerTags,
-      generalCSSIn: generateCSSFromTheme(config.reviewsTheme), // either use dashboard-specific theme name, or get general CSS set automatically from current theme
+      generalCSSIn: generalCSS, // either use dashboard-specific theme name, or get general CSS set automatically from current theme
       specificCSS: appleSwitchCSS,
       makeModal: false, // = not modal window
       bodyOptions: 'class="project-list-shell"',
@@ -678,8 +722,9 @@ export async function renderProjectListsHTML(
       postBodyScript: checkboxHandlerJSFunc + setScrollPosJS + displayFiltersDropdownScript + tagTogglesVisibilityScript + autoRefreshScript + `<script type="text/javascript" src="../np.Shared/encodeDecode.js"></script>
       <script type="text/javascript" src="./showTimeAgo.js" ></script>
       <script type="text/javascript" src="./projectListEvents.js"></script>
+      <script type="text/javascript" src="./projectListShortcuts.js"></script>
       <script>window.__reviewsPersistFloatingRect = ${config.preferredWindowType === 'New Window' ? 'true' : 'false'};</script>
-      ` + commsBridgeScripts + shortcutsScript + addToggleEvents + resizeListenerScript + windowCloseAndReopenScripts,
+      ` + commsBridgeScripts + addToggleEvents + resizeListenerScript + windowCloseAndReopenScripts,
       savedFilename: filenameHTMLCopy,
       reuseUsersWindowRect: true, // do try to use user's position for this window, otherwise use following defaults ...
       width: 660, // = default width of window (px)
@@ -695,6 +740,12 @@ export async function renderProjectListsHTML(
       showReloadButton: true,
       reloadCommandName: 'displayProjectLists',
       reloadPluginID: 'jgclark.Reviews',
+    }
+    if (await updateProjectListWindowInPlace({ bodyHTML: body, pageSignature, startTime })) {
+      // Keep the saved copy up to date, as showHTMLV2() does
+      DataStore.saveData(assembleHTMLParts(body, windowTitle, (winOptions: any)), filenameHTMLCopy, true)
+      logTimer('renderProjectListsHTML', funcTimer, `end (updated HTML window in place)`)
+      return
     }
     const thisWindow = await showHTMLV2(body, winOptions)
     if (thisWindow) {

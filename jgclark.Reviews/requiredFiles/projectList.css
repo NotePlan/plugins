@@ -1,6 +1,6 @@
 /**
  * CSS specific to reviewList() from jgclark.Reviews plugin
- * Last updated 2026-12-16 for v2.4.0 by @jgclark + @Claude
+ * Last updated 2026-12-31 for v2.4.0.b6 by @jgclark with Claude
  *
  * input.apple-switch is not imported here. This file uses CSS nesting, and WebKit
  * drops @import in that case. renderProjectListsHTML inserts np.Shared/apple-switch.css
@@ -165,6 +165,56 @@ input, label {
   .PCButton i {
     position: relative;
     top: -1px;
+  }
+}
+
+/* Show which button or switch has been reached with the keyboard */
+.topbar :focus-visible {
+  outline: 2px solid var(--tint-color);
+  outline-offset: 1px;
+}
+
+/* Spinning icons (Refresh button and status banner). The wrapper turns, not the icon.
+   Own animation, as Font Awesome's fa-spin is turned off by 'Reduce Motion'.
+   The wrapper must fit the icon exactly, with no padding, margin or offset inside it, or the icon wobbles as it turns. */
+.refresh-icon,
+.project-list-status-banner-spinner {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  line-height: 1;
+  transform-origin: center;
+}
+
+/* Move the 1px nudge that .topbar gives its icons on to the wrapper, so it isn't part of the rotation */
+.topbar .PCButton .refresh-icon {
+  position: relative;
+  top: -1px;
+
+  i {
+    top: 0;
+  }
+}
+
+.refresh-button--busy {
+  cursor: default;
+
+  .hideable-label {
+    opacity: 0.5;
+  }
+}
+
+.refresh-button--busy .refresh-icon,
+.project-list-status-banner-spinner {
+  animation: project-list-refresh-spin 2s linear infinite;
+}
+
+@keyframes project-list-refresh-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -386,6 +436,14 @@ input, label {
   &:hover {
     background-color: var(--bg-hover-color);
   }
+}
+
+/* The project selected with the keyboard (as in Dashboard) */
+.projectRow[aria-current="true"] {
+  background-color: rgb(from var(--tint-color) r g b / 0.2);
+  outline: 1px dotted var(--tint-color);
+  outline-offset: -1px;
+  scroll-margin-block: 2.5rem;
 }
 
 .project-grid-cell {

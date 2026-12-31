@@ -1,6 +1,6 @@
 //--------------------------------------------------------------------------------------
 //  HTMLWinCommsSwitchboard.js - in the HTMLWindow process data and logic to/from the plugin
-// Last updated: 2026-09-12 for v2.2.0 by @jgclark + @CursorAI
+// Last updated: 2026-12-31 for v2.4.0.b6 by @jgclark with Claude
 //--------------------------------------------------------------------------------------
 /**
  * This file is loaded by the browser via <script> tag in the HTML file
@@ -154,7 +154,7 @@ function showProjectListStatusBanner(data) {
   // the list is about to refresh. Disable enter transition so the first paint is fully visible.
   banner.style.transition = 'none'
   banner.className = `project-list-status-banner ${colorClass} ${borderClass} project-list-status-banner--visible`
-  banner.innerHTML = `<div class="project-list-status-banner-icon"><i class="fa-solid fa-spinner fa-spin"></i></div><div class="project-list-status-banner-text">${escapeHtmlText(msg)}</div>`
+  banner.innerHTML = `<div class="project-list-status-banner-icon"><span class="project-list-status-banner-spinner"><i class="fa-solid fa-spinner"></i></span></div><div class="project-list-status-banner-text">${escapeHtmlText(msg)}</div>`
   void banner.offsetHeight
   banner.style.transition = ''
 }
@@ -239,53 +239,47 @@ function escapeHtmlText(text) {
 }
 
 /**
- * Refresh button + rotate icon in the sticky top bar.
- * @returns {{ button: HTMLElement | null, icon: HTMLElement | null }}
+ * Refresh button in the sticky top bar.
+ * @returns {HTMLElement | null}
  */
-function getRefreshButtonAndIcon() {
-  var wrap = document.getElementById('refresh')
-  if (!wrap) return { button: null, icon: null }
-  var button = wrap.querySelector('.PCButton')
-  var icon = button ? button.querySelector('i.fa-arrow-rotate-right') : wrap.querySelector('i.fa-arrow-rotate-right')
-  return { button: button, icon: icon }
+function getRefreshButton() {
+  return document.querySelector('#refresh .PCButton')
 }
 
 function isRefreshButtonSpinning() {
-  var parts = getRefreshButtonAndIcon()
-  return !!(parts.icon && parts.icon.classList.contains('fa-spin'))
+  var button = getRefreshButton()
+  return !!(button && button.classList.contains('refresh-button--busy'))
 }
 
 /**
- * Start the Refresh icon spinning and disable the button.
- * Force a reflow so the first paint includes fa-spin. requestAnimationFrame does not fire
+ * Start the Refresh icon spinning, and mark the button as busy (requestProjectListRefresh() ignores clicks while it is).
+ * As in Dashboard's RefreshControl, don't set the disabled attribute, as the web view does not animate inside a
+ * disabled button. And don't use Font Awesome's fa-spin, as it is turned off when macOS/iOS 'Reduce Motion' is on.
+ * Force a reflow so the first paint includes the animation. requestAnimationFrame does not fire
  * once generateAllProjectsList beachballs the plugin JSContext.
  */
 function startRefreshButtonSpin() {
-  var parts = getRefreshButtonAndIcon()
-  if (parts.icon && !parts.icon.classList.contains('fa-spin')) {
-    parts.icon.classList.add('fa-spin')
-    void parts.icon.offsetHeight
-  }
-  if (parts.button) {
-    parts.button.disabled = true
-    parts.button.setAttribute('aria-busy', 'true')
-  }
+  var button = getRefreshButton()
+  if (!button) return
+  button.classList.add('refresh-button--busy')
+  button.setAttribute('aria-disabled', 'true')
+  button.setAttribute('aria-busy', 'true')
+  void button.offsetHeight
 }
 
 /**
  * Stop the Refresh icon spinning (error path). A successful generate replaces the HTML, which also clears it.
  */
 function stopRefreshButtonSpin() {
-  var parts = getRefreshButtonAndIcon()
-  if (parts.icon) parts.icon.classList.remove('fa-spin')
-  if (parts.button) {
-    parts.button.disabled = false
-    parts.button.removeAttribute('aria-busy')
-  }
+  var button = getRefreshButton()
+  if (!button) return
+  button.classList.remove('refresh-button--busy')
+  button.removeAttribute('aria-disabled')
+  button.removeAttribute('aria-busy')
 }
 
 /**
- * Shared frontend entry for Refresh (button, ⌘R, auto-refresh, window re-appear).
+ * Shared frontend entry for Refresh (button, `r` key, auto-refresh, window re-appear).
  * Starts the icon spinning in this turn, then asks the plugin to regenerate.
  */
 function requestProjectListRefresh() {

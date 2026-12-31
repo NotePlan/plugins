@@ -152,7 +152,26 @@ After each project name (the title of the note) is an edit icon, which when clic
 
 ![Edit dialog](edit-dialog-2.0.png)
 
-Other notes:
+#### Keyboard shortcuts
+From v2.4 you can use these keys in the Rich style window. Press <kbd>?</kbd> to see a list of them.
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>↓</kbd> / <kbd>↑</kbd> | Select the next / previous project, going round from the last to the first and vice versa |
+| <kbd>o</kbd> | Open the note of the selected project in the Editor |
+| <kbd>e</kbd> | Open the edit dialog for the selected project |
+| <kbd>f</kbd> | Finish the review of the selected project |
+| <kbd>Esc</kbd> | Clear the selection, or close the open dialog. In the Filter + Order menu, close it without saving changes. |
+| <kbd>r</kbd> | Refresh |
+| <kbd>v</kbd> | Open the Filter + Order menu. Then use <kbd>Tab</kbd> to move between the switches, <kbd>Space</kbd> to change one, and <kbd>Enter</kbd> to save and close. |
+| <kbd>,</kbd> | Open the plugin's settings |
+| <kbd>Tab</kbd> / <kbd>⇧Tab</kbd> | Move to the next / previous button in the header bar, or in the open dialog |
+| <kbd>Enter</kbd> | Press the button |
+| <kbd>?</kbd> | Show the list of shortcuts |
+
+They work when the window has the focus. If they don't seem to work, click on an empty part of the window first.
+
+#### Other notes
 - If you can make the window wide enough it will display in 2 (or even 3!) columns; layout adapts at narrower widths.
 - Each project row can show a **count badge** (grey square) with the number of open, non-future items; badges only appear for active projects when the count is greater than zero.
 - Long 'next action' lines are truncated when needed. If a project note has an icon set in its frontmatter, that icon is shown in the list.

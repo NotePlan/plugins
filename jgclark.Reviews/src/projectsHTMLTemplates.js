@@ -2,7 +2,7 @@
 //-----------------------------------------------------------------------------
 // HTML and JS template strings for Reviews plugin HTML view
 // Extracted from reviews.js to keep command logic separate from templates.
-// Last updated 2026-05-10 for v2.0.0.b31, @CursorAI & @jgclark
+// Last updated 2026-12-31 for v2.4.0.b6 by @jgclark with Claude
 //-----------------------------------------------------------------------------
 
 export const stylesheetinksInHeader: string = `
@@ -161,40 +161,6 @@ const receivingPluginID = "jgclark.Reviews"; // the plugin ID of the plugin whic
 <script type="text/javascript" src="../np.Shared/pluginToHTMLCommsBridge.js"></script>
 `
 
-/**
- * Script to add some keyboard shortcuts to control the dashboard. (Meta=Cmd here.)
- */
-export const shortcutsScript: string = `
-<!-- shortcuts script -->
-<script type="text/javascript" src="./shortcut.js"></script>
-<script>
-// send 'refresh' command
-shortcut.add("meta+r", function() {
-  console.log("Shortcut '⌘r' triggered: will call refresh");
-  if (typeof requestProjectListRefresh === 'function') {
-    requestProjectListRefresh();
-    return;
-  }
-  var scrollPos = typeof window.__reviewsGetScrollPos === 'function' ? window.__reviewsGetScrollPos() : 0;
-  sendMessageToPlugin('refresh', { scrollPos: scrollPos });
-});
-// send 'toggleDisplayOnlyDue' command
-shortcut.add("meta+d", function() {
-  console.log("Shortcut '⌘d' triggered: will call toggleDisplayOnlyDue");
-  var scrollPos = typeof window.__reviewsGetScrollPos === 'function' ? window.__reviewsGetScrollPos() : 0
-  // console.log("Sending to backend: toggleDisplayOnlyDue scrollPos=" + String(scrollPos))
-  sendMessageToPlugin('runPluginCommand', {pluginID: 'jgclark.Reviews', commandName:'toggleDisplayOnlyDue', commandArgs: [scrollPos], scrollPos: scrollPos});
-});
-// send 'toggleDisplayFinished' command
-shortcut.add("meta+f", function() {
-  console.log("Shortcut '⌘f' triggered: will call toggleDisplayFinished");
-  var scrollPos = typeof window.__reviewsGetScrollPos === 'function' ? window.__reviewsGetScrollPos() : 0
-  // console.log("Sending to backend: toggleDisplayFinished scrollPos=" + String(scrollPos))
-  sendMessageToPlugin('runPluginCommand', {pluginID: 'jgclark.Reviews', commandName: 'toggleDisplayFinished', commandArgs: [scrollPos], scrollPos: scrollPos});
-});
-</script>
-`
-
 export const addToggleEvents: string = `
 <script>
   /**
@@ -225,10 +191,8 @@ export const addToggleEvents: string = `
 export const displayFiltersDropdownScript: string = `
 <script>
   (function() {
-    var btn = document.getElementById('displayFiltersButton');
-    var dropdown = document.getElementById('displayFiltersDropdown');
-    if (!btn || !dropdown) return;
-
+    var btn = null;
+    var dropdown = null;
     var savedState = null;
 
     function getHiddenProjectTypeTagsFromDom() {
@@ -303,6 +267,8 @@ export const displayFiltersDropdownScript: string = `
     }
 
     function closeDropdown(apply) {
+      // Don't leave the focus on a control that is about to be hidden
+      if (dropdown.contains(document.activeElement)) btn.focus();
       dropdown.classList.remove('is-open');
       btn.setAttribute('aria-expanded', 'false');
       if (apply) {
@@ -364,32 +330,32 @@ export const displayFiltersDropdownScript: string = `
       }
     }
 
-    btn.addEventListener('click', function(e) {
+    function toggleDropdown(e) {
       e.stopPropagation();
       var isOpen = dropdown.classList.toggle('is-open');
       btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
       if (isOpen) savedState = getCheckboxState();
-    });
+    }
 
     document.addEventListener('click', function(e) {
-      if (dropdown.classList.contains('is-open') && !dropdown.contains(e.target) && e.target !== btn) {
+      if (dropdown && dropdown.classList.contains('is-open') && !dropdown.contains(e.target) && e.target !== btn) {
         closeDropdown(true);
       }
     });
 
     document.addEventListener('keydown', function(e) {
-      if (!dropdown.classList.contains('is-open')) return;
+      if (!dropdown || !dropdown.classList.contains('is-open')) return;
       if (e.key === 'Escape') {
         closeDropdown(false);
       } else if (e.key === 'Enter') {
+        // If the Filter + Order button has the focus, stop Enter also pressing it, which would re-open the dropdown
+        e.preventDefault();
         closeDropdown(true);
       }
     });
 
     // Sort order is an explicit immediate action: save + refresh on change.
-    var displayOrderSelect = dropdown.querySelector('#displayOrderSelect');
-    if (displayOrderSelect) {
-      displayOrderSelect.addEventListener('change', function() {
+    function saveDisplayOrder() {
         var state = getCheckboxState();
         if (state) {
           var scrollPos = typeof window.__reviewsGetScrollPos === 'function' ? window.__reviewsGetScrollPos() : 0
@@ -407,8 +373,19 @@ export const displayFiltersDropdownScript: string = `
           });
           savedState = state;
         }
-      });
     }
+
+    // Also called when updateProjectListInPlace() has replaced the top bar
+    window.__reviewsInitDisplayFilters = function() {
+      btn = document.getElementById('displayFiltersButton');
+      dropdown = document.getElementById('displayFiltersDropdown');
+      savedState = null;
+      if (!btn || !dropdown) return;
+      btn.addEventListener('click', toggleDropdown);
+      var displayOrderSelect = dropdown.querySelector('#displayOrderSelect');
+      if (displayOrderSelect) displayOrderSelect.addEventListener('change', saveDisplayOrder);
+    };
+    window.__reviewsInitDisplayFilters();
   })();
 </script>
 `
@@ -501,7 +478,8 @@ export const tagTogglesVisibilityScript: string = `
     }
     // Expose so Filter + Order Escape-cancel can re-apply after restoring checkbox state
     window.__reviewsApplyTagToggleVisibility = applyTagToggleVisibility;
-    document.addEventListener('DOMContentLoaded', function() {
+    // Also called when updateProjectListInPlace() has replaced the top bar and list
+    window.__reviewsInitTagToggles = function() {
       applyTagToggleVisibility();
       var tagContainer = document.getElementById('tagToggles');
       if (tagContainer) {
@@ -522,7 +500,8 @@ export const tagTogglesVisibilityScript: string = `
           });
         });
       }
-    });
+    };
+    document.addEventListener('DOMContentLoaded', window.__reviewsInitTagToggles);
     if (document.readyState !== 'loading') applyTagToggleVisibility();
   })();
 </script>

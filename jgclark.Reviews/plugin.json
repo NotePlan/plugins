@@ -23,8 +23,8 @@
     "projectList.css",
     "projectListDialog.css",
     "projectListEvents.js",
+    "projectListShortcuts.js",
     "HTMLWinCommsSwitchboard.js",
-    "shortcut.js",
     "showTimeAgo.js"
   ],
   "plugin.requiredSharedFiles": [

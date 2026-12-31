@@ -637,7 +637,7 @@ export function buildProjectListTopBarHtml(config: any): string {
   
   // Add buttons for various commands
   const refreshPCButton = makePluginCommandButton(
-    `<i class="fa-solid fa-arrow-rotate-right"></i><span class="hideable-label"> Refresh</span>`,
+    `<span class="refresh-icon"><i class="fa-solid fa-arrow-rotate-right"></i></span><span class="hideable-label"> Refresh</span>`,
     'jgclark.Reviews',
     'project lists',
     '',
@@ -952,6 +952,54 @@ export function buildProjectControlDialogHtml(): string {
         </div>
       </div>
     </div>
+  </dialog>
+`
+}
+
+/**
+ * {@code <dialog id="shortcutsDialog">} markup, listing the keyboard shortcuts. Opened by pressing '?'.
+ * Keep in step with projectListShortcuts.js, and the README.
+ * @returns {string}
+ */
+export function buildShortcutsDialogHtml(): string {
+  const groups = [
+    {
+      title: 'Projects',
+      shortcuts: [
+        { keys: ['↓'], description: 'Select next project' },
+        { keys: ['↑'], description: 'Select previous project' },
+        { keys: ['o'], description: 'Open note of selected project' },
+        { keys: ['e'], description: 'Edit selected project' },
+        { keys: ['f'], description: 'Finish review of selected project' },
+        { keys: ['Esc'], description: 'Clear the selection' },
+      ],
+    },
+    {
+      title: 'Header bar',
+      shortcuts: [
+        { keys: ['r'], description: 'Refresh' },
+        { keys: ['v'], description: 'Filter + Order menu' },
+        { keys: [','], description: 'Settings' },
+        { keys: ['Tab', '⇧Tab'], description: 'Next / previous button' },
+        { keys: ['Enter'], description: 'Press the button' },
+        { keys: ['?'], description: 'Show this list' },
+      ],
+    },
+  ]
+  const groupsHtml = groups.map(({ title, shortcuts }) => {
+    const rows = shortcuts.map(({ keys, description }) =>
+      `<tr><td>${keys.map((key) => `<kbd>${key}</kbd>`).join('')}</td><td>${description}</td></tr>`)
+    return `<table class="shortcutsGroup"><caption>${title}</caption><tbody>${rows.join('')}</tbody></table>`
+  })
+
+  return `
+  <!----------- Dialog listing keyboard shortcuts ----------->
+  <dialog id="shortcutsDialog" class="shortcutsDialog" aria-label="Keyboard shortcuts">
+    <div class="dialogTitle">
+      <b>Keyboard shortcuts</b>
+      <form method="dialog"><button class="closeButton" title="Close" aria-label="Close"><i class="fa-solid fa-circle-xmark"></i></button></form>
+    </div>
+    <div class="shortcutsGroups">${groupsHtml.join('')}</div>
   </dialog>
 `
 }

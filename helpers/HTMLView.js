@@ -2,7 +2,7 @@
 // ---------------------------------------------------------
 // HTML helper functions for use with HTMLView API
 // by @jgclark, @dwertheimer
-// Last updated 2026-12-27 by @jgclark with Claude
+// Last updated 2026-12-31 by @jgclark with Claude
 // ---------------------------------------------------------
 import showdown from 'showdown' // for Markdown -> HTML from https://github.com/showdownjs/showdown
 import { smartypantsu } from 'smartypants' // for smart punctuation, output as Unicode characters
@@ -744,7 +744,7 @@ export function generateScriptTags(scripts: string | ScriptObj | Array<string | 
  * @param {HtmlWindowOptions} winOpts
  * @returns
  */
-function assembleHTMLParts(body: string, title: string, winOpts: HtmlWindowOptions): string {
+export function assembleHTMLParts(body: string, title: string, winOpts: HtmlWindowOptions): string {
   try {
     const fullHTML = []
     fullHTML.push('<!DOCTYPE html>') // needed to let emojis work without special coding

@@ -3,7 +3,7 @@
 //--------------------------------------------------------------------------------------
 // Scripts for setting up and handling all of the HTML events in Project Lists
 // Note: this file is run as a script in the Project List window, _so DO NOT USE TYPE ANNOTATIONS, or IMPORTs_.
-// Last updated: 2026-12-16 for v2.4.0 by @jgclark + @Claude
+// Last updated: 2026-12-31 for v2.4.0.b6 by @jgclark with Claude
 //--------------------------------------------------------------------------------------
 
 // Add event handler
@@ -249,6 +249,7 @@ function showProjectControlDialog(dataObject) {
       ? window.__reviewsGetScrollPos()
       : 0
     // console.log(`Sending to backend: onClickProjectListItem(${functionToInvoke}) scrollPos=${String(scrollPos)}`)
+    if (typeof window.__reviewsKeepSelectionPosition === 'function') window.__reviewsKeepSelectionPosition(encodedFilename)
     sendMessageToPlugin('onClickProjectListItem', { itemID: '-', type: functionToInvoke, controlStr: controlStr, encodedFilename: encodedFilename, metaModifier: metaModifier, scrollPos: scrollPos })
     // Dismiss dialog
     closeDialog()
@@ -442,11 +443,56 @@ function addReviewProjectEventListeners() {
 }
 
 /**
- * Add an event listener to all class="PCButton" items
+ * Show a refreshed project list without reloading the page. (A reload makes the web view lose the keyboard focus until it is clicked on.)
+ * Called by updateProjectListWindowInPlace() in reviewsList.js.
+ * @param {{ bodyHTML: string, pageSignature: string, startTime: string }} data
+ * @returns {string} 'ok', or 'reload' if the page needs a full reload instead
  */
-function addCommandButtonEventListeners() {
+function updateProjectListInPlace(data) {
+  try {
+    const signatureMeta = document.querySelector('meta[name="pageSignature"]')
+    if (!signatureMeta || signatureMeta.getAttribute('content') !== data.pageSignature) return 'reload'
+
+    const template = document.createElement('template')
+    template.innerHTML = data.bodyHTML
+    const newTopbar = template.content.querySelector('.topbar')
+    const newList = template.content.querySelector('#project-list-scroll')
+    const topbar = document.querySelector('.topbar')
+    const list = document.getElementById('project-list-scroll')
+    if (!newTopbar || !newList || !topbar || !list) return 'reload'
+
+    // If a top bar button has the focus, find it again afterwards
+    const focused = topbar.contains(document.activeElement) ? document.activeElement : null
+    const focusedSelector = !focused ? '' : focused.dataset.command ? `.topbar [data-command="${focused.dataset.command}"]` : focused.id ? `#${focused.id}` : ''
+
+    topbar.replaceWith(newTopbar)
+    list.replaceChildren(...newList.childNodes) // keeps the scroll position
+    const banner = document.getElementById('projectListStatusBanner')
+    if (banner) banner.remove()
+    const startTimeMeta = document.querySelector('meta[name="startTime"]')
+    if (startTimeMeta) startTimeMeta.setAttribute('content', data.startTime)
+
+    addCommandButtonEventListeners(newTopbar)
+    addCommandButtonEventListeners(list)
+    window.__reviewsInitDisplayFilters()
+    window.__reviewsInitTagToggles()
+    window.__reviewsRestoreSelection()
+    const toFocus = focusedSelector ? document.querySelector(focusedSelector) : null
+    if (toFocus) toFocus.focus()
+    return 'ok'
+  } catch (error) {
+    console.error(`updateProjectListInPlace: ${error.message}`)
+    return 'reload'
+  }
+}
+
+/**
+ * Add an event listener to all class="PCButton" items
+ * @param {Document | HTMLElement} parent to look in
+ */
+function addCommandButtonEventListeners(parent = document) {
   // Register click handlers for each 'PCButton' on the window with URL to call
-  const allPCButtons = document.getElementsByClassName("PCButton")
+  const allPCButtons = parent.getElementsByClassName("PCButton")
   let added = 0
   for (const button of allPCButtons) {
     // Skip Display filters button (opens dropdown, no plugin command)
@@ -455,7 +501,7 @@ function addCommandButtonEventListeners() {
     // console.log(`- displaying button for PCB function ${button.dataset.command}`)
     button.addEventListener('click', function (event) {
       event.preventDefault()
-      // Refresh: spin the icon in this turn, then regenerate (same path as ⌘R / auto-refresh).
+      // Refresh: spin the icon in this turn, then regenerate (same path as auto-refresh).
       if (button.dataset.command === 'project lists') {
         if (typeof requestProjectListRefresh === 'function') {
           requestProjectListRefresh()

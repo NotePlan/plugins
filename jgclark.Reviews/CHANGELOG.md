@@ -23,9 +23,13 @@ See [website documentation for more details](https://noteplan.co/plugins/jgclark
 - Completing (or cancelling) a project from the Rich list left it visible when completed/cancelled were hidden. -->
 
 ## [2.4.0.b6] - 2026-12-31
+- New: **Keyboard shortcuts** in the Rich project list window, similar to those in Dashboard. Use `↓` and `↑` to select a project (going round at the ends of the list), then `o` to open its note, `e` to open its edit dialog, or `f` to finish its review. Press `r` to refresh, `v` to open the Filter + Order menu, or `,` to open the settings. `Tab` and `⇧Tab` move between the buttons in the header bar, and `Enter` presses them. Press `?` to see the full list. dev: The key handler is in new required file `projectListShortcuts.js`.
+- Changed: The older `⌘R`, `⌘D` and `⌘F` shortcuts in the Rich project list window are removed. Use `r` to refresh, and `v` for the Filter + Order menu, instead. dev: Removed required file `shortcut.js`.
 - Changed: Where a completed or cancelled project says how long it took, this now uses a compact form (e.g. 'after 5d', 'after 2w', 'after 4m' or 'after 1y'). 13 days or more is now given to the nearest week, until it changes to months. In Markdown project lists and **/Summarise closed projects**, the brackets no longer start with 'Completed' or 'Cancelled', so '(Completed after 3 months)' is now '(after 3m)'.
 - Changed: **/Summarise closed projects** now orders projects by date completed/cancelled by default, rather than by folder.
 - New: The headings from **/Summarise closed projects** now include the number of projects, e.g. 'Finished 12 Projects/Areas in 2026' and 'Closed 4 in Q3'. Running it again updates the number in an existing heading, and replaces lines written in the previous format.
+- Changed: When the Rich project list window is already open, it's now updated in place after a refresh, or after changing a project, rather than being reloaded. So it keeps the keyboard focus (which the new shortcuts need), its scroll position, and any open edit dialog. dev: new `updateProjectListInPlace()`. The page is still reloaded if its styles, scripts or window type have changed.
+- Fix: The icons in the Refresh button and the 'Checking all projects' banner now spin while the project list is refreshing.
 - Fix: When 'Use Perspectives' is on, changing anything in the project list's Filter + Order menu overwrote your 'Folders to Include' and 'Folders to Exclude' settings with those from the current Perspective. If you use these settings (for example with **/Summarise closed projects**), please check them, as they may need re-entering. dev: these saves now use new `persistRawReviewSettings()`, which only writes the keys that changed.
 
 ## [2.4.0.b5] - 2026-12-31
