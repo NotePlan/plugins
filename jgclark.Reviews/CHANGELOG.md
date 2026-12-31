@@ -1,27 +1,43 @@
 # What's changed in Projects + Reviews plugin?
 See [website documentation for more details](https://noteplan.co/plugins/jgclark.Reviews), and how to configure it to suit your workflow.
 
-<!-- ## [2.4.0] - 2026-12-16
+## [2.4.0] - 2026-12-31
+**Note: If you use the Dashboard plugin, please update it to v2.9.0 or later at the same time as this one, and update both on all your devices.** They share a project list, whose format has changed.
+
 ### New
-- To help work with NP's Kanban folder views, there's a new (optional) `status` frontmatter field (`#notstarted` / `#started` / `#paused` / `#completed` / `#cancelled`) that auto-updates on create/convert, pause, complete, cancel, and finish review. Additionally when turned on:
+- To help work with NP's Kanban folder views, there's a new (optional) `status` frontmatter field (`#notstarted` / `#started` / `#paused` / `#completed` / `#cancelled`) that auto-updates on create/convert, pause, complete, cancel, and finish review. To use it, turn on the "Maintain a status frontmatter hashtag?" setting. Additionally when turned on:
   - pausing a project will use `status: #paused` instead of `project: #paused`;
-  - the "Filter + Order" menu shows toggles for those five statuses (with `#completed`/`#cancelled` hidden by default).
+  - the "Filter + Order" menu shows toggles for those five statuses (with `#completed`/`#cancelled` not shown by default).
+- New **/Summarise closed projects** command, which lists the projects completed or cancelled in this or last quarter, or this or last year, including those since archived. You can write the list to the quarterly or yearly note, the current note, or the clipboard, and order it by date or by folder. (Requires NotePlan v3.21+.)
+- Simpler **Keyboard shortcuts** in the Rich project list window, similar to those in Dashboard v2.9. For example, use `↓` and `↑` to select a project, then `o` to open its note, `e` to edit it, or `f` to finish its review. Press `?` to see the full list. (The older set of `⌘R`, `⌘D` and `⌘F` shortcuts are now removed.)
 - Renaming a metadata string in the settings offers a vault-wide update of matching keys, status `#hashtags`, and `@mentions`.
 
 ### Improved
-- "/finish project review" command now works more quickly and smartly
+- "/finish project review" command now works more quickly and smartly.
 - "/finish project review", "/complete project" and "/cancel project" commands now avoid kicking off a lengthy full refresh in most cases.
-- Switching Dashboard Perspective with the Project List open no longer rebuilds the whole list each time.
-- The default for setting "Project start string" is now `started`.
-- Updated the layout and look of the Header bar, including adding a button to open the plugin's Settings pane.
+- Full rebuilds of the project list are now needed much less often. In particular, they no longer happen each time you switch Dashboard Perspective with the Project List open, when the list is more than a day old, or when you change the "Folders to Include" or "Folders to Exclude" settings while using Perspectives. (Expect one full rebuild after updating.)
+- When the Rich project list window is already open, it's now updated in place, rather than being reloaded. So it keeps its scroll position, and any open edit dialog.
 - The project edit dialog now has the same layout and look as the Dashboard's project dialog, which should make working on iOS easier.
+- Updated the layout and look of the Header bar, including adding a button to open the plugin's Settings pane.
+
+### Changed
+- "/complete project" and "/cancel project" no longer offer to add a summary line to the quarterly or yearly note. Use the new "/Summarise closed projects" command instead.
+- The older `⌘R`, `⌘D` and `⌘F` shortcuts in the Rich project list window are removed. Use `r` to refresh, and `v` for the "Filter + Order" menu, instead.
+- Where a completed or cancelled project says how long it took, this now uses a compact form (e.g. "after 2w" or "after 4m").
+- The default for setting "Project start string" is now `started` (not `start`) to better fit alongside `completed`, `cancelled` and `paused`.
+- If you use NotePlan on more than one device, a project list just rebuilt on one no longer looks out of date on the others.
+- The icons in the Refresh button and the "Checking all projects" banner now spin while the project list is refreshing.
 
 ### Fixed
+- When using Perspectives, changing anything in the "Filter + Order" menu could over-write your "Folders to Include" and "Folders to Exclude" settings with those from the current Perspective. **Please check these settings, as they may need re-entering.**
+- Updating one project could stop the next quick refresh noticing earlier edits to other projects.
+- Old-style project metadata in the body of a note without frontmatter could be missed the first time a command tried to move it to frontmatter.
+- Completing (or cancelling) a project from the Rich list left it visible when completed/cancelled were hidden.
+- Reading Perspectives no longer risks changing the Dashboard plugin's settings.
 - Occasionally banner and refresh messages wouldn't be removed.
-- Fix: finishing a review on a note outside the current perspective definition no longer logs warnings.
-- Rebuild to pick up fixes in shared tag/mention cache, and Dashboard.
-- Completing (or cancelling) a project from the Rich list left it visible when completed/cancelled were hidden. -->
+- Finishing a review on a note outside the current perspective definition no longer logs warnings.
 
+<!--
 ## [2.4.0.b6] - 2026-12-31
 - New: **Keyboard shortcuts** in the Rich project list window, similar to those in Dashboard. Use `↓` and `↑` to select a project (going round at the ends of the list), then `o` to open its note, `e` to open its edit dialog, or `f` to finish its review. Press `r` to refresh, `v` to open the Filter + Order menu, or `,` to open the settings. `Tab` and `⇧Tab` move between the buttons in the header bar, and `Enter` presses them. Press `?` to see the full list. dev: The key handler is in new required file `projectListShortcuts.js`.
 - Changed: The older `⌘R`, `⌘D` and `⌘F` shortcuts in the Rich project list window are removed. Use `r` to refresh, and `v` for the Filter + Order menu, instead. dev: Removed required file `shortcut.js`.
@@ -29,6 +45,7 @@ See [website documentation for more details](https://noteplan.co/plugins/jgclark
 - Changed: **/Summarise closed projects** now orders projects by date completed/cancelled by default, rather than by folder.
 - New: The headings from **/Summarise closed projects** now include the number of projects, e.g. 'Finished 12 Projects/Areas in 2026' and 'Closed 4 in Q3'. Running it again updates the number in an existing heading, and replaces lines written in the previous format.
 - Changed: When the Rich project list window is already open, it's now updated in place after a refresh, or after changing a project, rather than being reloaded. So it keeps the keyboard focus (which the new shortcuts need), its scroll position, and any open edit dialog. dev: new `updateProjectListInPlace()`. The page is still reloaded if its styles, scripts or window type have changed.
+- Changed: The second line of the project edit dialog (folder, review interval and review/due status) is now 20% larger.
 - Fix: The icons in the Refresh button and the 'Checking all projects' banner now spin while the project list is refreshing.
 - Fix: When 'Use Perspectives' is on, changing anything in the project list's Filter + Order menu overwrote your 'Folders to Include' and 'Folders to Exclude' settings with those from the current Perspective. If you use these settings (for example with **/Summarise closed projects**), please check them, as they may need re-entering. dev: these saves now use new `persistRawReviewSettings()`, which only writes the keys that changed.
 
@@ -69,6 +86,7 @@ See [website documentation for more details](https://noteplan.co/plugins/jgclark
 - Change: the default for setting "Project start string" is now `started`.
 - Fix: completing/cancelling outside the current Perspective, or when the note is already gone from `allProjectsList`, no longer blanks or needlessly rebuilds the Rich list; Space names show in the rebuild progress dialog; metadata-term rename is quieter and migrates legacy `#paused` from `project:` to `status:` when status is on.
 - fix: Completing (or cancelling) a project from the Rich list left it visible when completed/cancelled were hidden. dev: the list rebuild still had `statusHashtag=#started` because Editor frontmatter writes were not flushed (unlike pause), and `calcReviewFieldsForProject` was dropping `statusHashtag` on every list read (forcing a full-note backfill). Complete/cancel now save the open Editor; status/completed are overlaid from Editor attrs; finished flags win over a stale cached hashtag; list rows keep `statusHashtag`.
+-->
 
 ## [2.3.4] - 2026-10-17
 - Performance Improvement: Speed up of list refresh and rebuilds. dev: `Project` constructor is read-only unless migrate-all is on (no default `review:` write / `updateCache` on list regen); one-pass frontmatter map, batched prefs, fewer paragraph scans.

@@ -1,7 +1,7 @@
 # Projects + Reviews plugin
 Unlike most task or project management apps, NotePlan has very little enforced structure, and is entirely text/markdown based.  This makes it much more flexible, but makes it less obvious how to use it for managing and tracking complex work, loosely referred to here as 'Projects'.
 
-This plugin lets you easily a single list of active **Projects**, and their progress towards completion. It helps regularly **review** Project notes -- an approach that will be familiar to people who use David Allen's **Getting Things Done** methodology, or any other where **regular reviews** are important.
+This plugin lets you easily see a single list of active **Projects**, and their progress towards completion. It helps regularly **review** Project notes -- an approach that will be familiar to people who use David Allen's **Getting Things Done** methodology, or any other where **regular reviews** are important.
 
 See the [Walk-through of Project + Reviews Plugin v2](https://youtu.be/EOuOHk4f2d8) by the plugin author @jgclark:
   [<img width="450px" alt="Walk-through of Project + Reviews Plugin v2" src="P+R-v2-walkthrough-thumbnail.jpg">](https://youtu.be/EOuOHk4f2d8")
@@ -122,9 +122,9 @@ There are 2 parts of this:
     - If 'Folders to Include' setting is empty, then all folders will be used apart from those in the 'Folders to Exclude' setting.
     - The special Templates, Archive and Trash are always excluded.
   
-  - Or if you use my separate **[Dashboard plugin](https://noteplan.co/plugins/jgclark.Dashboard/)**, turn on the '**Use Perspectives**' setting to inherit its definitions of what folders (and (Team)Space notes, and even note sections) are included and excluded.  to be installed. If you change (or update the definition of) the active Perspective in the Dashboard, the Project Lists window will also automatically update (from Dashboard v2.4).
+  - Or if you use my separate **[Dashboard plugin](https://noteplan.co/plugins/jgclark.Dashboard/)**, turn on the '**Use Perspectives**' setting to inherit its definitions of what folders (and (Team)Space notes, and even note sections) are included and excluded. (This requires the Dashboard plugin to be installed: use v2.9.0 or later with v2.4 of this plugin, and update both on all your devices.) The 'Folders to Include' and 'Folders to Exclude' settings are then ignored, other than by [/Summarise closed projects](#summarise-closed-projects-command). If you change (or update the definition of) the active Perspective in the Dashboard, the Project Lists window will also automatically update.
 
-When you have [configured the plugin](#configuration), and added suitable metadata to notes, you're then ready to use some or all of the following commands:
+When you have [configured the plugin](#other-plugin-settings), and added suitable metadata to notes, you're then ready to use some or all of the following commands:
 
 ## The main /project lists command
 This shows a list of project notes, including basic tasks statistics and time until next review, and time until the project is due to complete. 
@@ -136,24 +136,24 @@ Or you can use '**Output style to use**' setting to the original '**Markdown**' 
 ![Example of 'Markdown' style of Project Lists](review-list-markdown-2.0.0.png)
 
 ### Project Lists: 2 styles of display
-The **Rich style** presents a list of all your matching projects, ordered and further filtered according to controls in the Filter & Order... dropdown:
+The **Rich style** presents a list of all your matching projects, ordered and further filtered according to controls in the Filter + Order dropdown:
 
 ![New Filter & Order options in a dropdown:](filter+order-v2.0b.png)
 
-When **Maintain a status frontmatter hashtag?** is on (see [Project `status` for Kanban columns](#project-status-for-kanban-columns)), Filter & Order shows toggles for `#notstarted` / `#started` / `#paused` / `#completed` / `#cancelled` instead of the older "Show finished" / "Show paused" switches. Completed and cancelled are hidden by default; the other three are shown. The chosen toggles are saved and restored after Refresh.
+When **Maintain a status frontmatter hashtag?** is on (see [Project `status` for Kanban columns](#project-status-for-kanban-columns)), Filter + Order shows toggles for `#notstarted` / `#started` / `#paused` / `#completed` / `#cancelled` instead of the older "Show finished" / "Show paused" switches. Completed and cancelled are hidden by default; the other three are shown. The chosen toggles are saved and restored after Refresh.
 
-There's a top bar that 'sticks' to the top of the window as you scroll the list. It grows/shrinks depending how wide the window is. It includes a Refresh button, and at the right end are buttons to control running Reviews:
+There's a top bar that 'sticks' to the top of the window as you scroll the list. It grows/shrinks depending how wide the window is. It includes a Refresh button, buttons to control running Reviews (shown below), and at the right end the Filter + Order menu and a cog-wheel button that opens the plugin's settings:
 
 ![review buttons](topbar-review-controls-2.0b.png)
 
 The narrower version of the top bar looks like this: ![narrower window](topbar-narrower-2.0b.png)
 
-After each project name (the title of the note) is an edit icon, which when clicked opens a dialog with helpful controls for that particular project. The dialog title includes the folder and a clickable project note name.
+After each project name (the title of the note) is an edit icon, which when clicked opens a dialog with helpful controls for that particular project. The dialog title shows the project's progress circle, icon and clickable note name. Under it are the folder, review interval and review/due status. The controls are then grouped into Review, Project and Progress sections.
 
 ![Edit dialog](edit-dialog-2.0.png)
 
 #### Keyboard shortcuts
-From v2.4 you can use these keys in the Rich style window. Press <kbd>?</kbd> to see a list of them.
+From v2.4 you can use these keys in the Rich style window, to enable much greater keyboard navigation. Press <kbd>?</kbd> to see a list of the keys.
 
 | Keys | What it does |
 | --- | --- |
@@ -169,7 +169,7 @@ From v2.4 you can use these keys in the Rich style window. Press <kbd>?</kbd> to
 | <kbd>Enter</kbd> | Press the button |
 | <kbd>?</kbd> | Show the list of shortcuts |
 
-They work when the window has the focus. If they don't seem to work, click on an empty part of the window first.
+_They work when the window has the focus. If they don't seem to work, click on an empty part of the window first._
 
 #### Other notes
 - If you can make the window wide enough it will display in 2 (or even 3!) columns; layout adapts at narrower widths.
@@ -202,7 +202,7 @@ Progress: 0@2021-04-05 Project started with a briefing from M about SPECTRE's da
 
 The starting percentage number doesn't have to be given; if it's not it is _calculated from the % of open and completed tasks_ found in the note.
 
-To add a progress comment, either run the **/add progress update** command, or click the "Add Progress" button in the edit dialog. Note: Adding a comment also automatically updates the "reviewed" date on the project.
+To add a progress comment, either run the **/add progress update** command, or click the "Add" button in the Progress section of the edit dialog. Note: Adding a comment also automatically updates the "reviewed" date on the project.
 
 The settings relating to Progress calculations and comments are:
 - Ignore tasks set more than these days in the future: If set more than 0, then when the progress percentage is calculated it will ignore items scheduled more than this number of days in the future. (Default is 1 day: all items with future scheduled dates are ignored.)
@@ -217,13 +217,13 @@ Note: Progress comments are written as `@YYYY-MM-DD`. Compact `@YYYYMMDD` lines 
 - Automatic Update interval: If set to any number > 0, the Rich Project Lists window will automatically refresh after that many minutes. The current scroll position is preserved as closely as possible. Set to 0 to disable.
 - Next action tag(s): optional list of #hashtags to include in a task or checklist to indicate it's the next action in this project (comma-separated; default `#na`). If there are no tagged items and the note has `#sequential` in the frontmatter `project:` field, the first open task/checklist is shown as the next action. Only the first matching item is shown. (Also see the next setting.)
 - Sequential project marker: the marker to identify sequential projects (default `#sequential`).
-- Display next actions in output? This requires the 'Next action tag(s)' setting to be set or use `#sequential` markers. There is also a 'Show next actions?' toggle control for this in the Filter... menu.
+- Display next actions in output? This requires the 'Next action tag(s)' setting to be set or use `#sequential` markers. There is also a 'Show next actions?' toggle control for this in the Filter + Order menu.
 - Display order for projects: The sort options are by `due` date, `review` date, `title`, or `firstTag` (the first project tag, in the order they're listed in 'Hashtags to Review').
 - Show projects grouped by folder? Whether to group the projects by their folder.
 - Hide higher-level folder names in headings? If 'Show projects grouped by folder?' (above) is set, this hides all but the lowest-level subfolder name in headings.
-- Show completed/cancelled projects? If set, then completed/cancelled projects will be shown at the end of the list of active projects. (When the status feature is on, use the Filter & Order status toggles instead.)
+- Show completed/cancelled projects? If set, then completed/cancelled projects will be shown at the end of the list of active projects. (When the status feature is on, use the Filter + Order status toggles instead.)
 - Only show projects/areas ready for review?: If true then it will only show project/area notes ready for review (plus paused ones).
-- Show project dates? Whether to show the project's review and due dates (where set).
+- Show project dates? Whether Markdown output includes the project's review and due dates (where set). The Rich style always shows them.
 - Show project's latest progress? Whether to show the project's latest progress summary text. These are only shown where there are specific `Progress:` field(s) in the note. (See above for details.)
 - Confirm next Review?: When running '/next project review' it asks whether to start the next review.
 - Theme to use for Rich project list: if set to a valid installed Theme name, then that will always be used in place of the currently active theme for the Rich project list window.
@@ -232,7 +232,8 @@ Note: Progress comments are written as `@YYYY-MM-DD`. Compact `@YYYYMMDD` lines 
 - Archive using folder structure? When you complete or cancel a project, and you opt to move it to the Archive, if set this will replicate the project note's existing folder structure inside your chosen Archive folder (set above). (This is the same thing that the Filer plugin's "/archive note using folder structure" command does, though Filer does not need to be installed to use this.)
 - Remove due dates when pausing a project?: If set, all open tasks/checklists in the project will have any `>date` removed when the project is paused (default: on).
 - Frontmatter metadata key: the YAML key used for the combined project metadata value (default `project`; `metadata` is a common alternative). The value of this key holds only hashtags (e.g. `#project`, `#sequential`); date/interval values live in their own separate keys.
-- Maintain a status frontmatter hashtag?: optional Kanban `status:` field (`#notstarted` / `#started` / `#paused` / `#completed` / `#cancelled`). See [Project `status` for Kanban columns](#project-status-for-kanban-columns).
+- Customise the metadata terms: a group of settings to change the names used for the metadata fields (e.g. `started`, `due`, `reviewed`). If you change one, the plugin offers to update the matching frontmatter keys, status hashtags, and `@mentions` in all your project notes.
+- Maintain a status frontmatter hashtag?: (optional) to track a Kanban-friendly `status:` field (`#notstarted` / `#started` / `#paused` / `#completed` / `#cancelled`). See [Project `status` for Kanban columns](#project-status-for-kanban-columns).
 
 ## The other Commands
 
@@ -252,7 +253,7 @@ This is a convenience combination of "/finish project review" and "/next project
 (There is a button for this in the top bar of the project list window.)
 
 ### "/next project review" command
-This updates this project's `reviewed: date` metadata, and jumps to the next project to review. If there are none left ready for review it will show a congratulations message.
+This jumps to the next project to review, without changing the `reviewed: date` metadata of the current one. (To do both, use "/finish project review and start next" instead.) If there are none left ready for review it will show a congratulations message.
 (There is a button for this in the top bar of the project list window.)
 
 ### "/skip project review" command
@@ -307,7 +308,7 @@ It will also update the project's `reviewed: date` metadata.
 
 The fields on the form are:
 - **Project type tag** -- a choice from your **Hashtags to review** setting (e.g. `#project`, `#area`). This becomes the value of your configured **Frontmatter metadata key** (default `project:`), which must contain **only hashtags** (and optional markers such as `#sequential` -- see below).
-- **Start date**, **Due date** (optional), **Last reviewed date** -- written to the separate frontmatter fields derived from your mention settings (e.g. `start`, `due`, `reviewed`).
+- **Start date**, **Due date** (optional), **Last reviewed date** -- written to the separate frontmatter fields derived from your mention settings (e.g. `started`, `due`, `reviewed`).
 - **Review interval** -- e.g. `1w`, `2m`; stored in the separate field derived from your review-interval mention setting (e.g. `review`).
 - **Aim** (optional) -- if you enter text, it is written to an `aim:` frontmatter field.
 - **Treat project as sequential?** (optional checkbox) -- only shown if your **Sequential project marker** setting is non-empty. If you turn it on, that marker (default `#sequential`) is added to the `project:` metadata field so the first open task/checklist is treated as the next action, as described [above](#capturing-and-displaying-next-actions).
@@ -393,15 +394,15 @@ NotePlan [folder views](https://help.noteplan.co/article/238-notes-table-and-oth
 These keys are written or updated by the plugin and can be added as folder-view fields, filters, or (where useful) group columns:
 
 - `project`: the project's hashtags (e.g. `#project`, `#area`, `#sequential`, `#paused`)
-- `start`, `due`, `reviewed`, `review`, `nextReview`
+- `started`, `due`, `reviewed`, `review`, `nextReview`
 - `completed` / `cancelled`: an ISO date (`YYYY-MM-DD`) set when you run **/complete project** or **/cancel project**
 - `progress`: the latest progress line, but only if **Also write most recent Progress line to frontmatter?** is on
 
 Any other frontmatter keys you add yourself (including NotePlan's card `order` field) are left alone, unless you turn on the optional `status` feature below.
 
-### Project 'status'
+### Project `status` for Kanban columns
 
-Turn on **Maintain a status frontmatter hashtag?** in settings. The plugin then writes and updates a `status` field with a hashtag, which can be used with NotePlan [Cards / Kanban](https://help.noteplan.co/article/239-card-kanban-view) folder views:
+2.4 added a new **Maintain a status frontmatter hashtag?** in settings, which defaults to on. The plugin then writes and updates a `status` field with a hashtag, which can be used with NotePlan [Cards / Kanban](https://help.noteplan.co/article/239-card-kanban-view) folder views:
 
 | State | Default `status` value | Also writes |
 | --- | --- | --- |
@@ -458,7 +459,7 @@ My separate [Dashboard plugin](https://github.com/NotePlan/plugins/blob/main/jgc
 
 The individual Project lines that are shown have the same type of edit dialog to complete/cancel/finish review/skip review, and also shows progress indicators. 
 
-When the Project Lists window is open it automatically refreshes when you change data (requires Dashboard v2.4.0 or later).
+When the Project Lists window is open it automatically refreshes when you change data (requires Dashboard v2.9.0 or later).
 
 ## Running from an x-callback call
 All of the commands can be run from an x-callback call, of this form:

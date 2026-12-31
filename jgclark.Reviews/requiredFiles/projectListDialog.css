@@ -175,7 +175,7 @@ dialog:modal {
     padding-inline-start: max(calc(var(--td-pad) + 2rem), var(--controls-start, 0px));
     background: var(--bg-main-color);
     border-block-end: 1px solid var(--divider-color);
-    font-size: 0.8rem;
+    font-size: 0.96rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
