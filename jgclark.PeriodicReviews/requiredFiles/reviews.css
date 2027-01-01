@@ -1,4 +1,4 @@
-/* last update 2026-04-26 for v2.0.0.b12 by @jgclark */
+/* last update 2027-01-01 for v2.0.0.b25 by @jgclark with Claude */
 
 body {
   color: var(--fg-main-color, #4c4f69);
@@ -44,6 +44,9 @@ body {
 }
 
 .review-title-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   flex-shrink: 0;
 }
 

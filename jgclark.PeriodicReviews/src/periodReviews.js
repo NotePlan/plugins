@@ -2,7 +2,7 @@
 //---------------------------------------------------------------
 // Journalling commands
 // Jonathan Clark
-// last update 2026-09-24 for v2.0.0.b23 by @jgclark / @CursorAI
+// last update 2027-01-01 for v2.0.0.b25 by @jgclark with Claude
 //---------------------------------------------------------------
 
 import pluginJson from '../plugin.json'
@@ -994,6 +994,16 @@ export async function onReviewWindowAction(actionNameIn: mixed, payload: mixed =
     logDebug('Journalling/onReviewWindowAction', `Cancelled by user.`)
     // Do not HTMLView.close() here: this handler runs nested in jsBridge after awaits elsewhere on submit.
     scheduleDeferredClosePeriodicReviewWindow()
+    return {}
+  }
+
+  if (actionName === 'openSettings') {
+    try {
+      logDebug('Journalling/onReviewWindowAction', `Opening plugin configuration view`)
+      await NotePlan.showConfigurationView()
+    } catch (err) {
+      logError(pluginJson, `onReviewWindowAction: could not open plugin settings: ${err.message}`)
+    }
     return {}
   }
 

@@ -1,6 +1,6 @@
-/* globals describe, expect, it, beforeAll, beforeEach, afterEach */
+/* globals jest, describe, expect, it, beforeAll, beforeEach, afterEach */
 
-// Last updated: 2026-09-24 for v2.0.0.b21 by @jgclark / @CursorAI
+// Last updated: 2027-01-01 for v2.0.0.b25 by @jgclark with Claude
 
 import {
   buildNextPeriodNotePlanSectionHeadingTitle,
@@ -26,6 +26,7 @@ import {
   closePeriodicReviewWindow,
   extractPlanSectionItems,
   getParagraphLineContentsForReviewScan,
+  onReviewWindowAction,
   partitionReviewAnswerLinesForMixedUpsert,
   resolveCalendarNoteForPeriodTitle,
   taskContentIsSummaryWin,
@@ -333,7 +334,29 @@ Do: <tasks>`
     })
   })
 
+  describe('onReviewWindowAction', () => {
+    it('should open the plugin settings for the openSettings action', async () => {
+      const originalNotePlan = global.NotePlan
+      const showConfigurationView = jest.fn().mockResolvedValue(undefined)
+      global.NotePlan = { showConfigurationView }
+      try {
+        const result = await onReviewWindowAction('openSettings', '{}')
+        expect(showConfigurationView).toHaveBeenCalledTimes(1)
+        expect(result).toEqual({})
+      } finally {
+        global.NotePlan = originalNotePlan
+      }
+    })
+  })
+
   describe('buildReviewHTML', () => {
+    it('should show a settings button straight after the Refresh button', () => {
+      const raw = 'Wins: <string>'
+      const html = buildReviewHTML({ moods: '' }, parseQuestions(raw), [raw], [], [], '2026-Q2', 'quarter', [], 'onReviewWindowAction', 'Goals', {}, [])
+      expect(html).toMatch(/id="review-refresh"[^>]*>Refresh<\/button>\s*<button[^>]*id="review-settings"[^>]*><i class="fa-solid fa-gear"><\/i><\/button>/)
+      expect(html).toContain("['openSettings', { }]")
+    })
+
     it('should substitute <date> in ## heading text (parsed question, not only raw line)', () => {
       const raw = `## Weekly Review for <date>
 Wins: <string>`

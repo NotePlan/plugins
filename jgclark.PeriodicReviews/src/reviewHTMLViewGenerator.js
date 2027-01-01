@@ -2,7 +2,7 @@
 //---------------------------------------------------------------
 // HTMLView generation helpers for single-window review mode
 // Jonathan Clark + Cursor
-// last update 2026-09-24 for v2.0.0.b22 by @jgclark + @Cursor
+// last update 2027-01-01 for v2.0.0.b25 by @jgclark with Claude
 //---------------------------------------------------------------
 
 import moment from 'moment'
@@ -724,6 +724,7 @@ export function buildReviewHTML(
       </div>
       <div class="review-title-row-actions">
         <button class="review-button" type="button" id="review-refresh" title="Reload questions and summary from the note">Refresh</button>
+        <button class="review-button" type="button" id="review-settings" title="Open Periodic Reviews plugin settings" aria-label="Open Periodic Reviews plugin settings"><i class="fa-solid fa-gear"></i></button>
       </div>
     </div>
 
@@ -803,6 +804,7 @@ export function buildReviewHTML(
       const cancelButton = document.getElementById('review-cancel')
       const submitButton = document.getElementById('review-submit')
       const refreshBtn = document.getElementById('review-refresh')
+      const settingsBtn = document.getElementById('review-settings')
       const periodPrevBtn = document.getElementById('review-period-prev')
       const periodNextBtn = document.getElementById('review-period-next')
 
@@ -851,6 +853,11 @@ export function buildReviewHTML(
         }])
       }
 
+      function openSettings() {
+        console.log("HTMLView: openSettings() called")
+        sendToPlugin('${callbackCommandName}', '${pluginJson['plugin.id']}', ['openSettings', { }])
+      }
+
       function navigatePeriod(direction) {
         console.log("HTMLView: navigatePeriod(" + direction + ") called")
         sendToPlugin('${callbackCommandName}', '${pluginJson['plugin.id']}', ['navigatePeriod', {
@@ -880,6 +887,11 @@ export function buildReviewHTML(
       if (refreshBtn) {
         refreshBtn.addEventListener('click', function () {
           refreshReview()
+        })
+      }
+      if (settingsBtn) {
+        settingsBtn.addEventListener('click', function () {
+          openSettings()
         })
       }
       if (periodPrevBtn) {

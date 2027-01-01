@@ -84,7 +84,7 @@ To use weekly, monthly, quarterly, or yearly notes, turn them on in NotePlan Set
 
 <img src="settings-button@2x.png" align="right" width="100px" />
 
-Open the **Periodic Reviews** card in Plugin Preferences, then use the gear button to edit settings. 
+Open the **Periodic Reviews** card in Plugin Preferences, then use the gear button to edit settings. Or click the cog-wheel button at the top right of the review window.
 
 ### Setting the Review Questions
 The terms in angle brackets define both the input controls and how lines are written to the note. The available input controls are:

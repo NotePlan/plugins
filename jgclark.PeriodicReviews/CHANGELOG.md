@@ -3,6 +3,11 @@ _Please also see the [Plugin Documentation](https://noteplan.co/plugins/jgclark.
 
 Note: this is a new plugin, forked from my original **Journalling Helpers** one. That will remain available for users who need to run NotePlan 3.19 or earlier -- which doesn't support integrated plugin windows -- but will be retired in due course.
 
+## [2.0.0.b25] - 2027-01-01
+- New: cog-wheel button which opens the plugin's settings (as in the Projects plugin).
+- Improve: the default Quarterly Review questions
+- Improve: the description of the Daily Review questions setting
+
 ## [2.0.0.b24] - 2026-09-26
 - Fix: a cleared planned-items heading writes planned tasks with no H2 section heading. The plugin.json default for `dayPlanItemsName` stays `Big Wins` for new installs; an empty saved value is left empty.
 
